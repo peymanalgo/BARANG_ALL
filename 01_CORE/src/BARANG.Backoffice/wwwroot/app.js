@@ -165,7 +165,7 @@ document.addEventListener('keydown', event => {
 });
 
 window.barangSetCulture = async code => {
-    if (!['fa', 'ar', 'en', 'es'].includes(code)) throw new Error('Unsupported UI language');
+    if (!['fa', 'ar', 'en', 'es', 'de', 'nl', 'it', 'fr', 'pt'].includes(code)) throw new Error('Unsupported UI language');
     const root = document.documentElement;
     const previous = { lang: root.lang, dir: root.dir };
     root.lang = code;

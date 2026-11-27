@@ -119,7 +119,7 @@
     private void AskDelete(Row row){EditingId=row.Id;Version=row.Version;Message=null;DeleteDialog=true;}
     private async Task Save(){
         if(Busy||Token is null||!CanManage||ReadOnly)return;
-        if(Cultures.Any(x=>string.IsNullOrWhiteSpace(Names[x]))){Message=R["NamesRequired"];Success=false;return;}
+        if(string.IsNullOrWhiteSpace(Names["fa"])){Message=R["NamesRequired"];Success=false;return;} // فقط پیش‌فرض اجباری؛ بقیه اختیاری (ترجمهٔ خودکار)
         Busy=true;
         object body=new {code=Code,displayOrder=Order,isActive=Active,translations=Names,descriptions=Descriptions,version=Version,categoryCode=CategoryCode,severity=Severity,isBlocking=Blocking};
         var result=await Core.SendAsync(EditingId is null?HttpMethod.Post:HttpMethod.Put,EditingId is null?ValuesPath:$"{ValuePath(EditingId)}/editor",body,Token,Company,default);

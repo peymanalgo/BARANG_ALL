@@ -30,6 +30,7 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     private static readonly Action<ILogger, Guid, Guid, Exception?> ValueNotFound = LoggerMessage.Define<Guid, Guid>(LogLevel.Warning, new(4106, "TranslateValueNotFound"), "Lookup value {ValueId} not visible for company {CompanyId} in worker");
     private static readonly Action<ILogger, string, Exception?> GucCheck = LoggerMessage.Define<string>(LogLevel.Information, new(4107, "TranslateGuc"), "GUC company_id in worker = {Guc}");
     private static readonly Action<ILogger, Guid, Guid, int, Exception?> SessionCheck = LoggerMessage.Define<Guid, Guid, int>(LogLevel.Information, new(4108, "TranslateSession"), "Session sees {Count} rows for value {ValueId} in company {CompanyId}");
+    private static readonly Action<ILogger, Exception?> SettingsMissing = LoggerMessage.Define(LogLevel.Warning, new(4108, "TranslateSettingsMissing"), "AI settings unavailable for translation worker");
     private static readonly Action<ILogger, Exception?> TranslateInvalidJson = LoggerMessage.Define(LogLevel.Warning, new(4105, "TranslateInvalidJson"), "Translation LLM returned invalid JSON");
 
     private string EncryptionKey => configuration["Ai:SettingsEncryptionKey"] ?? string.Empty;
@@ -38,11 +39,12 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     public async Task TranslateLookupValueAsync(Guid valueId, Guid companyId, string? triggeredBy)
     {
         // GUCهای سشن روی اتصال باز نگه‌داشته‌شده (الگوی AiAssistantService) — RLS را عبور می‌دهد
-        using IDisposable companyScope = companies.BeginScope(companyId);
+        bool scoped = companyId != Guid.Empty;
+        using IDisposable? companyScope = scoped ? companies.BeginScope(companyId) : null;
         await db.Database.OpenConnectionAsync(CancellationToken.None);
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
+            if (scoped) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
             LookupValue? value = await db.LookupValues.Include(x => x.Translations).SingleOrDefaultAsync(x => x.Id == valueId, CancellationToken.None);
             if (value is null) { ValueNotFound(logger, valueId, companyId, null); return; }
             List<string> targets = CultureCatalog.EnabledOrdered.Where(c => value.Translations.All(t => t.Culture != c)).ToList();
@@ -69,11 +71,12 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     [Hangfire.AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 120, 600])]
     public async Task TranslateReferenceEntityAsync(string kind, Guid rowId, Guid companyId, string? triggeredBy)
     {
-        using IDisposable companyScope = companies.BeginScope(companyId);
+        bool scoped = companyId != Guid.Empty;
+        using IDisposable? companyScope = scoped ? companies.BeginScope(companyId) : null;
         await db.Database.OpenConnectionAsync(CancellationToken.None);
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
+            if (scoped) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
             object? row = kind switch
             {
                 "artwork.tag" => await db.ArtworkTags.SingleOrDefaultAsync(x => x.Id == rowId),
@@ -104,11 +107,12 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     [Hangfire.AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 120, 600])]
     public async Task TranslateArtworkAsync(Guid artworkId, Guid companyId, string? triggeredBy)
     {
-        using IDisposable companyScope = companies.BeginScope(companyId);
+        bool scoped = companyId != Guid.Empty;
+        using IDisposable? companyScope = scoped ? companies.BeginScope(companyId) : null;
         await db.Database.OpenConnectionAsync(CancellationToken.None);
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
+            if (scoped) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
             List<ArtworkTranslation> rows = await db.ArtworkTranslations.Where(x => x.ArtworkId == artworkId).ToListAsync(CancellationToken.None);
             string sourceText = rows.FirstOrDefault(x => x.Culture == CultureCatalog.DefaultCulture)?.Title ?? rows.FirstOrDefault()?.Title ?? "";
             if (string.IsNullOrWhiteSpace(sourceText)) return;
@@ -132,10 +136,11 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     // یک فراخوانی LLM برای همهٔ زبان‌های هدف — خروجی JSON سخت‌گیرانه
     private async Task<Dictionary<string, string>?> TranslateBatchAsync(string text, IReadOnlyList<string> targets)
     {
-        AiModelSettings? settings = await db.AiModelSettings.FirstOrDefaultAsync();
-        if (settings is null || !settings.IsEnabled) return null;
+        AiModelSettings? settings = await db.AiModelSettings.IgnoreQueryFilters().FirstOrDefaultAsync();
+        if (settings is null) { SettingsMissing(logger, null); return null; }
+        if (!settings.IsEnabled) { SettingsMissing(logger, null); return null; }
         string? apiKey = AiSecretCipher.TryDecrypt(settings.ApiKeyCipher, EncryptionKey);
-        if (string.IsNullOrWhiteSpace(apiKey)) return null;
+        if (string.IsNullOrWhiteSpace(apiKey)) { SettingsMissing(logger, null); return null; }
         string targetList = string.Join(", ", targets.Select(c => $@"""{c}"""));
         string system = """
             You translate ERP base-data labels. You respond with STRICT JSON only — no markdown, no commentary.

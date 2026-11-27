@@ -54,7 +54,8 @@ public sealed class LookupAdministration(ILookupStore store, ITransactionExecuto
         if (await store.ValueCodeExistsAsync(type.Id, created.Value.Code, token)) return Result.Failure<LookupValueView>(LookupErrors.DuplicateCode);
         if (type.Code == "artwork.category") { Result parent = await ValidateCategoryParent(created.Value.Id, type.Id, command.ParentId, token); if (parent.IsFailure) return Result.Failure<LookupValueView>(parent.Error); created.Value.SetParent(command.ParentId, time.GetUtcNow()); }
         HashSet<string> cultures = new(StringComparer.Ordinal);
-        foreach ((string culture, string name) in command.Translations) { string? normalized = LookupText.NormalizeCulture(culture); if (normalized is not null && !cultures.Add(normalized)) return Result.Failure<LookupValueView>(LookupErrors.DuplicateTranslation); Result<LookupValueTranslation> translation = created.Value.SetTranslation(culture, name, string.IsNullOrWhiteSpace(command.Descriptions?.GetValueOrDefault(culture)) ? null : command.Descriptions.GetValueOrDefault(culture), time.GetUtcNow()); if (translation.IsFailure) return Result.Failure<LookupValueView>(translation.Error); }
+        foreach ((string culture, string name) in command.Translations) { string? normalized = LookupText.NormalizeCulture(culture); if (normalized is not null && !cultures.Add(normalized)) return Result.Failure<LookupValueView>(LookupErrors.DuplicateTranslation); if (string.IsNullOrWhiteSpace(name)) continue; // خالی = ترجمه داده نشده؛ Worker خودکار پر می‌کند
+            Result<LookupValueTranslation> translation = created.Value.SetTranslation(culture, name, string.IsNullOrWhiteSpace(command.Descriptions?.GetValueOrDefault(culture)) ? null : command.Descriptions.GetValueOrDefault(culture), time.GetUtcNow()); if (translation.IsFailure) return Result.Failure<LookupValueView>(translation.Error); }
         store.Add(created.Value); Write(AuditActions.LookupValueCreated, "lookup_value", created.Value.Id, AuditChangeKind.Added, new Dictionary<string,object?>{{"code",created.Value.Code},{"lookupTypeId",type.Id}}); return Result.Success(View(created.Value));
     }, ct);
     public Task<Result<LookupValueView>> UpdateValueAsync(Guid id, int displayOrder, long version, CancellationToken ct) => ChangeValue(id, version, value => value.UpdateOrder(displayOrder, time.GetUtcNow()), AuditActions.LookupValueUpdated, ct);
@@ -115,6 +116,7 @@ public sealed class LookupAdministration(ILookupStore store, ITransactionExecuto
     {
         foreach ((string culture, string caption) in command.Translations)
         {
+            if (string.IsNullOrWhiteSpace(caption)) continue; // خالی = ترجمه داده نشده
             string? description = command.Descriptions?.GetValueOrDefault(culture);
             Result<LookupValueTranslation> translation = value.SetTranslation(culture, caption, string.IsNullOrWhiteSpace(description) ? null : description, time.GetUtcNow());
             if (translation.IsFailure) return Result.Failure(translation.Error);
