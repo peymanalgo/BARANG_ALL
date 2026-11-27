@@ -3,7 +3,17 @@
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
     var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-    string T(string fa, string en, string ar, string? es = null) => culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+    string T(string fa, string en, string ar, string? es = null)
+    {
+        var baseResult = culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+        // زبان‌های جدید: از لایهٔ ترجمه (JSON overlay) استفاده کن
+        if (culture is "de" or "nl" or "it" or "fr" or "pt")
+        {
+            var overlay = BARANG.B2C.Web.Services.CultureTexts.Get(culture, en);
+            if (overlay is not null) return overlay;
+        }
+        return baseResult;
+    }
     ViewData["Title"] = T("ورود مشتریان", "Customer sign in", "دخول العملاء", "Iniciar sesión como cliente");
     var method = (Model.LoginMethod ?? "otp").ToLowerInvariant();
     // راهنمای «کد ثابت ۱۱۱۱» فقط در محیط توسعه — در پروداکشن رندر نمی‌شود (ممیزی UI/UX)

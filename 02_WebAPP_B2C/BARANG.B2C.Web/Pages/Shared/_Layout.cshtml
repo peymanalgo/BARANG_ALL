@@ -2,8 +2,18 @@
 @{
     Context.Response.Headers.CacheControl = "no-cache, no-store";
     var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-    var dir = culture is "en" or "es" ? "ltr" : "rtl";
-    string T(string fa, string en, string ar, string? es = null) => culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+    var dir = culture is "fa" or "ar" ? "rtl" : "ltr";
+    string T(string fa, string en, string ar, string? es = null)
+    {
+        var baseResult = culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+        // زبان‌های جدید: از لایهٔ ترجمه (JSON overlay) استفاده کن
+        if (culture is "de" or "nl" or "it" or "fr" or "pt")
+        {
+            var overlay = BARANG.B2C.Web.Services.CultureTexts.Get(culture, en);
+            if (overlay is not null) return overlay;
+        }
+        return baseResult;
+    }
     var route = (Context.Request.Path.Value ?? "/").Trim('/');
     string CultureLink(string c)
     {
@@ -59,6 +69,11 @@
     <link rel="alternate" hreflang="en" href="@Context.Request.Path.Value?culture=en" />
     <link rel="alternate" hreflang="ar" href="@Context.Request.Path.Value?culture=ar" />
     <link rel="alternate" hreflang="es" href="@Context.Request.Path.Value?culture=es" />
+    <link rel="alternate" hreflang="de" href="@Context.Request.Path.Value?culture=de" />
+    <link rel="alternate" hreflang="nl" href="@Context.Request.Path.Value?culture=nl" />
+    <link rel="alternate" hreflang="it" href="@Context.Request.Path.Value?culture=it" />
+    <link rel="alternate" hreflang="fr" href="@Context.Request.Path.Value?culture=fr" />
+    <link rel="alternate" hreflang="pt" href="@Context.Request.Path.Value?culture=pt" />
     <meta property="og:image" content="@($"{Context.Request.Scheme}://{Context.Request.Host}/images/pirang-khan.jpg")" />
     <meta property="og:url" content="@($"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path.Value}")" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -114,6 +129,11 @@
                     <a href="@CultureLink("en")" hreflang="en">English</a>
                     <a href="@CultureLink("ar")" hreflang="ar">العربية</a>
                     <a href="@CultureLink("es")" hreflang="es">Español</a>
+                    <a href="@CultureLink("de")" hreflang="de">Deutsch</a>
+                    <a href="@CultureLink("nl")" hreflang="nl">Nederlands</a>
+                    <a href="@CultureLink("it")" hreflang="it">Italiano</a>
+                    <a href="@CultureLink("fr")" hreflang="fr">Français</a>
+                    <a href="@CultureLink("pt")" hreflang="pt">Português</a>
                 </div>
             </details>
             <details class="cart-menu lang-menu" data-cart-menu>

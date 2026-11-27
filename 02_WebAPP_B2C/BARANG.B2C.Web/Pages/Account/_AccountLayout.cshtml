@@ -7,7 +7,17 @@
     Context.Response.Headers.CacheControl = "no-store";
     var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
     var dir = culture is "en" or "es" ? "ltr" : "rtl";
-    string T(string fa, string en, string ar, string? es = null) => culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+    string T(string fa, string en, string ar, string? es = null)
+    {
+        var baseResult = culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+        // زبان‌های جدید: از لایهٔ ترجمه (JSON overlay) استفاده کن
+        if (culture is "de" or "nl" or "it" or "fr" or "pt")
+        {
+            var overlay = BARANG.B2C.Web.Services.CultureTexts.Get(culture, en);
+            if (overlay is not null) return overlay;
+        }
+        return baseResult;
+    }
     string Brand() => culture switch { "en" => "Peyrang", "ar" => "بي‌رنگ", "es" => "Peyrang", _ => "پی‌رنگ" };
     string? Active(string key) => ViewData["PanelActive"] as string == key ? "active" : null;
     // فیچرهای store منوی پنل (خطا = روشن؛ fail-open) — آیتم‌های فیچر خاموش از منو حذف می‌شوند
