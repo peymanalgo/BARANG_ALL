@@ -4,11 +4,10 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="InCartable"><value>In</value></data>
-  <data name="WorkflowCompleted"><value>Workflow completed</value></data>
-  <data name="Registered"><value>Registered</value></data>
-  <data name="Draft"><value>Draft</value></data>
-  <data name="Cancelled"><value>Cancelled</value></data>
-  <data name="AuditRejected"><value>Audit rejected</value></data>
+  <data name="InCartable"><value>In Cartable</value></data>
+  <data name="WorkflowCompleted"><value>Workflow abgeschlossen</value></data>
+  <data name="Registered"><value>Registriert</value></data>
+  <data name="Draft"><value>Entwurf</value></data>
+  <data name="Cancelled"><value>Storniert</value></data>
+  <data name="AuditRejected"><value>Prüfung abgelehnt</value></data>
 </root>

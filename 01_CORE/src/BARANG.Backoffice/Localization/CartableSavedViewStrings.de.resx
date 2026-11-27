@@ -4,14 +4,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="MyViews"><value>My views</value></data>
-  <data name="Save"><value>Save current view</value></data>
-  <data name="Update"><value>Update view</value></data>
-  <data name="Delete"><value>Delete view</value></data>
-  <data name="Name"><value>View name</value></data>
-  <data name="NamePlaceholder"><value>Short view name</value></data>
-  <data name="Cancel"><value>Cancel</value></data>
-  <data name="Saved"><value>View saved.</value></data>
-  <data name="Duplicate"><value>This name is already used by one of your views.</value></data>
+  <data name="MyViews"><value>Meine Ansichten</value></data>
+  <data name="Save"><value>Aktuelle Ansicht speichern</value></data>
+  <data name="Update"><value>Ansicht aktualisieren</value></data>
+  <data name="Delete"><value>Ansicht löschen</value></data>
+  <data name="Name"><value>Ansichtsname</value></data>
+  <data name="NamePlaceholder"><value>Kurzer Ansichtsname</value></data>
+  <data name="Cancel"><value>Abbrechen</value></data>
+  <data name="Saved"><value>Ansicht gespeichert.</value></data>
+  <data name="Duplicate"><value>Dieser Name wird bereits von einer Ihrer Ansichten verwendet.</value></data>
 </root>

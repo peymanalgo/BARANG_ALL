@@ -4,6 +4,5 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="Subtitle"><value>Click to view</value></data>
+  <data name="Subtitle"><value>Zum Anzeigen klicken</value></data>
 </root>

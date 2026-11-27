@@ -4,21 +4,20 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for it: values temporarily use English source; pending human/MT translation review -->
-  <data name="Items"><value>Order Items</value></data>
-  <data name="FullSpecification"><value>View Full Order Details</value></data>
-  <data name="OpenSpecification"><value>View Full Order Details</value></data>
-  <data name="SpecificationClose"><value>Close</value></data>
-  <data name="Company"><value>Company</value></data>
-  <data name="Branch"><value>Branch / Office</value></data>
-  <data name="Notes"><value>Notes</value></data>
-  <data name="Variant"><value>Variant</value></data>
-  <data name="Dimensions"><value>Dimensions</value></data>
-  <data name="PrintMethod"><value>Print method</value></data>
-  <data name="Artwork"><value>Artwork / file</value></data>
-  <data name="Preview"><value>Preview</value></data>
-  <data name="Workflow"><value>Workflow</value></data>
-  <data name="NotSpecified"><value>Not specified</value></data>
-  <data name="DesignBank"><value>Design bank</value></data>
-  <data name="UploadedFile"><value>Uploaded file</value></data>
+  <data name="Items"><value>Voci dell'ordine</value></data>
+  <data name="FullSpecification"><value>Visualizza dettagli completi dell'ordine</value></data>
+  <data name="OpenSpecification"><value>Visualizza dettagli completi dell'ordine</value></data>
+  <data name="SpecificationClose"><value>Chiudi</value></data>
+  <data name="Company"><value>Azienda</value></data>
+  <data name="Branch"><value>Filiale / Ufficio</value></data>
+  <data name="Notes"><value>Note</value></data>
+  <data name="Variant"><value>Variante</value></data>
+  <data name="Dimensions"><value>Dimensioni</value></data>
+  <data name="PrintMethod"><value>Metodo di stampa</value></data>
+  <data name="Artwork"><value>Grafica / file</value></data>
+  <data name="Preview"><value>Anteprima</value></data>
+  <data name="Workflow"><value>Flusso di lavoro</value></data>
+  <data name="NotSpecified"><value>Non specificato</value></data>
+  <data name="DesignBank"><value>Banca design</value></data>
+  <data name="UploadedFile"><value>File caricato</value></data>
 </root>

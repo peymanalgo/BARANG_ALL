@@ -4,14 +4,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
-  <data name="MyViews"><value>My views</value></data>
-  <data name="Save"><value>Save current view</value></data>
-  <data name="Update"><value>Update view</value></data>
-  <data name="Delete"><value>Delete view</value></data>
-  <data name="Name"><value>View name</value></data>
-  <data name="NamePlaceholder"><value>Short view name</value></data>
-  <data name="Cancel"><value>Cancel</value></data>
-  <data name="Saved"><value>View saved.</value></data>
-  <data name="Duplicate"><value>This name is already used by one of your views.</value></data>
+  <data name="MyViews"><value>Mijn weergaven</value></data>
+  <data name="Save"><value>Huidige weergave opslaan</value></data>
+  <data name="Update"><value>Weergave bijwerken</value></data>
+  <data name="Delete"><value>Weergave verwijderen</value></data>
+  <data name="Name"><value>Naam van weergave</value></data>
+  <data name="NamePlaceholder"><value>Korte naam voor de weergave</value></data>
+  <data name="Cancel"><value>Annuleren</value></data>
+  <data name="Saved"><value>De weergave is opgeslagen.</value></data>
+  <data name="Duplicate"><value>Deze naam wordt al gebruikt door een van uw weergaven.</value></data>
 </root>

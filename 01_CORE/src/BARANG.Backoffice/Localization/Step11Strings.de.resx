@@ -4,11 +4,10 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="ReturnStatusNone"><value>No return</value></data>
-  <data name="ReturnStatusPartial"><value>Partial return</value></data>
-  <data name="ReturnStatusFull"><value>Full return</value></data>
-  <data name="DeliveredQuantity"><value>Delivered quantity</value></data>
-  <data name="RemainingReturnable"><value>Remaining returnable</value></data>
-  <data name="ReturnHistory"><value>Return history</value></data>
+  <data name="ReturnStatusNone"><value>Keine Rücksendung</value></data>
+  <data name="ReturnStatusPartial"><value>Teilweise Rücksendung</value></data>
+  <data name="ReturnStatusFull"><value>Vollständige Rücksendung</value></data>
+  <data name="DeliveredQuantity"><value>Gelieferte Menge</value></data>
+  <data name="RemainingReturnable"><value>Verbleibende rücksendefähige Menge</value></data>
+  <data name="ReturnHistory"><value>Rücksendeverlauf</value></data>
 </root>

@@ -4,21 +4,20 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
-  <data name="Items"><value>Order Items</value></data>
-  <data name="FullSpecification"><value>View Full Order Details</value></data>
-  <data name="OpenSpecification"><value>View Full Order Details</value></data>
-  <data name="SpecificationClose"><value>Close</value></data>
-  <data name="Company"><value>Company</value></data>
-  <data name="Branch"><value>Branch / Office</value></data>
-  <data name="Notes"><value>Notes</value></data>
+  <data name="Items"><value>Bestelregels</value></data>
+  <data name="FullSpecification"><value>Volledige bestelgegevens bekijken</value></data>
+  <data name="OpenSpecification"><value>Volledige bestelgegevens bekijken</value></data>
+  <data name="SpecificationClose"><value>Sluiten</value></data>
+  <data name="Company"><value>Bedrijf</value></data>
+  <data name="Branch"><value>Filiaal / Kantoor</value></data>
+  <data name="Notes"><value>Notities</value></data>
   <data name="Variant"><value>Variant</value></data>
-  <data name="Dimensions"><value>Dimensions</value></data>
-  <data name="PrintMethod"><value>Print method</value></data>
-  <data name="Artwork"><value>Artwork / file</value></data>
-  <data name="Preview"><value>Preview</value></data>
-  <data name="Workflow"><value>Workflow</value></data>
-  <data name="NotSpecified"><value>Not specified</value></data>
-  <data name="DesignBank"><value>Design bank</value></data>
-  <data name="UploadedFile"><value>Uploaded file</value></data>
+  <data name="Dimensions"><value>Afmetingen</value></data>
+  <data name="PrintMethod"><value>Drukmethode</value></data>
+  <data name="Artwork"><value>Ontwerp / bestand</value></data>
+  <data name="Preview"><value>Voorbeeld</value></data>
+  <data name="Workflow"><value>Werkstroom</value></data>
+  <data name="NotSpecified"><value>Niet opgegeven</value></data>
+  <data name="DesignBank"><value>Ontwerpenbank</value></data>
+  <data name="UploadedFile"><value>Geüpload bestand</value></data>
 </root>

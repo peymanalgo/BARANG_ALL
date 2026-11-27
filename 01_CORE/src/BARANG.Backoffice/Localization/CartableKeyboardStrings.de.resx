@@ -4,11 +4,10 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="KeyboardShortcuts"><value>Keyboard Shortcuts</value></data>
-  <data name="ShortcutFocusSearch"><value>Focus search</value></data>
-  <data name="ShortcutReload"><value>Reload Cartable</value></data>
-  <data name="ShortcutPreview"><value>Quick Preview</value></data>
-  <data name="ShortcutView"><value>Open details</value></data>
-  <data name="ShortcutEscape"><value>Close open window</value></data>
+  <data name="KeyboardShortcuts"><value>Tastenkombinationen</value></data>
+  <data name="ShortcutFocusSearch"><value>Suche fokussieren</value></data>
+  <data name="ShortcutReload"><value>Eingangskorb neu laden</value></data>
+  <data name="ShortcutPreview"><value>Schnellvorschau</value></data>
+  <data name="ShortcutView"><value>Details öffnen</value></data>
+  <data name="ShortcutEscape"><value>Geöffnetes Fenster schließen</value></data>
 </root>

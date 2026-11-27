@@ -4,15 +4,14 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
-  <data name="Forward"><value>Forward</value></data>
-  <data name="ForwardTo"><value>Forward to</value></data>
-  <data name="ForwardReason"><value>Forward reason</value></data>
-  <data name="ForwardPrompt"><value>Forward this task to the selected person?</value></data>
-  <data name="ForwardedToYou"><value>Forwarded to you</value></data>
-  <data name="ForwardFailed"><value>Task could not be forwarded.</value></data>
-  <data name="TargetSearch"><value>Search eligible person</value></data>
-  <data name="NoTargets"><value>No other eligible person was found.</value></data>
-  <data name="Principal"><value>Acting on behalf of</value></data>
-  <data name="Substitute"><value>Temporary substitute</value></data>
+  <data name="Forward"><value>Doorsturen</value></data>
+  <data name="ForwardTo"><value>Doorsturen naar</value></data>
+  <data name="ForwardReason"><value>Reden voor doorsturen</value></data>
+  <data name="ForwardPrompt"><value>Deze taak doorsturen naar de geselecteerde persoon?</value></data>
+  <data name="ForwardedToYou"><value>Aan u doorgestuurd</value></data>
+  <data name="ForwardFailed"><value>De taak kon niet worden doorgestuurd.</value></data>
+  <data name="TargetSearch"><value>In aanmerking komende persoon zoeken</value></data>
+  <data name="NoTargets"><value>Er is geen andere in aanmerking komende persoon gevonden.</value></data>
+  <data name="Principal"><value>Handelend namens</value></data>
+  <data name="Substitute"><value>Tijdelijke vervanger</value></data>
 </root>

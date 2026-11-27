@@ -4,7 +4,6 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for it: values temporarily use English source; pending human/MT translation review -->
-  <data name="Title"><value>Search Panel</value></data>
-  <data name="ActiveFilters"><value>Active filters</value></data>
+  <data name="Title"><value>Pannello di ricerca</value></data>
+  <data name="ActiveFilters"><value>Filtri attivi</value></data>
 </root>

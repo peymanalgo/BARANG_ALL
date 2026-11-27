@@ -4,14 +4,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for pt: values temporarily use English source; pending human/MT translation review -->
-  <data name="CustomerCode"><value>Customer code</value></data>
-  <data name="CustomerType"><value>Customer type</value></data>
-  <data name="Size"><value>Size</value></data>
-  <data name="Color"><value>Color</value></data>
-  <data name="PrintMethod"><value>Print method</value></data>
-  <data name="ComponentType"><value>Component type</value></data>
-  <data name="Unknown"><value>Additional information</value></data>
-  <data name="CustomerTypeIndividual"><value>Individual</value></data>
-  <data name="CustomerTypeLegalEntity"><value>Legal entity</value></data>
+  <data name="CustomerCode"><value>Código do cliente</value></data>
+  <data name="CustomerType"><value>Tipo de cliente</value></data>
+  <data name="Size"><value>Tamanho</value></data>
+  <data name="Color"><value>Cor</value></data>
+  <data name="PrintMethod"><value>Método de impressão</value></data>
+  <data name="ComponentType"><value>Tipo de componente</value></data>
+  <data name="Unknown"><value>Informações adicionais</value></data>
+  <data name="CustomerTypeIndividual"><value>Pessoa física</value></data>
+  <data name="CustomerTypeLegalEntity"><value>Pessoa jurídica</value></data>
 </root>

@@ -4,6 +4,5 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for pt: values temporarily use English source; pending human/MT translation review -->
-  <data name="LoadFailed"><value>The order view could not be loaded. Please try again.</value></data>
+  <data name="LoadFailed"><value>Não foi possível carregar a visualização do pedido. Tente novamente.</value></data>
 </root>

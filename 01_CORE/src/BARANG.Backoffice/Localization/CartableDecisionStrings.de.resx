@@ -4,15 +4,14 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="RejectReasonRequired"><value>A decision note is required to reject the order.</value></data>
-  <data name="AuditRejectReasonRequired"><value>A decision note is required for audit rejection.</value></data>
-  <data name="Attachments"><value>Attachments</value></data>
-  <data name="AddAttachment"><value>Add attachment</value></data>
-  <data name="RemoveAttachment"><value>Remove attachment</value></data>
-  <data name="OpenAttachment"><value>Open attachment</value></data>
-  <data name="UploadFailed"><value>Attachment upload failed.</value></data>
-  <data name="FileTooLarge"><value>The file exceeds the allowed size.</value></data>
-  <data name="FileTypeNotAllowed"><value>This file type is not allowed.</value></data>
-  <data name="NoAttachments"><value>No attachments.</value></data>
+  <data name="RejectReasonRequired"><value>Zum Ablehnen der Bestellung ist eine Entscheidungsnotiz erforderlich.</value></data>
+  <data name="AuditRejectReasonRequired"><value>Für die Audit-Ablehnung ist eine Entscheidungsnotiz erforderlich.</value></data>
+  <data name="Attachments"><value>Anhänge</value></data>
+  <data name="AddAttachment"><value>Anhang hinzufügen</value></data>
+  <data name="RemoveAttachment"><value>Anhang entfernen</value></data>
+  <data name="OpenAttachment"><value>Anhang öffnen</value></data>
+  <data name="UploadFailed"><value>Das Hochladen des Anhangs ist fehlgeschlagen.</value></data>
+  <data name="FileTooLarge"><value>Die Datei überschreitet die zulässige Größe.</value></data>
+  <data name="FileTypeNotAllowed"><value>Dieser Dateityp ist nicht zulässig.</value></data>
+  <data name="NoAttachments"><value>Keine Anhänge vorhanden.</value></data>
 </root>

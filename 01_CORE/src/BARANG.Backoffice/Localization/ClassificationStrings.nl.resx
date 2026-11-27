@@ -4,8 +4,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
-  <data name="PrintTechnologies"><value>Print technologies</value></data>
-  <data name="PackagingTypes"><value>Packaging types</value></data>
-  <data name="ShippingMethods"><value>Shipping methods</value></data>
+  <data name="PrintTechnologies"><value>Druktechnologieën</value></data>
+  <data name="PackagingTypes"><value>Verpakkingssoorten</value></data>
+  <data name="ShippingMethods"><value>Verzendmethoden</value></data>
 </root>

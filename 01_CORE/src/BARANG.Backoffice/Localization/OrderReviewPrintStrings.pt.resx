@@ -4,19 +4,18 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for pt: values temporarily use English source; pending human/MT translation review -->
-  <data name="PrintConfiguration"><value>Print configuration by item</value></data>
-  <data name="Location"><value>Print location</value></data>
-  <data name="Method"><value>Print method</value></data>
-  <data name="Width"><value>Width</value></data>
-  <data name="Height"><value>Height</value></data>
-  <data name="ArtworkSource"><value>Artwork source</value></data>
-  <data name="DesignBank"><value>Design Bank</value></data>
-  <data name="UploadedFile"><value>Uploaded file</value></data>
-  <data name="None"><value>Not recorded</value></data>
-  <data name="Note"><value>Note</value></data>
-  <data name="Front"><value>Front</value></data>
-  <data name="Back"><value>Back</value></data>
-  <data name="Sleeve"><value>Sleeve</value></data>
-  <data name="Other"><value>Other</value></data>
+  <data name="PrintConfiguration"><value>Configuração de impressão por item</value></data>
+  <data name="Location"><value>Área de impressão</value></data>
+  <data name="Method"><value>Método de impressão</value></data>
+  <data name="Width"><value>Largura</value></data>
+  <data name="Height"><value>Altura</value></data>
+  <data name="ArtworkSource"><value>Fonte de arte</value></data>
+  <data name="DesignBank"><value>Banco de Designs</value></data>
+  <data name="UploadedFile"><value>Arquivo enviado</value></data>
+  <data name="None"><value>Não registrado</value></data>
+  <data name="Note"><value>Observação</value></data>
+  <data name="Front"><value>Frente</value></data>
+  <data name="Back"><value>Costas</value></data>
+  <data name="Sleeve"><value>Manga</value></data>
+  <data name="Other"><value>Outro</value></data>
 </root>

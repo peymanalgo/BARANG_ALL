@@ -4,15 +4,14 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for it: values temporarily use English source; pending human/MT translation review -->
-  <data name="Forward"><value>Forward</value></data>
-  <data name="ForwardTo"><value>Forward to</value></data>
-  <data name="ForwardReason"><value>Forward reason</value></data>
-  <data name="ForwardPrompt"><value>Forward this task to the selected person?</value></data>
-  <data name="ForwardedToYou"><value>Forwarded to you</value></data>
-  <data name="ForwardFailed"><value>Task could not be forwarded.</value></data>
-  <data name="TargetSearch"><value>Search eligible person</value></data>
-  <data name="NoTargets"><value>No other eligible person was found.</value></data>
-  <data name="Principal"><value>Acting on behalf of</value></data>
-  <data name="Substitute"><value>Temporary substitute</value></data>
+  <data name="Forward"><value>Inoltra</value></data>
+  <data name="ForwardTo"><value>Inoltra a</value></data>
+  <data name="ForwardReason"><value>Motivo dell'inoltro</value></data>
+  <data name="ForwardPrompt"><value>Inoltrare questo compito alla persona selezionata?</value></data>
+  <data name="ForwardedToYou"><value>Inoltrato a te</value></data>
+  <data name="ForwardFailed"><value>Impossibile inoltrare il compito.</value></data>
+  <data name="TargetSearch"><value>Cerca persona idonea</value></data>
+  <data name="NoTargets"><value>Non è stata trovata nessun'altra persona idonea.</value></data>
+  <data name="Principal"><value>In qualità di</value></data>
+  <data name="Substitute"><value>Sostituto temporaneo</value></data>
 </root>

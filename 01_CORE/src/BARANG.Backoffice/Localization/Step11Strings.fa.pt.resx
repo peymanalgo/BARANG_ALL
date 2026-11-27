@@ -4,11 +4,10 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for pt: values temporarily use English source; pending human/MT translation review -->
-  <data name="ReturnStatusNone"><value>بدون مرجوعی</value></data>
-  <data name="ReturnStatusPartial"><value>مرجوعی جزئی</value></data>
-  <data name="ReturnStatusFull"><value>مرجوعی کامل</value></data>
-  <data name="DeliveredQuantity"><value>مقدار تحویل‌شده</value></data>
-  <data name="RemainingReturnable"><value>باقی‌مانده قابل مرجوعی</value></data>
-  <data name="ReturnHistory"><value>تاریخچه مرجوعی</value></data>
+  <data name="ReturnStatusNone"><value>Sem devolução</value></data>
+  <data name="ReturnStatusPartial"><value>Devolução parcial</value></data>
+  <data name="ReturnStatusFull"><value>Devolução total</value></data>
+  <data name="DeliveredQuantity"><value>Quantidade entregue</value></data>
+  <data name="RemainingReturnable"><value>Quantidade restante retornável</value></data>
+  <data name="ReturnHistory"><value>Histórico de devoluções</value></data>
 </root>

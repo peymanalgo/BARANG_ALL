@@ -4,11 +4,10 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="From"><value>From</value></data>
-  <data name="To"><value>To</value></data>
-  <data name="LoadFailed"><value>Workflow data could not be loaded.</value></data>
-  <data name="SaveFailed"><value>The draft could not be saved.</value></data>
-  <data name="PublishFailed"><value>Publishing failed; fix the validation errors.</value></data>
-  <data name="UnknownValidation"><value>Workflow validation error.</value></data>
+  <data name="From"><value>Von</value></data>
+  <data name="To"><value>Bis</value></data>
+  <data name="LoadFailed"><value>Workflow-Daten konnten nicht geladen werden.</value></data>
+  <data name="SaveFailed"><value>Der Entwurf konnte nicht gespeichert werden.</value></data>
+  <data name="PublishFailed"><value>Veröffentlichung fehlgeschlagen; beheben Sie die Validierungsfehler.</value></data>
+  <data name="UnknownValidation"><value>Workflow-Validierungsfehler.</value></data>
 </root>

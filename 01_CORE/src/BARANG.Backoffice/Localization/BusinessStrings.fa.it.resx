@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title"><value>Informazioni commerciali e tecniche</value></data>
+  <data name="BirthDate"><value>Data di nascita</value></data>
+  <data name="EconomicCode"><value>Codice economico</value></data>
+  <data name="CreditLimit"><value>Limite di credito</value></data>
+  <data name="PaymentTerms"><value>Termini di pagamento (giorni)</value></data>
+  <data name="BusinessDetails"><value>Dettagli commerciali</value></data>
+  <data name="Variant"><value>Variante / identificatore articolo</value></data>
+  <data name="Brand"><value>Marca</value></data>
+  <data name="Material"><value>Tessuto / materiale</value></data>
+  <data name="Gender"><value>Genere</value></data>
+  <data name="Fit"><value>Vestibilità</value></data>
+  <data name="Style"><value>Modello</value></data>
+  <data name="Attributes"><value>Attributi tecnici</value></data>
+  <data name="ShippingMethod"><value>Metodo di spedizione</value></data>
+  <data name="PackagingType"><value>Tipo di imballaggio</value></data>
+  <data name="IncludeInvoice"><value>Includere la fattura nel pacco</value></data>
+  <data name="OrderType"><value>Tipo di ordine</value></data>
+  <data name="Notes"><value>Note</value></data>
+  <data name="Direction"><value>Direzione di stampa</value></data>
+  <data name="PrintSize"><value>Dimensione di stampa</value></data>
+  <data name="PrintCount"><value>Numero di stampe</value></data>
+  <data name="Printer"><value>Macchina di stampa</value></data>
+  <data name="HeatPress"><value>Macchina pressa termica</value></data>
+  <data name="Specifications"><value>Specifiche</value></data>
+  <data name="Save"><value>Salva</value></data>
+  <data name="Reload"><value>Ricarica</value></data>
+  <data name="NotConfigured"><value>Nessuna informazione registrata finora.</value></data>
+  <data name="BusinessProfile"><value>Informazioni commerciali e tecniche</value></data>
+  <data name="PrintTechnicalDetails"><value>Dimensioni e specifiche tecniche di stampa</value></data>
+  <data name="Width"><value>Larghezza</value></data>
+  <data name="Height"><value>Altezza</value></data>
+  <data name="NationalId"><value>ID nazionale / di identità</value></data>
+  <data name="RegistrationNo"><value>Numero di registrazione</value></data>
+  <data name="TaxId"><value>ID fiscale</value></data>
+  <data name="Phone"><value>Telefono</value></data>
+  <data name="Province"><value>Provincia</value></data>
+  <data name="District"><value>Distretto</value></data>
+  <data name="AddressLine2"><value>Continuazione indirizzo</value></data>
+  <data name="PostalCode"><value>Codice postale</value></data>
+</root>

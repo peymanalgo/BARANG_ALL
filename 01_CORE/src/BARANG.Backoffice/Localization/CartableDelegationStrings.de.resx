@@ -4,15 +4,14 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for de: values temporarily use English source; pending human/MT translation review -->
-  <data name="Forward"><value>Forward</value></data>
-  <data name="ForwardTo"><value>Forward to</value></data>
-  <data name="ForwardReason"><value>Forward reason</value></data>
-  <data name="ForwardPrompt"><value>Forward this task to the selected person?</value></data>
-  <data name="ForwardedToYou"><value>Forwarded to you</value></data>
-  <data name="ForwardFailed"><value>Task could not be forwarded.</value></data>
-  <data name="TargetSearch"><value>Search eligible person</value></data>
-  <data name="NoTargets"><value>No other eligible person was found.</value></data>
-  <data name="Principal"><value>Acting on behalf of</value></data>
-  <data name="Substitute"><value>Temporary substitute</value></data>
+  <data name="Forward"><value>Weiterleiten</value></data>
+  <data name="ForwardTo"><value>Weiterleiten an</value></data>
+  <data name="ForwardReason"><value>Weiterleitungsgrund</value></data>
+  <data name="ForwardPrompt"><value>Diese Aufgabe an die ausgewählte Person weiterleiten?</value></data>
+  <data name="ForwardedToYou"><value>An Sie weitergeleitet</value></data>
+  <data name="ForwardFailed"><value>Die Aufgabe konnte nicht weitergeleitet werden.</value></data>
+  <data name="TargetSearch"><value>Berechtigte Person suchen</value></data>
+  <data name="NoTargets"><value>Es wurde keine andere berechtigte Person gefunden.</value></data>
+  <data name="Principal"><value>Handelt im Auftrag von</value></data>
+  <data name="Substitute"><value>Temporäre Vertretung</value></data>
 </root>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title"><value>Bedrijfs- en technische informatie</value></data>
+  <data name="BirthDate"><value>Geboortedatum</value></data>
+  <data name="EconomicCode"><value>Economische code</value></data>
+  <data name="CreditLimit"><value>Kredietlimiet</value></data>
+  <data name="PaymentTerms"><value>Betalingstermijn (dagen)</value></data>
+  <data name="BusinessDetails"><value>Bedrijfsgegevens</value></data>
+  <data name="Variant"><value>Variant / artikelidentificatie</value></data>
+  <data name="Brand"><value>Merk</value></data>
+  <data name="Material"><value>Stof / materiaal</value></data>
+  <data name="Gender"><value>Geslacht</value></data>
+  <data name="Fit"><value>Pasvorm</value></data>
+  <data name="Style"><value>Model</value></data>
+  <data name="Attributes"><value>Technische kenmerken</value></data>
+  <data name="ShippingMethod"><value>Verzendmethode</value></data>
+  <data name="PackagingType"><value>Verpakkingstype</value></data>
+  <data name="IncludeInvoice"><value>Factuur in het pakket bijvoegen</value></data>
+  <data name="OrderType"><value>Bestellingstype</value></data>
+  <data name="Notes"><value>Notitie</value></data>
+  <data name="Direction"><value>Printrichting</value></data>
+  <data name="PrintSize"><value>Drukformaat</value></data>
+  <data name="PrintCount"><value>Aantal afdrukken</value></data>
+  <data name="Printer"><value>Printapparaat</value></data>
+  <data name="HeatPress"><value>Warmtepers</value></data>
+  <data name="Specifications"><value>Specificaties</value></data>
+  <data name="Save"><value>Opslaan</value></data>
+  <data name="Reload"><value>Herladen</value></data>
+  <data name="NotConfigured"><value>Er is nog geen informatie geregistreerd.</value></data>
+  <data name="BusinessProfile"><value>Bedrijfs- en technische informatie</value></data>
+  <data name="PrintTechnicalDetails"><value>Drukafmetingen en technische specificaties</value></data>
+  <data name="Width"><value>Breedte</value></data>
+  <data name="Height"><value>Hoogte</value></data>
+  <data name="NationalId"><value>Nationaal identiteitsnummer</value></data>
+  <data name="RegistrationNo"><value>Registratienummer</value></data>
+  <data name="TaxId"><value>Fiscaal nummer</value></data>
+  <data name="Phone"><value>Telefoon</value></data>
+  <data name="Province"><value>Provincie</value></data>
+  <data name="District"><value>District</value></data>
+  <data name="AddressLine2"><value>Tweede adresregel</value></data>
+  <data name="PostalCode"><value>Postcode</value></data>
+</root>

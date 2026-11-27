@@ -4,23 +4,22 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
-  <data name="Features_Title"><value>System features</value></data>
-  <data name="Features_Subtitle"><value>Toggle backoffice (ERP) and Peyrang storefront capabilities; a disabled feature is removed from the site/panel</value></data>
-  <data name="Features_TabErp"><value>ERP features</value></data>
-  <data name="Features_TabStore"><value>Peyrang features</value></data>
-  <data name="Features_Search"><value>Search name or description…</value></data>
-  <data name="Features_ColumnName"><value>Feature</value></data>
-  <data name="Features_ColumnDescription"><value>Description</value></data>
+  <data name="Features_Title"><value>Systeemfuncties</value></data>
+  <data name="Features_Subtitle"><value>Schakel mogelijkheden van het backoffice (ERP) en de Peyrang-winkel; een uitgeschakelde functie wordt verwijderd van de site/paneel</value></data>
+  <data name="Features_TabErp"><value>ERP-functies</value></data>
+  <data name="Features_TabStore"><value>Peyrang-functies</value></data>
+  <data name="Features_Search"><value>Zoek op naam of beschrijving…</value></data>
+  <data name="Features_ColumnName"><value>Functie</value></data>
+  <data name="Features_ColumnDescription"><value>Beschrijving</value></data>
   <data name="Features_ColumnCode"><value>Code</value></data>
   <data name="Features_ColumnStatus"><value>Status</value></data>
   <data name="Features_ScopeErp"><value>ERP</value></data>
   <data name="Features_ScopeStore"><value>Peyrang</value></data>
-  <data name="Features_On"><value>On</value></data>
-  <data name="Features_Off"><value>Off</value></data>
-  <data name="Features_Empty"><value>No features found.</value></data>
-  <data name="Features_NoPermission"><value>You do not have permission to manage system features.</value></data>
-  <data name="Features_Count"><value>features</value></data>
-  <data name="Features_SaveFailed"><value>Save failed; please try again.</value></data>
-  <data name="Features_Concurrency"><value>This feature was changed by someone else; the list was refreshed — please try again.</value></data>
+  <data name="Features_On"><value>Aan</value></data>
+  <data name="Features_Off"><value>Uit</value></data>
+  <data name="Features_Empty"><value>Geen functies gevonden.</value></data>
+  <data name="Features_NoPermission"><value>U heeft geen toestemming om systeemfuncties te beheren.</value></data>
+  <data name="Features_Count"><value>functies</value></data>
+  <data name="Features_SaveFailed"><value>Opslaan mislukt; probeer het opnieuw.</value></data>
+  <data name="Features_Concurrency"><value>Deze functie is door iemand anders gewijzigd; de lijst is vernieuwd — probeer het opnieuw.</value></data>
 </root>
