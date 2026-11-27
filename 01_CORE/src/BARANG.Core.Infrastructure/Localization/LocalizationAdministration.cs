@@ -1,6 +1,9 @@
 using BARANG.Core.Application.Localization;
 using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Localization;
+using BARANG.Core.Application.Abstractions.Transactions;
+using BARANG.Core.Domain.Organization;
+using BARANG.Core.Infrastructure.Context;
 using BARANG.Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -10,7 +13,7 @@ namespace BARANG.Core.Infrastructure.Localization;
 // مدیریت رجیستری زبان‌ها + گزارش پوشش ترجمه + backfill.
 // هر تغییر رجیستری، CultureCatalog استاتیک (لایه Domain) را هم به‌روزرسانی می‌کند تا
 // اعتبارسنجی موجودیت‌ها بلافاصله زبان جدید را بشناسند.
-public sealed class LocalizationAdministration(CoreDbContext db, TimeProvider time, IMemoryCache cache) : ILocalizationAdministration
+public sealed class LocalizationAdministration(CoreDbContext db, TimeProvider time, IMemoryCache cache, CompanyContext companies, ITransactionExecutor tx) : ILocalizationAdministration
 {
     public async Task<Result<IReadOnlyList<CultureView>>> ListCulturesAsync(CancellationToken ct)
     {
@@ -64,17 +67,31 @@ public sealed class LocalizationAdministration(CoreDbContext db, TimeProvider ti
     public async Task<Result<int>> BackfillAsync(CancellationToken ct)
     {
         List<SystemCulture> cultures = await db.SystemCultures.AsNoTracking().Where(x => x.IsEnabled).ToListAsync(ct);
-        var values = await (from lv in db.LookupValues.AsNoTracking()
-                            join tr in db.LookupValueTranslations.AsNoTracking() on lv.Id equals tr.LookupValueId into translations
-                            select new { ValueId = lv.Id, CompanyId = lv.CompanyId, Cultures = translations.Select(x => x.Culture).ToList() }).ToListAsync(ct);
+        Guid[] companyIds = await db.Companies.AsNoTracking().Where(x => x.IsActive).Select(x => x.Id).ToArrayAsync(ct);
+        // RLS: GUCها فقط داخل transactions.ExecuteAsync ست می‌شوند — باید داخل تراکنش کوئری بزنیم
+        var values = new List<(Guid ValueId, Guid CompanyId, List<string> Cultures)>();
+        foreach (Guid cid in companyIds)
+        {
+            using IDisposable scope = companies.BeginScope(cid);
+            Result<List<(Guid ValueId, Guid CompanyId, List<string> Cultures)>> rows = await tx.ExecuteAsync(async token =>
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {cid}::text, true);", token);
+                var data = await (from lv in db.LookupValues.AsNoTracking()
+                              join tr in db.LookupValueTranslations.AsNoTracking() on lv.Id equals tr.LookupValueId into translations
+                              select new { ValueId = lv.Id, CompanyId = lv.CompanyId ?? cid, Cultures = translations.Select(x => x.Culture).ToList() }).ToListAsync(token);
+                return Result.Success(data.Select(x => (x.ValueId, x.CompanyId, x.Cultures)).ToList());
+            }, ct);
+            if (rows.IsSuccess && rows.Value is not null)
+                values.AddRange(rows.Value);
+        }
         int queued = 0;
-        foreach (var value in values)
+        foreach (var value in values.DistinctBy(v => v.ValueId))
         {
             if (cultures.All(c => value.Cultures.Contains(c.Code))) continue;
-            Guid cid = value.CompanyId ?? Guid.Empty;
-            Hangfire.BackgroundJob.Enqueue<TranslationWorker>(w => w.TranslateLookupValueAsync(value.ValueId, cid, "backfill"));
+            Guid cid2 = value.CompanyId;
+            Hangfire.BackgroundJob.Enqueue<TranslationWorker>(w => w.TranslateLookupValueAsync(value.ValueId, cid2, "backfill"));
             queued++;
-            if (queued >= 20000) break; // سقف هر فراخوانی؛ تکرار درخواست ادامه می‌دهد
+            if (queued >= 20000) break;
         }
         return Result.Success(queued);
     }
