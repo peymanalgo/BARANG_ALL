@@ -1,0 +1,9 @@
+/* صفحه مدیریت ترجمه‌ها */
+.translations-cultures{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+.translations-culture{display:flex;align-items:center;gap:8px;border:1px solid var(--border,#d9dee7);border-radius:10px;padding:8px 12px;background:var(--surface,#fff)}
+.translations-culture .code{font-weight:700;color:var(--primary,#2563eb)}
+.translations-grid td code{font-size:.72rem;color:var(--muted,#667085)}
+.coverage-pill{display:inline-block;min-width:3.2rem;text-align:center;border-radius:999px;padding:2px 8px;font-size:.72rem;font-weight:700}
+.coverage-pill.full{background:#e4f6ec;color:#16865a}
+.coverage-pill.partial{background:#fff4c7;color:#a3720a}
+.coverage-pill.empty{background:#fde8e8;color:#bf3d43}

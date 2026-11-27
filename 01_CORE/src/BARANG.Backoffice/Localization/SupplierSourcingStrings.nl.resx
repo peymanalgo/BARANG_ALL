@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <!-- AUTO-STAGED for nl: values temporarily use English source; pending human/MT translation review -->
+  <data name="ProductsServices"><value>Products &amp; Services</value></data>
+  <data name="PricesAndLists"><value>Prices / Price Lists</value></data>
+  <data name="PriceHistory"><value>Price history</value></data>
+  <data name="PriceLists"><value>Price lists</value></data>
+  <data name="Lines"><value>Price list lines</value></data>
+  <data name="Product"><value>Product</value></data>
+  <data name="Sku"><value>SKU</value></data>
+  <data name="ProductSku"><value>Product / SKU</value></data>
+  <data name="SupplierItemCode"><value>Supplier item code</value></data>
+  <data name="SupplierItemName"><value>Supplier item name</value></data>
+  <data name="SupplierBrand"><value>Supplier-specific brand</value></data>
+  <data name="Description"><value>Description</value></data>
+  <data name="PurchaseUnit"><value>Purchase unit</value></data>
+  <data name="PackagingType"><value>Packaging type</value></data>
+  <data name="MOQ"><value>MOQ</value></data>
+  <data name="MinimumOrderAmount"><value>Minimum order amount</value></data>
+  <data name="LeadTimeDays"><value>Lead time (days)</value></data>
+  <data name="PreferredForItem"><value>Preferred Supplier for this item</value></data>
+  <data name="Availability"><value>Availability</value></data>
+  <data name="Available"><value>Available</value></data>
+  <data name="OnRequest"><value>On request</value></data>
+  <data name="Unavailable"><value>Unavailable</value></data>
+  <data name="Preferred"><value>Preferred</value></data>
+  <data name="SetPreferred"><value>Set preferred Supplier</value></data>
+  <data name="UnsetPreferred"><value>Unset preferred Supplier</value></data>
+  <data name="CurrentPrice"><value>Current price</value></data>
+  <data name="NoCurrentPrice"><value>No valid price</value></data>
+  <data name="Currency"><value>Currency</value></data>
+  <data name="UnitPrice"><value>Unit price</value></data>
+  <data name="MinimumQuantity"><value>Price-break quantity</value></data>
+  <data name="DiscountPercent"><value>Discount %</value></data>
+  <data name="TaxTreatment"><value>Tax treatment</value></data>
+  <data name="TaxRatePercent"><value>Quoted tax %</value></data>
+  <data name="FreightPerUnit"><value>Extra freight per unit</value></data>
+  <data name="NetUnitCost"><value>Calculated unit cost</value></data>
+  <data name="EffectiveFrom"><value>Effective from</value></data>
+  <data name="EffectiveTo"><value>Effective to</value></data>
+  <data name="PriceListCode"><value>Price list code</value></data>
+  <data name="PriceListTitle"><value>Price list title</value></data>
+  <data name="Draft"><value>Draft</value></data>
+  <data name="Published"><value>Published</value></data>
+  <data name="Current"><value>Current</value></data>
+  <data name="EndPrice"><value>End-date price</value></data>
+  <data name="PreferredRule"><value>One active preferred Supplier per exact Product/SKU and Company. Selecting another replaces it atomically.</value></data>
+  <data name="PublishedRule"><value>Drafts are editable. Published prices and list lines remain immutable history; deactivate or replace them instead.</value></data>
+  <data name="CostRule"><value>Unit cost = discounted unit price + quoted tax + extra freight per unit. No currency or unit conversion is implied.</value></data>
+  <data name="PriceOverlap"><value>An active price already covers this item, unit, currency, quantity break and period. End or deactivate it first.</value></data>
+  <data name="PublishedImmutable"><value>Published pricing is immutable. Use a replacement draft, deactivation or an allowed end date.</value></data>
+  <data name="DeleteProtected"><value>This sourcing record has protected references or published history and cannot be deleted. Deactivate it instead.</value></data>
+  <data name="InvalidReference"><value>Select a valid active item and reference from the current Company. Price units must match the sourcing purchase unit.</value></data>
+  <data name="Ineligible"><value>The Supplier, item, sourcing relationship or purchase unit is inactive, blocked or unavailable.</value></data>
+  <data name="EmptyList"><value>Add at least one valid line before activating the price list.</value></data>
+  <data name="Currency_IRR"><value>Iranian rial</value></data>
+  <data name="Currency_IQD"><value>Iraqi dinar</value></data>
+  <data name="Currency_USD"><value>US dollar</value></data>
+  <data name="Currency_EUR"><value>Euro</value></data>
+</root>

@@ -64,6 +64,12 @@
   <data name="ReferenceLoadFailed" xml:space="preserve">
     <value>No se pudieron cargar los datos maestros. Reintente antes de guardar.</value>
   </data>
+    <data name="TranslationsHint"><value>Los idiomas vacíos muestran el valor predeterminado; la traducción automática los rellena tras guardar.</value></data>
+    
+    <data name="TranslationsToggle"><value>Traducciones</value></data>
+    
+    <data name="DefaultFa"><value>Nombre (español — predeterminado)</value></data>
+    
   <data name="Description" xml:space="preserve">
     <value>Descripción</value>
   </data>

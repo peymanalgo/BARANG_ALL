@@ -22,6 +22,12 @@
 <data name="InactiveHistorical" xml:space="preserve"><value>Inactive historical value</value></data>
 <data name="NamesRequired" xml:space="preserve"><value>Enter captions in Persian, Arabic, and English.</value></data>
 <data name="ReferenceLoadFailed" xml:space="preserve"><value>Reference data could not be loaded. Retry before saving.</value></data>
+    <data name="TranslationsHint"><value>Empty languages fall back to the default; machine translation fills them automatically after save.</value></data>
+    
+    <data name="TranslationsToggle"><value>Translations</value></data>
+    
+    <data name="DefaultFa"><value>Name (English default)</value></data>
+    
 <data name="Description" xml:space="preserve"><value>Description</value></data>
   <data name="DefectCategory" xml:space="preserve"><value>Defect category</value></data>
   <data name="Severity" xml:space="preserve"><value>Severity</value></data>

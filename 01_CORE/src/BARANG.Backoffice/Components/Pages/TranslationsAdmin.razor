@@ -1,0 +1,135 @@
+@page "/system/translations"
+@rendermode InteractiveServer
+@attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@using System.Globalization
+@using System.Net.Http
+@using System.Text.Json
+@using BARANG.Backoffice.Api
+@inject IStringLocalizer<AppStrings> L
+@inject AuthenticationStateProvider AuthState
+@inject ICoreApiClient Core
+@inject FeatureFlagsService Features
+@inject NavigationManager Navigation
+
+<PageTitle>@("ترجمه‌ها · BARANG")</PageTitle>
+<link rel="stylesheet" href="/translations-admin.css" />
+@if (Loading) { <BarangLoadingState Text="@L["Loading"]" /> }
+else if (!Allowed) { <div class="inline-error">@L["ErrorMessage"]</div> }
+else
+{
+    <nav class="breadcrumbs"><span>@L["Module_master-data"]</span><span>/</span><span>ترجمه‌ها</span></nav>
+    <header class="crud-header"><div><h1>ترجمه‌های سیستم</h1><p class="muted">دیتای پایه به‌محض ذخیره به همهٔ زبان‌های فعال ترجمه می‌شود (ترجمهٔ ماشینی + امکان ویرایش انسانی).</p></div></header>
+
+    @if (Message is not null) { <div class="@(Success ? "inline-success" : "inline-error")" role="status">@Message</div> }
+
+    <section class="crud-card">
+        <h2>زبان‌های فعال</h2>
+        <div class="translations-cultures">
+            @foreach (var c in Cultures)
+            {
+                <div class="translations-culture">
+                    <span class="code" dir="ltr">@c.Code</span>
+                    <strong>@c.NativeName</strong>
+                    @if (c.IsDefault) { <span class="viz-badge">پیش‌فرض</span> }
+                    <button type="button" class="btn btn-secondary btn-xs" disabled="@Busy" @onclick='@(() => ToggleDefault(c))'>@T("پیش‌فرض کن", "Make default", "اجعل الافتراضي", "Hacer predeterminado")</button>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="crud-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 style="margin:0">پوشش ترجمه دیتای پایه</h2>
+            <div style="display:flex;gap:8px">
+                <button type="button" class="btn btn-secondary btn-sm" disabled="@Busy" @onclick="Reload"><BarangIcon Name="reset" /> @T("بازخوانی", "Reload", "إعادة التحميل", "Recargar")</button>
+                <button type="button" class="btn btn-primary btn-sm" disabled="@Busy" @onclick="Backfill"><BarangIcon Name="sparkles" /> @T("ترجمه ماشینی همه موارد خالی", "Machine-translate all missing", "ترجمة كل المفقود آلياً", "Traducir todo lo faltante")</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-grid translations-grid">
+                <thead><tr><th>@T("نوع داده", "Data type", "نوع البيانات", "Tipo de datos")</th><th>@T("تعداد", "Count", "العدد", "Cantidad")</th>@foreach (var c in Cultures) { <th dir="ltr">@c.Code</th> }</tr></thead>
+                <tbody>
+                    @foreach (var row in Coverage)
+                    {
+                        <tr><td>@row.TypeName <code dir="ltr">@row.TypeCode</code></td><td>@row.TotalValues</td>
+                        @foreach (var c in Cultures)
+                        {
+                            int done = row.TranslatedPerCulture.TryGetValue(c.Code, out int v) ? v : 0;
+                            <td><span class="coverage-pill @(done >= row.TotalValues ? "full" : done > 0 ? "partial" : "empty")">@done/@row.TotalValues</span></td>
+                        }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private bool Loading = true, Allowed, Busy, Success;
+    private string? Message;
+    private List<CultureView> Cultures = [];
+    private List<TranslationCoverageRow> Coverage = [];
+
+    private sealed record CultureView(string Code, string NativeName, bool IsRtl, bool IsEnabled, bool IsDefault, int DisplayOrder);
+    private sealed record TranslationCoverageRow(string TypeCode, string TypeName, int TotalValues, IReadOnlyDictionary<string, int> TranslatedPerCulture);
+    private sealed record CoverageView(IReadOnlyList<CultureView> Cultures, IReadOnlyList<TranslationCoverageRow> Rows);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Features.RedirectIfDisabledAsync(Navigation, "cartable")) return;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        Allowed = user.IsInRole("system.administrator") || user.HasClaim(AuthClaimTypes.Permission, "lookup.manage");
+        if (!Allowed) { Loading = false; return; }
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        Busy = true;
+        var s = await Session();
+        if (s is null) { Loading = false; Busy = false; return; }
+        var cultures = await Core.GetAsync("api/v1/localization/cultures", s.Value.Token, s.Value.Company, default);
+        if (cultures.IsSuccess) Cultures = JsonSerializer.Deserialize<List<CultureView>>(cultures.Value.GetRawText(), JsonOpts) ?? [];
+        var coverage = await Core.GetAsync("api/v1/localization/translation-coverage", s.Value.Token, s.Value.Company, default);
+        if (coverage.IsSuccess) { var view = JsonSerializer.Deserialize<CoverageView>(coverage.Value.GetRawText(), JsonOpts); Coverage = (view?.Rows ?? []).ToList(); }
+        Loading = false; Busy = false;
+    }
+
+    private Task Reload() => Load();
+
+    private async Task Backfill()
+    {
+        Busy = true; Message = null;
+        var s = await Session();
+        if (s is not null)
+        {
+            var r = await Core.SendAsync(HttpMethod.Post, "api/v1/localization/backfill", new { }, s.Value.Token, s.Value.Company, default);
+            Success = r.IsSuccess; Message = r.IsSuccess ? T("ترجمه ماشینی موارد خالی در پس‌زمینه آغاز شد.", "Background machine translation started.", "بدأت الترجمة الآلية في الخلفية.", "Se inició la traducción automática en segundo plano.") : (r.ProblemDescription ?? T("عملیات انجام نشد.", "Failed.", "فشل.", "Error."));
+        }
+        Busy = false;
+        await Load();
+    }
+
+    private async Task ToggleDefault(CultureView c)
+    {
+        Busy = true; Message = null;
+        var s = await Session();
+        if (s is not null)
+        {
+            var r = await Core.SendAsync(HttpMethod.Post, $"api/v1/localization/cultures/{c.Code}/default", new { }, s.Value.Token, s.Value.Company, default);
+            Success = r.IsSuccess; Message = r.IsSuccess ? T($"زبان پیش‌فرض: {c.NativeName}", $"Default language: {c.NativeName}", $"اللغة الافتراضية: {c.NativeName}", $"Idioma predeterminado: {c.NativeName}") : (r.ProblemDescription ?? "خطا");
+        }
+        Busy = false;
+        await Load();
+    }
+
+    private async Task<(string Token, Guid Company)?> Session()
+    {
+        var u = (await AuthState.GetAuthenticationStateAsync()).User;
+        return Guid.TryParse(u.FindFirst(AuthClaimTypes.CompanyId)?.Value, out var c) && u.FindFirst(AuthClaimTypes.AccessToken)?.Value is string t ? (t, c) : null;
+    }
+
+    private string T(string fa, string en, string ar, string es) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch { "en" => en, "ar" => ar, "es" => es, _ => fa };
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+}

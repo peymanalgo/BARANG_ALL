@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <!-- AUTO-STAGED for pt: values temporarily use English source; pending human/MT translation review -->
+  <data name="InCartable"><value>In</value></data>
+  <data name="WorkflowCompleted"><value>Workflow completed</value></data>
+  <data name="Registered"><value>Registered</value></data>
+  <data name="Draft"><value>Draft</value></data>
+  <data name="Cancelled"><value>Cancelled</value></data>
+  <data name="AuditRejected"><value>Audit rejected</value></data>
+</root>

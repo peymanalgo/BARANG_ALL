@@ -12,9 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace BARANG.Core.Infrastructure.Persistence;
 
 public sealed class ReferenceEntityAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company,
-    ICurrentActor actor, IAuditWriter audit, TimeProvider time) : IReferenceEntityAdministration
+    ICurrentActor actor, IAuditWriter audit, TimeProvider time, Application.Localization.ILookupTranslationDispatcher translations) : IReferenceEntityAdministration
 {
-    private static readonly string[] Cultures = ["fa", "ar", "en", "es"];
+    private static string[] Cultures => [.. BARANG.Core.Domain.Localization.CultureCatalog.EnabledOrdered];
     public Task<Result<IReadOnlyList<ReferenceEntityValueView>>> ListAsync(string type, CancellationToken ct) =>
         tx.ExecuteAsync(async token =>
         {
@@ -26,13 +26,21 @@ public sealed class ReferenceEntityAdministration(CoreDbContext db, ITransaction
             return Result.Failure<IReadOnlyList<ReferenceEntityValueView>>(LookupErrors.TypeNotFound);
         }, ct);
 
-    public Task<Result<ReferenceEntityValueView>> SaveAsync(string type, Guid? id, ReferenceEntityCommand command, CancellationToken ct) =>
-        tx.ExecuteAsync(async token =>
-        {
+    public async Task<Result<ReferenceEntityValueView>> SaveAsync(string type, Guid? id, ReferenceEntityCommand command, CancellationToken ct)
+    {
+        Guid createdRowId = Guid.Empty;
+        Result<ReferenceEntityValueView> result = await SaveCoreAsync(type, id, command, newId => createdRowId = newId, ct);
+        if (result.IsSuccess && (type == "artwork.tag" || type == "defect.type"))
+            translations.EnqueueReference(type, id ?? createdRowId, company.RequireCompanyId(), "save");
+        return result;
+    }
+
+    private Task<Result<ReferenceEntityValueView>> SaveCoreAsync(string type, Guid? id, ReferenceEntityCommand command, Action<Guid> createdRow, CancellationToken ct) => tx.ExecuteAsync(async token =>
+    {
             Guid scope = company.RequireCompanyId();
             int max = type == "artwork.tag" ? 100 : 200;
             if (command.Translations is null || command.DisplayOrder < 0 ||
-                Cultures.Any(c => !command.Translations.TryGetValue(c, out string? name) || string.IsNullOrWhiteSpace(name) || name.Trim().Length > max || name.Any(char.IsControl)) ||
+                !command.Translations.TryGetValue(BARANG.Core.Domain.Localization.CultureCatalog.DefaultCulture, out string? defName) || string.IsNullOrWhiteSpace(defName) || defName.Trim().Length > max || defName.Any(char.IsControl) ||
                 command.Translations.Keys.Any(c => !Cultures.Contains(c)) ||
                 command.Descriptions?.Any(x => !Cultures.Contains(x.Key) || x.Value.Length > 1000) == true)
                 return Result.Failure<ReferenceEntityValueView>(LookupErrors.InvalidName);
@@ -45,7 +53,7 @@ public sealed class ReferenceEntityAdministration(CoreDbContext db, ITransaction
                 {
                     var made = ArtworkTag.Create(Guid.NewGuid(), scope, command.Code, command.Translations["fa"], time.GetUtcNow());
                     if (made.IsFailure) return Result.Failure<ReferenceEntityValueView>(made.Error);
-                    row = made.Value; db.ArtworkTags.Add(row);
+                    row = made.Value; db.ArtworkTags.Add(row); createdRow(row.Id);
                 }
                 else
                 {
@@ -72,7 +80,7 @@ public sealed class ReferenceEntityAdministration(CoreDbContext db, ITransaction
                 {
                     var made = DefectType.Create(scope, command.Code, command.Translations["fa"], category, severity, command.IsBlocking, time.GetUtcNow());
                     if (made.IsFailure) return Result.Failure<ReferenceEntityValueView>(made.Error);
-                    row = made.Value; db.DefectTypes.Add(row);
+                    row = made.Value; db.DefectTypes.Add(row); createdRow(row.Id);
                 }
                 else
                 {

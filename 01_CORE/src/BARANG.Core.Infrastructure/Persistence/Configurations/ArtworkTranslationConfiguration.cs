@@ -19,6 +19,7 @@ internal sealed class ArtworkTranslationConfiguration : IEntityTypeConfiguration
         b.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         b.Property(x => x.Version).HasColumnName("version");
+        b.Property(x => x.Source).HasColumnName("source").HasMaxLength(10);
         b.HasIndex(x => new { x.ArtworkId, x.Culture }).IsUnique().HasDatabaseName("uq_artwork_translations_artwork_culture");
         b.HasIndex(x => x.CompanyId).HasDatabaseName("ix_artwork_translations_company_id");
     }

@@ -1,12 +1,13 @@
 using BARANG.Core.Application.Abstractions.Companies;
 using BARANG.Core.Application.Abstractions.Transactions;
 using BARANG.Core.Application.Auditing;
+using BARANG.Core.Application.Localization;
 using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Lookups;
 
 namespace BARANG.Core.Application.Lookups;
 
-public sealed class LookupAdministration(ILookupStore store, ITransactionExecutor transactions, ICompanyContext company, IAuditWriter audit, TimeProvider time) : ILookupAdministration, ILookupOptionReader
+public sealed class LookupAdministration(ILookupStore store, ITransactionExecutor transactions, ICompanyContext company, IAuditWriter audit, TimeProvider time, BARANG.Core.Application.Localization.ILookupTranslationDispatcher translations) : ILookupAdministration, ILookupOptionReader
 {
     public Task<Result<IReadOnlyList<LookupTypeView>>> ListTypesAsync(bool activeOnly, CancellationToken ct) => Read(async token => Result.Success<IReadOnlyList<LookupTypeView>>((await store.ListTypesAsync(activeOnly, token)).Select(View).ToArray()), ct);
     public Task<Result<LookupTypeView>> GetTypeAsync(Guid id, CancellationToken ct) => Read(async token => Map(await store.FindTypeAsync(id, token), View, LookupErrors.TypeNotFound), ct);
@@ -27,7 +28,16 @@ public sealed class LookupAdministration(ILookupStore store, ITransactionExecuto
     public Task<Result<IReadOnlyList<LookupValueView>>> ListValuesAsync(string typeCode, bool activeOnly, CancellationToken ct) => Read(async token => { LookupType? type = await TypeByCode(typeCode, token); return type is null ? Result.Failure<IReadOnlyList<LookupValueView>>(LookupErrors.TypeNotFound) : Result.Success<IReadOnlyList<LookupValueView>>((await store.ListValuesAsync(type.Id, activeOnly, token)).Select(View).ToArray()); }, ct);
     public Task<Result<LookupValueView>> GetValueAsync(Guid id, CancellationToken ct) => Read(async token => Map(await store.FindValueAsync(id, token), View, LookupErrors.ValueNotFound), ct);
     public Task<Result<LookupValueView>> GetValueByCodeAsync(string typeCode, string valueCode, CancellationToken ct) => Read(async token => { LookupType? type = await TypeByCode(typeCode, token); string? code = LookupText.NormalizeValueCode(valueCode); if (type is null) return Result.Failure<LookupValueView>(LookupErrors.TypeNotFound); return code is null ? Result.Failure<LookupValueView>(LookupErrors.InvalidCode) : Map(await store.FindValueByCodeAsync(type.Id, code, token), View, LookupErrors.ValueNotFound); }, ct);
-    public Task<Result<LookupValueView>> CreateValueAsync(string typeCode, CreateLookupValueCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    public async Task<Result<LookupValueView>> CreateValueAsync(string typeCode, CreateLookupValueCommand command, CancellationToken ct)
+    {
+        company.RequireCompanyId();
+        Result<LookupValueView> result = await CreateValueCoreAsync(typeCode, command, ct);
+        if (result.IsSuccess && result.Value is { } made)
+            translations.EnqueueLookup(made.Id, company.RequireCompanyId(), "create");
+        return result;
+    }
+
+    private Task<Result<LookupValueView>> CreateValueCoreAsync(string typeCode, CreateLookupValueCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
     {
         company.RequireCompanyId(); LookupType? type = await TypeByCode(typeCode, token);
         if (type is null && DomainReferenceCatalog.Find(typeCode) is { } definition)
@@ -67,10 +77,16 @@ public sealed class LookupAdministration(ILookupStore store, ITransactionExecuto
             DomainReferenceCatalog.Types.Concat(DomainReferenceCatalog.Adapters).Where(type => type.Domains.Contains(domain.Code)).Select(type => new ReferenceCatalogView(type.Code, type.Caption(normalized), type.Scope.ToString(), type.Scope == LookupScope.Company || global)).ToArray())).ToArray());
     }, ct);
 
-    public Task<Result<LookupValueView>> EditValueAsync(Guid id, EditLookupValueCommand command, CancellationToken ct) =>
-        EditValueWithCategoryValidationAsync(id, command, ct);
+    public async Task<Result<LookupValueView>> EditValueAsync(Guid id, EditLookupValueCommand command, CancellationToken ct)
+    {
+        company.RequireCompanyId();
+        Result<LookupValueView> result = await EditValueCoreAsync(id, command, ct);
+        if (result.IsSuccess)
+            translations.EnqueueLookup(id, company.RequireCompanyId(), "edit");
+        return result;
+    }
 
-    private Task<Result<LookupValueView>> EditValueWithCategoryValidationAsync(Guid id, EditLookupValueCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    private Task<Result<LookupValueView>> EditValueCoreAsync(Guid id, EditLookupValueCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
     {
         company.RequireCompanyId();
         LookupValue? value = await store.FindValueAsync(id, token);

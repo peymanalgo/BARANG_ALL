@@ -2,6 +2,7 @@ using BARANG.Core.Domain.Lookups;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using BARANG.Core.Domain.Localization;
 namespace BARANG.Core.Infrastructure.Persistence.Configurations;
 
 internal sealed class LookupTypeConfiguration : IEntityTypeConfiguration<LookupType>
@@ -31,5 +32,14 @@ internal sealed class LookupValueTranslationConfiguration : IEntityTypeConfigura
     public void Configure(EntityTypeBuilder<LookupValueTranslation> b)
     {
         b.ToTable("lookup_value_translations",t=>t.HasCheckConstraint("ck_lookup_value_translations_version_positive","version > 0")); b.HasKey(x=>x.Id).HasName("pk_lookup_value_translations"); b.Property(x=>x.Id).HasColumnName("id").ValueGeneratedNever(); b.Property(x=>x.LookupValueId).HasColumnName("lookup_value_id"); b.Property(x=>x.CompanyId).HasColumnName("company_id"); b.Property(x=>x.Culture).HasColumnName("culture").HasMaxLength(10); b.Property(x=>x.DisplayName).HasColumnName("display_name").HasMaxLength(200); b.Property(x=>x.Description).HasColumnName("description").HasMaxLength(1000); LookupTypeConfiguration.Versioned(b); b.HasOne<Domain.Organization.Company>().WithMany().HasForeignKey(x=>x.CompanyId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_lookup_value_translations_companies_company_id"); b.HasIndex(x=>new{x.LookupValueId,x.Culture}).IsUnique().HasDatabaseName("uq_lookup_value_translations_value_culture"); b.HasIndex(x=>x.CompanyId).HasDatabaseName("ix_lookup_value_translations_company_id");
+    }
+}
+
+internal sealed class SystemCultureConfiguration : IEntityTypeConfiguration<SystemCulture>
+{
+    public void Configure(EntityTypeBuilder<SystemCulture> b)
+    {
+        b.ToTable("system_cultures"); b.HasKey(x=>x.Id).HasName("pk_system_cultures"); b.Property(x=>x.Id).HasColumnName("id").ValueGeneratedNever(); b.Property(x=>x.Code).HasColumnName("code").HasMaxLength(10); b.Property(x=>x.NativeName).HasColumnName("native_name").HasMaxLength(60); b.Property(x=>x.IsRtl).HasColumnName("is_rtl"); b.Property(x=>x.IsEnabled).HasColumnName("is_enabled"); b.Property(x=>x.IsDefault).HasColumnName("is_default"); b.Property(x=>x.DisplayOrder).HasColumnName("display_order"); b.Property(x=>x.CreatedAtUtc).HasColumnName("created_at_utc"); b.Property(x=>x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        b.HasIndex(x=>x.Code).IsUnique().HasDatabaseName("uq_system_cultures_code");
     }
 }

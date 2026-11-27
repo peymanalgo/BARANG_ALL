@@ -19,7 +19,7 @@ public static class LookupErrors
 }
 public static class LookupText
 {
-    public const string DefaultCulture = "fa";
+    public static string DefaultCulture => Localization.CultureCatalog.DefaultCulture;
 
     // Single-translation picker for display: requested culture first, then the
     // default (fa), then en and ar. Never mixes translations into one string.
@@ -34,7 +34,7 @@ public static class LookupText
             ?? list.FirstOrDefault().Name
             ?? "";
     }
-    public static IReadOnlySet<string> SupportedCultures { get; } = new HashSet<string>(["fa", "en", "ar", "es"], StringComparer.Ordinal);
+    public static IReadOnlySet<string> SupportedCultures => Localization.CultureCatalog.Enabled;
     public static string? NormalizeCode(string? value)
     {
         string code = value?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -142,10 +142,12 @@ public sealed class LookupValue
 public sealed class LookupValueTranslation
 {
     private LookupValueTranslation() { }
+        public void MarkSource(string source) { Source = source; }
     public Guid Id { get; private set; }
     public Guid LookupValueId { get; private set; }
     public Guid? CompanyId { get; private set; }
     public string Culture { get; private set; } = string.Empty;
+    public string? Source { get; private set; }
     public string DisplayName { get; private set; } = string.Empty;
     public string? Description { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }

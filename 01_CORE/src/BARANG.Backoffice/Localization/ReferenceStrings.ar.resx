@@ -22,6 +22,12 @@
 <data name="InactiveHistorical" xml:space="preserve"><value>قيمة تاريخية غير نشطة</value></data>
 <data name="NamesRequired" xml:space="preserve"><value>أدخل التسميات بالفارسية والعربية والإنجليزية.</value></data>
 <data name="ReferenceLoadFailed" xml:space="preserve"><value>تعذر تحميل البيانات المرجعية. أعد المحاولة قبل الحفظ.</value></data>
+    <data name="TranslationsHint"><value>اللغات الفارغة تُعرض بالافتراضي؛ الترجمة الآلية تملؤها تلقائياً بعد الحفظ.</value></data>
+    
+    <data name="TranslationsToggle"><value>الترجمات</value></data>
+    
+    <data name="DefaultFa"><value>الاسم (العربية — الافتراضي)</value></data>
+    
 <data name="Description" xml:space="preserve"><value>الوصف</value></data>
   <data name="DefectCategory" xml:space="preserve"><value>فئة العيب</value></data>
   <data name="Severity" xml:space="preserve"><value>الخطورة</value></data>

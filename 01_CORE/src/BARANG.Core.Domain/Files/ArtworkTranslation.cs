@@ -9,7 +9,7 @@ public sealed class ArtworkTranslation
 {
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
-    public static readonly IReadOnlySet<string> SupportedCultures = new HashSet<string>(["fa", "en", "ar", "es"], StringComparer.Ordinal);
+    public static IReadOnlySet<string> SupportedCultures => Localization.CultureCatalog.Enabled;
 
     public Guid Id { get; private set; }
     public Guid CompanyId { get; private set; }
@@ -20,8 +20,11 @@ public sealed class ArtworkTranslation
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public long Version { get; private set; }
+    public string? Source { get; private set; }
 
     private ArtworkTranslation() { }
+
+    public void MarkSource(string source) { Source = source; }
 
     public static Result<ArtworkTranslation> Create(Guid id, Guid companyId, Guid artworkId, string culture, string title, string? description, DateTimeOffset now)
     {

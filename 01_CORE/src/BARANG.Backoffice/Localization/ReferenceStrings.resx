@@ -22,6 +22,12 @@
 <data name="InactiveHistorical" xml:space="preserve"><value>مقدار تاریخی غیرفعال</value></data>
 <data name="NamesRequired" xml:space="preserve"><value>عنوان فارسی، عربی و انگلیسی را وارد کنید.</value></data>
 <data name="ReferenceLoadFailed" xml:space="preserve"><value>داده‌های پایه بارگذاری نشد. پیش از ذخیره دوباره تلاش کنید.</value></data>
+    <data name="TranslationsHint"><value>زبان‌های خالی در نمایش از پیش‌فرض (فارسی) استفاده می‌کنند؛ ترجمهٔ ماشینی پس از ذخیره به‌طور خودکار پرشان می‌کند.</value></data>
+    
+    <data name="TranslationsToggle"><value>ترجمه‌ها</value></data>
+    
+    <data name="DefaultFa"><value>نام (فارسی) — پیش‌فرض</value></data>
+    
 <data name="Description" xml:space="preserve"><value>شرح</value></data>
   <data name="DefectCategory" xml:space="preserve"><value>دسته عیب</value></data>
   <data name="Severity" xml:space="preserve"><value>شدت</value></data>
