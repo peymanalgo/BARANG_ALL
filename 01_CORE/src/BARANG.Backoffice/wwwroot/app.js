@@ -175,6 +175,7 @@ window.barangSetCulture = async code => {
             credentials: 'same-origin', cache: 'no-store'
         });
         if (response.status !== 204) throw new Error('UI language persistence failed');
+        location.reload();
     } catch (error) {
         root.lang = previous.lang;
         root.dir = previous.dir;

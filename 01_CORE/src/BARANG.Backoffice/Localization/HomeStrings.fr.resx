@@ -7,7 +7,7 @@
   <!-- AUTO-STAGED for fr: values temporarily use English source; pending human/MT translation review -->
   <data name="Home"><value>Home</value></data>
   <data name="PersonalWorkspace"><value>Personal workspace</value></data>
-  <data name="Greeting"><value>Hello, {0}</value></data>
+  <data name="Greeting"><value>Bonjour, {0}</value></data>
   <data name="ActionableTasks"><value>tasks needing attention</value></data>
   <data name="MyWork"><value>My Work</value></data>
   <data name="MyWorkDescription"><value>Work currently waiting for your action.</value></data>
