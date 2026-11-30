@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force -Path 'D:\00_BARANG\01_CORE\artifacts' | Out
 foreach ($s in $services) {
   if (Get-NetTCPConnection -LocalPort $s.Port -State Listen -ErrorAction SilentlyContinue) { Write-Host "port $($s.Port) is already listening - skip"; continue }
   if (-not (Test-Path $s.Exe)) { throw "exe not found: $($s.Exe) (run 'dotnet build' first)" }
-  $cmd = "cmd.exe /c cd /d `"$($s.Work)`" && `"$($s.Exe)`" $($s.Args) >> D:\00_BARANG\01_CORE\artifacts\dev-run-$($s.Port).log 2>&1"
+  $cmd = "cmd.exe /c set ASPNETCORE_ENVIRONMENT=Development&& cd /d `"$($s.Work)`" && `"$($s.Exe)`" $($s.Args) >> D:\00_BARANG\01_CORE\artifacts\dev-run-$($s.Port).log 2>&1"
   $sc = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $s.Work }
   if ($sc.ReturnValue -ne 0) { throw "WMI create failed for port $($s.Port): $($sc.ReturnValue)" }
   Write-Host "started port $($s.Port) (Development, detached via WMI)"
