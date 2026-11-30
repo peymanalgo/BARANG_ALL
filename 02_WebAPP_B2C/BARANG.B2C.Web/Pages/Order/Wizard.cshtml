@@ -171,6 +171,9 @@
         ["auditAutoHint"] = T("با کلیک «ادامه» ممیزی خودکار اجرا می‌شود؛ اگر قرمز باشد اجازه عبور نیست.", "Continue runs the audit automatically; red blocks the next step.", "تُشغّل «متابعة» التدقيق تلقائيًا؛ الأحمر يمنع المتابعة.", "«Continuar» ejecuta la auditoría automáticamente; en rojo no se puede continuar."),
         ["auditOk"] = T("ممیزی تایید شد", "Audit passed", "نجح التدقيق", "Auditoría aprobada"),
         ["auditOkHint"] = T("همه قوانین چاپ رعایت شده است.", "All print rules passed.", "جميع قواعد الطباعة مستوفاة.", "Todas las reglas pasaron."),
+        ["auditPassedBanner"] = T("✅ ممیزی با موفقیت انجام شد — اجازه چاپ دارید", "✅ Audit passed successfully — your design is approved for printing", "✅ نجح التدقيق — التصميم جاهز للطباعة", "✅ Auditoría exitosa: tu diseño está aprobado para impresión"),
+        ["auditFailedBanner"] = T("❌ ممیزی ناموفق بود — موارد قرمز را اصلاح کن", "❌ Audit failed — fix the red issues first", "❌ فشل التدقيق — صحّح الموارد الحمراء أولًا", "❌ Auditoría fallida: corrige primero los puntos en rojo"),
+        ["productAttrs"] = T("ویژگی‌های محصول", "Product options", "خصائص المنتج", "Opciones del producto"),
         ["auditBad"] = T("طرح ایراد دارد", "Design has issues", "التصميم به مشكلات", "Diseño con problemas"),
         ["auditBadHint"] = T("قوانین قرمز را اصلاح کن؛ بدون عبور، ادامه ممکن نیست.", "Fix the red rules; you cannot continue until they pass.", "صلّ القواعد الحمراء؛ المتابعة ممكنة بعد النجاح فقط.", "Corrige las reglas rojas; no puedes continuar sin aprobarlas."),
         ["auditEmpty"] = T("اول طرح یا متن را آماده کن تا ممیزی شود.", "Prepare a design or text first, then audit.", "جهّز تصميمًا أو نصًّا أولًا ثم دقّق.", "Prepara un diseño o texto antes de auditar."),
@@ -182,7 +185,7 @@
         ["infoSide"] = T("چاپ فقط روی جلو یا پشت تیشرت انجام می‌شود.", "Printing is applied to the front or the back of the shirt only.", "تُطبع على الأمام أو الخلف فقط.", "Se imprime solo en el frente o la espalda."),
         ["infoFile"] = T("فایل چاپ: طرح بانک بدون متن = خود طرح؛ آپلود، هوش مصنوعی یا متن‌دار = تصویر ترکیبی که با سفارش به کارگاه می‌رود.", "Print file: a bank design without text = the original artwork; upload, AI or text = a composite image sent to production with your order.", "ملف الطباعة: تصميم البنك بدون نص = الأصلية؛ رفع أو ذكاء اصطناعي أو نص = صورة مركبة تُرسل للإنتاج مع طلبك.", "Archivo: diseño del banco sin texto = la obra original; subida, IA o texto = imagen compuesta enviada con tu pedido."),
         ["infoShip"] = T("زمان ارسال:", "Shipping time:", "مدة الشحن:", "Envío:"),
-        ["textDragHint"] = T("متن روی صحنه قابل‌جابجایی است و به مرکز می‌چسبد؛ چاپ وسطِ طرح انجام می‌شود، نه پایین آن.", "Drag the text on the stage — it snaps to center; it prints on the design, not below it.", "يمكن سحب النص على المسرح ويلتصق بالمركز؛ يُطبع على التصميم لا أسفله.", "Arrastra el texto en el escenario; se ajusta al centro y se imprime sobre el diseño, no debajo."),
+        ["textDragHint"] = T("متن را بنویس و موقعیتش را انتخاب کن: بالای طرح، روی طرح یا پایین طرح — متن در محل انتخابی ثابت و همیشه وسط‌چین چاپ می‌شود.", "Write your text and pick its position: above the design, on the design, or below it — the text prints fixed at the chosen spot, always centered.", "اكتب نصك واختر موضعه: فوق التصميم أو عليه أو تحته — يُطبع النص ثابتًا في الموضع المختار ودائمًا في الوسط.", "Escribe tu texto y elige su posición: sobre el diseño, en el diseño o debajo; se imprime fijo en el lugar elegido, siempre centrado."),
         ["sumEmpty"] = T("هنوز طراحی آماده نشده", "No design yet", "لا تصميم بعد", "Sin diseño"),
         ["priceRetry"] = T("محاسبه دوباره قیمت", "Retry price", "احتساب السعر مجددًا", "Reintentar precio"),
         ["paySummaryTitle"] = T("خلاصه سفارش", "Order summary", "ملخص الطلب", "Resumen del pedido"),
@@ -321,6 +324,7 @@
               <span class="v3aud-st"><b id="w-audit-title">@i18n["auditPending"]</b><small id="w-audit-sub">@i18n["auditPendingHint"]</small></span>
               <button type="button" class="btn btn-main btn-sm" id="w-audit-run">@i18n["auditRun"]</button>
             </div>
+            <div class="v3banner" id="w-audit-banner" hidden aria-live="polite"></div>
             <div id="w-audit-list" class="v3aud-list"></div>
             <p class="v3hint"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-13h-8z"/></svg>@i18n["auditAutoHint"]</p>
           </div>
@@ -338,16 +342,21 @@
           <div class="v3pop-bd">
             <h3 class="sec">@i18n["productType"]</h3>
             <div class="products v3products" id="w-products"><div class="sk" style="aspect-ratio:auto;height:90px"></div></div>
-            <h3 class="sec">@i18n["shirtSize"]</h3>
-            <div class="seg" id="w-ssize" style="flex-wrap:wrap"></div>
-            <span class="stock-chip" id="w-stockchip" hidden></span>
-            <h3 class="sec">@i18n["qty"]</h3>
-            <div class="qty-row">
-              <button type="button" class="qty-btn" id="w-qty-minus" aria-label="−">−</button>
-              <output id="w-qty-out">۱</output>
-              <button type="button" class="qty-btn" id="w-qty-plus" aria-label="+">+</button>
-              <small class="muted qty-hint" id="w-qty-stock"></small>
-            </div>
+            <details class="wattrs" id="w-attrs" open>
+              <summary>@i18n["productAttrs"]</summary>
+              <div class="wattrs-bd">
+                <span class="lbl">@i18n["shirtSize"]</span>
+                <div class="seg" id="w-ssize" style="flex-wrap:wrap"></div>
+                <span class="stock-chip" id="w-stockchip" hidden></span>
+                <span class="lbl">@i18n["qty"]</span>
+                <div class="qty-row">
+                  <button type="button" class="qty-btn" id="w-qty-minus" aria-label="−">−</button>
+                  <output id="w-qty-out">۱</output>
+                  <button type="button" class="qty-btn" id="w-qty-plus" aria-label="+">+</button>
+                  <small class="muted qty-hint" id="w-qty-stock"></small>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 

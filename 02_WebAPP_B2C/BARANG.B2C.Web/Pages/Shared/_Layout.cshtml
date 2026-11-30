@@ -168,10 +168,18 @@
 <footer class="store-footer" id="contact">
     @if (cmsFooter.Count > 0)
     {
+        bool hasLicenseImages = cmsFooter.Any(x => x.Type == "image");
+        // تا وقتی مجوزهای واقعی در CMS ثبت نشده، نشان‌های «نمونه» سایت نمایش داده می‌شوند تا بخش مجوزها خالی نماند
         <div class="container footer-grid">
             @for (int col = 1; col <= 4; col++)
             {
                 var colImages = cmsFooter.Where(x => x.Column == col && x.Type == "image").ToList();
+                if (col == 4 && !hasLicenseImages)
+                {
+                    colImages = new List<string> { "/images/license-badge-1.svg", "/images/license-badge-2.svg", "/images/license-badge-3.svg", "/images/license-badge-4.svg" }
+                        .Select((u, i) => new BARANG.B2C.Web.Services.SiteContext.FooterWidgetLink(4, "image", "مجوز نمونه " + (i + 1), null, null, u, "/about", null))
+                        .ToList();
+                }
                 var colOthers = cmsFooter.Where(x => x.Column == col && x.Type != "image").ToList();
                 <div class="footer-col">
                     @if (colImages.Count > 0)

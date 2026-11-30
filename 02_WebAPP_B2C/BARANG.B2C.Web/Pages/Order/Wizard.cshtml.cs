@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using BARANG.B2C.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -6,17 +6,17 @@ using Microsoft.AspNetCore.Antiforgery;
 
 namespace BARANG.B2C.Web.Pages.Order;
 
-// ویزارد جدید سفارش (۴ فاز) — رابط کاملاً سمت کلاینت است و این PageModel
-// فقط نقش BFF دارد: داده و قیمت و سفارش همه از Core می‌آیند، هیچ چیز اینجا
-// هاردکد نیست. شروع طراحی فقط برای مشتری واردشده ممکن است؛ در غیر این صورت
-// همان اول به ورود/ثبت‌نام هدایت می‌شود (و بعد از ورود به همان ویزارد برمی‌گردد).
+// ÙˆÛŒØ²Ø§Ø±Ø¯ Ø¬Ø¯ÛŒØ¯ Ø³ÙØ§Ø±Ø´ (Û´ ÙØ§Ø²) â€” Ø±Ø§Ø¨Ø· Ú©Ø§Ù…Ù„Ø§Ù‹ Ø³Ù…Øª Ú©Ù„Ø§ÛŒÙ†Øª Ø§Ø³Øª Ùˆ Ø§ÛŒÙ† PageModel
+// ÙÙ‚Ø· Ù†Ù‚Ø´ BFF Ø¯Ø§Ø±Ø¯: Ø¯Ø§Ø¯Ù‡ Ùˆ Ù‚ÛŒÙ…Øª Ùˆ Ø³ÙØ§Ø±Ø´ Ù‡Ù…Ù‡ Ø§Ø² Core Ù…ÛŒâ€ŒØ¢ÛŒÙ†Ø¯ØŒ Ù‡ÛŒÚ† Ú†ÛŒØ² Ø§ÛŒÙ†Ø¬Ø§
+// Ù‡Ø§Ø±Ø¯Ú©Ø¯ Ù†ÛŒØ³Øª. Ø´Ø±ÙˆØ¹ Ø·Ø±Ø§Ø­ÛŒ ÙÙ‚Ø· Ø¨Ø±Ø§ÛŒ Ù…Ø´ØªØ±ÛŒ ÙˆØ§Ø±Ø¯Ø´Ø¯Ù‡ Ù…Ù…Ú©Ù† Ø§Ø³ØªØ› Ø¯Ø± ØºÛŒØ± Ø§ÛŒÙ† ØµÙˆØ±Øª
+// Ù‡Ù…Ø§Ù† Ø§ÙˆÙ„ Ø¨Ù‡ ÙˆØ±ÙˆØ¯/Ø«Ø¨Øªâ€ŒÙ†Ø§Ù… Ù‡Ø¯Ø§ÛŒØª Ù…ÛŒâ€ŒØ´ÙˆØ¯ (Ùˆ Ø¨Ø¹Ø¯ Ø§Ø² ÙˆØ±ÙˆØ¯ Ø¨Ù‡ Ù‡Ù…Ø§Ù† ÙˆÛŒØ²Ø§Ø±Ø¯ Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø¯).
 public sealed class WizardModel(CoreApiClient core, CustomerContext customers, SiteContext site, Microsoft.AspNetCore.Hosting.IWebHostEnvironment env) : PageModel
 {
     public Guid? EntryDesignId { get; private set; }
     public bool IsAuthenticated { get; private set; }
-    // متن‌های «درگاه نمایشی/نسخه تستی» فقط در محیط توسعه نمایش داده می‌شوند (ممیزی UI/UX)
+    // Ù…ØªÙ†â€ŒÙ‡Ø§ÛŒ Â«Ø¯Ø±Ú¯Ø§Ù‡ Ù†Ù…Ø§ÛŒØ´ÛŒ/Ù†Ø³Ø®Ù‡ ØªØ³ØªÛŒÂ» ÙÙ‚Ø· Ø¯Ø± Ù…Ø­ÛŒØ· ØªÙˆØ³Ø¹Ù‡ Ù†Ù…Ø§ÛŒØ´ Ø¯Ø§Ø¯Ù‡ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯ (Ù…Ù…ÛŒØ²ÛŒ UI/UX)
     public bool DemoGateway { get; private set; } = false;
-    // فیچرهای store ویزارد (خطا = روشن؛ fail-open) — خاموش بودن = دکمه/بخش متناظر رندر نمی‌شود
+    // ÙÛŒÚ†Ø±Ù‡Ø§ÛŒ store ÙˆÛŒØ²Ø§Ø±Ø¯ (Ø®Ø·Ø§ = Ø±ÙˆØ´Ù†Ø› fail-open) â€” Ø®Ø§Ù…ÙˆØ´ Ø¨ÙˆØ¯Ù† = Ø¯Ú©Ù…Ù‡/Ø¨Ø®Ø´ Ù…ØªÙ†Ø§Ø¸Ø± Ø±Ù†Ø¯Ø± Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯
     public bool UploadEnabled { get; private set; } = true;
     public bool TextEnabled { get; private set; } = true;
     public bool GiftEnabled { get; private set; } = true;
@@ -38,21 +38,21 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         AiDesignEnabled = aiFlag.Result;
         if (!IsAuthenticated)
         {
-            // گیت ورود در شروع طراحی: طرح ورودی را هم در returnUrl نگه می‌داریم
+            // Ú¯ÛŒØª ÙˆØ±ÙˆØ¯ Ø¯Ø± Ø´Ø±ÙˆØ¹ Ø·Ø±Ø§Ø­ÛŒ: Ø·Ø±Ø­ ÙˆØ±ÙˆØ¯ÛŒ Ø±Ø§ Ù‡Ù… Ø¯Ø± returnUrl Ù†Ú¯Ù‡ Ù…ÛŒâ€ŒØ¯Ø§Ø±ÛŒÙ…
             string url = "/order/wizard" + (design is Guid id ? "?design=" + id : "");
             return Redirect("/account/login?returnUrl=" + Uri.EscapeDataString(url));
         }
         return Page();
     }
 
-    // ── پیکربندی ویزارد: محصولات/قیمت/اندازه چاپ/بسته‌بندی از Core ──
+    // â”€â”€ Ù¾ÛŒÚ©Ø±Ø¨Ù†Ø¯ÛŒ ÙˆÛŒØ²Ø§Ø±Ø¯: Ù…Ø­ØµÙˆÙ„Ø§Øª/Ù‚ÛŒÙ…Øª/Ø§Ù†Ø¯Ø§Ø²Ù‡ Ú†Ø§Ù¾/Ø¨Ø³ØªÙ‡â€ŒØ¨Ù†Ø¯ÛŒ Ø§Ø² Core â”€â”€
     public async Task<IActionResult> OnGetConfigAsync()
     {
         JsonElement? config = await core.GetAsync($"api/v1/public/wizard/config?culture={Culture()}");
         return new JsonResult(config);
     }
 
-    // ── جستجوی مفهومی طرح‌ها (بدون عبارت: جدیدترین‌های کاتالوگ عمومی) ──
+    // â”€â”€ Ø¬Ø³ØªØ¬ÙˆÛŒ Ù…ÙÙ‡ÙˆÙ…ÛŒ Ø·Ø±Ø­â€ŒÙ‡Ø§ (Ø¨Ø¯ÙˆÙ† Ø¹Ø¨Ø§Ø±Øª: Ø¬Ø¯ÛŒØ¯ØªØ±ÛŒÙ†â€ŒÙ‡Ø§ÛŒ Ú©Ø§ØªØ§Ù„ÙˆÚ¯ Ø¹Ù…ÙˆÙ…ÛŒ) â”€â”€
     public async Task<IActionResult> OnGetConceptAsync(string q, int limit = 24)
     {
         int size = Math.Clamp(limit, 1, 60);
@@ -68,14 +68,14 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return new JsonResult(result);
     }
 
-    // ── جزئیات یک طرح (ورود از صفحه نمایش طرح) ──
+    // â”€â”€ Ø¬Ø²Ø¦ÛŒØ§Øª ÛŒÚ© Ø·Ø±Ø­ (ÙˆØ±ÙˆØ¯ Ø§Ø² ØµÙØ­Ù‡ Ù†Ù…Ø§ÛŒØ´ Ø·Ø±Ø­) â”€â”€
     public async Task<IActionResult> OnGetDesignAsync(Guid id)
     {
         JsonElement? result = await core.GetAsync($"api/v1/public/catalog/{id}?culture={Culture()}");
         return new JsonResult(result);
     }
 
-    // ── پیش‌فاکتور لحظه‌ای (سمت سرور محاسبه می‌شود) ──
+    // â”€â”€ Ù¾ÛŒØ´â€ŒÙØ§Ú©ØªÙˆØ± Ù„Ø­Ø¸Ù‡â€ŒØ§ÛŒ (Ø³Ù…Øª Ø³Ø±ÙˆØ± Ù…Ø­Ø§Ø³Ø¨Ù‡ Ù…ÛŒâ€ŒØ´ÙˆØ¯) â”€â”€
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> OnPostQuoteAsync([FromBody] JsonElement body)
     {
@@ -83,7 +83,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return new JsonResult(new { ok, quote = value, problem });
     }
 
-    // ── آدرس‌های مشتری برای فاز ۲ ──
+    // â”€â”€ Ø¢Ø¯Ø±Ø³â€ŒÙ‡Ø§ÛŒ Ù…Ø´ØªØ±ÛŒ Ø¨Ø±Ø§ÛŒ ÙØ§Ø² Û² â”€â”€
     public async Task<IActionResult> OnGetAddressesAsync()
     {
         JsonElement? customer = await customers.CurrentAsync();
@@ -96,13 +96,13 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         {
             id = Text(x, "id"),
             title = Text(x, "title"),
-            line = string.Join("، ", new[] { Text(x, "province"), Text(x, "city"), Text(x, "district"), Text(x, "addressLine1"), Text(x, "addressLine2"), Text(x, "postalCode") }.Where(s => s.Length > 0)),
+            line = string.Join("ØŒ ", new[] { Text(x, "province"), Text(x, "city"), Text(x, "district"), Text(x, "addressLine1"), Text(x, "addressLine2"), Text(x, "postalCode") }.Where(s => s.Length > 0)),
             isDefault = x.TryGetProperty("isDefault", out JsonElement d) && d.ValueKind == JsonValueKind.True,
         }).ToList();
         return new JsonResult(new { ok = true, addresses = rows });
     }
 
-    // ── موجودی کیف پول برای فاز ۴ ──
+    // â”€â”€ Ù…ÙˆØ¬ÙˆØ¯ÛŒ Ú©ÛŒÙ Ù¾ÙˆÙ„ Ø¨Ø±Ø§ÛŒ ÙØ§Ø² Û´ â”€â”€
     public async Task<IActionResult> OnGetWalletAsync()
     {
         JsonElement? customer = await customers.CurrentAsync();
@@ -116,7 +116,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         });
     }
 
-    // ── ساخت سفارش (فاز ۳): پیش‌نمایش قیمت قطعی سمت سرور ──
+    // â”€â”€ Ø³Ø§Ø®Øª Ø³ÙØ§Ø±Ø´ (ÙØ§Ø² Û³): Ù¾ÛŒØ´â€ŒÙ†Ù…Ø§ÛŒØ´ Ù‚ÛŒÙ…Øª Ù‚Ø·Ø¹ÛŒ Ø³Ù…Øª Ø³Ø±ÙˆØ± â”€â”€
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
@@ -130,7 +130,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         {
             if (Request.HasFormContentType)
             {
-                // حالت multipart: فایل طرح شخصی + state به‌صورت فیلد متنی
+                // Ø­Ø§Ù„Øª multipart: ÙØ§ÛŒÙ„ Ø·Ø±Ø­ Ø´Ø®ØµÛŒ + state Ø¨Ù‡â€ŒØµÙˆØ±Øª ÙÛŒÙ„Ø¯ Ù…ØªÙ†ÛŒ
                 state = JsonDocument.Parse(Request.Form["state"].ToString()).RootElement;
             }
             else
@@ -143,8 +143,8 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
 
         if (core.SawUnauthorized) return new JsonResult(new { ok = false, problem = "auth" });
 
-        // سفارش قبلی دیگر کنسل نمی‌شود: هر checkout یک قلم سبد خرید (Draft) است
-        // و کاربر می‌تواند چند پیش‌نویس جمع کند و در /cart یکجا پرداخت کند.
+        // Ø³ÙØ§Ø±Ø´ Ù‚Ø¨Ù„ÛŒ Ø¯ÛŒÚ¯Ø± Ú©Ù†Ø³Ù„ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯: Ù‡Ø± checkout ÛŒÚ© Ù‚Ù„Ù… Ø³Ø¨Ø¯ Ø®Ø±ÛŒØ¯ (Draft) Ø§Ø³Øª
+        // Ùˆ Ú©Ø§Ø±Ø¨Ø± Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ú†Ù†Ø¯ Ù¾ÛŒØ´â€ŒÙ†ÙˆÛŒØ³ Ø¬Ù…Ø¹ Ú©Ù†Ø¯ Ùˆ Ø¯Ø± /cart ÛŒÚ©Ø¬Ø§ Ù¾Ø±Ø¯Ø§Ø®Øª Ú©Ù†Ø¯.
 
         string mode = Text(state, "mode");
         Guid variantId = Guid.TryParse(Text(state, "productVariantId"), out Guid v) ? v : Guid.Empty;
@@ -153,7 +153,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         int quantity = state.TryGetProperty("quantity", out JsonElement q) && q.TryGetInt32(out int n) && n > 0 ? Math.Min(n, 50) : 1;
         if (variantId == Guid.Empty || printSize.Length == 0) return new JsonResult(new { ok = false, problem = "invalid" });
 
-        // ۱) فایل طرح شخصی (اگر مسیر آپلود است) — پیش از هر چیز آپلود می‌شود
+        // Û±) ÙØ§ÛŒÙ„ Ø·Ø±Ø­ Ø´Ø®ØµÛŒ (Ø§Ú¯Ø± Ù…Ø³ÛŒØ± Ø¢Ù¾Ù„ÙˆØ¯ Ø§Ø³Øª) â€” Ù¾ÛŒØ´ Ø§Ø² Ù‡Ø± Ú†ÛŒØ² Ø¢Ù¾Ù„ÙˆØ¯ Ù…ÛŒâ€ŒØ´ÙˆØ¯
         string? fileVersionId = null;
         if (Request.HasFormContentType)
         {
@@ -168,8 +168,8 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             else return new JsonResult(new { ok = false, problem = "file-required" });
         }
 
-        // ۱.۱) ماکاپ تیشرت (پیش‌نمایش طرح روی پارچه + محل چاپ) — در یادداشت قلم ثبت می‌شود
-        // تا در همه کارتابل‌های ERP علاوه بر فایل چاپ، خودِ تیشرت و محل قرارگیری هم دیده شود.
+        // Û±.Û±) Ù…Ø§Ú©Ø§Ù¾ ØªÛŒØ´Ø±Øª (Ù¾ÛŒØ´â€ŒÙ†Ù…Ø§ÛŒØ´ Ø·Ø±Ø­ Ø±ÙˆÛŒ Ù¾Ø§Ø±Ú†Ù‡ + Ù…Ø­Ù„ Ú†Ø§Ù¾) â€” Ø¯Ø± ÛŒØ§Ø¯Ø¯Ø§Ø´Øª Ù‚Ù„Ù… Ø«Ø¨Øª Ù…ÛŒâ€ŒØ´ÙˆØ¯
+        // ØªØ§ Ø¯Ø± Ù‡Ù…Ù‡ Ú©Ø§Ø±ØªØ§Ø¨Ù„â€ŒÙ‡Ø§ÛŒ ERP Ø¹Ù„Ø§ÙˆÙ‡ Ø¨Ø± ÙØ§ÛŒÙ„ Ú†Ø§Ù¾ØŒ Ø®ÙˆØ¯Ù ØªÛŒØ´Ø±Øª Ùˆ Ù…Ø­Ù„ Ù‚Ø±Ø§Ø±Ú¯ÛŒØ±ÛŒ Ù‡Ù… Ø¯ÛŒØ¯Ù‡ Ø´ÙˆØ¯.
         string? mockupVersionId = null;
         if (Request.HasFormContentType)
         {
@@ -179,11 +179,11 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
                 (bool mpOk, JsonElement? mp, string? _) = await core.PostMultipartAsync(
                     "api/v1/client/files/upload", mockup.FileName, mockup.ContentType, mockup.OpenReadStream(), mockup.Length, $"mockup-{Guid.NewGuid():N}");
                 if (mpOk && mp is JsonElement mv && mv.TryGetProperty("fileVersionId", out JsonElement mvid)) mockupVersionId = mvid.GetString();
-                // ماکاپ اختیاری است — خطا مسیر را قطع نمی‌کند
+                // Ù…Ø§Ú©Ø§Ù¾ Ø§Ø®ØªÛŒØ§Ø±ÛŒ Ø§Ø³Øª â€” Ø®Ø·Ø§ Ù…Ø³ÛŒØ± Ø±Ø§ Ù‚Ø·Ø¹ Ù†Ù…ÛŒâ€ŒÚ©Ù†Ø¯
             }
         }
 
-        // ۲) طرح بانکی → نسخه فعلی طرح برای عملیات چاپ
+        // Û²) Ø·Ø±Ø­ Ø¨Ø§Ù†Ú©ÛŒ â†’ Ù†Ø³Ø®Ù‡ ÙØ¹Ù„ÛŒ Ø·Ø±Ø­ Ø¨Ø±Ø§ÛŒ Ø¹Ù…Ù„ÛŒØ§Øª Ú†Ø§Ù¾
         Guid? artworkVersionId = null;
         string designCode = Text(state, "designCode");
         if (mode == "bank" && Guid.TryParse(Text(state, "designId"), out Guid designId))
@@ -192,7 +192,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             if (design is JsonElement d && d.TryGetProperty("artworkVersionId", out JsonElement av) && Guid.TryParse(av.GetString(), out Guid a)) artworkVersionId = a;
         }
 
-        // ۳) آدرس ارسال (انتخابی یا جدید) + مشخصات گیرنده هدیه
+        // Û³) Ø¢Ø¯Ø±Ø³ Ø§Ø±Ø³Ø§Ù„ (Ø§Ù†ØªØ®Ø§Ø¨ÛŒ ÛŒØ§ Ø¬Ø¯ÛŒØ¯) + Ù…Ø´Ø®ØµØ§Øª Ú¯ÛŒØ±Ù†Ø¯Ù‡ Ù‡Ø¯ÛŒÙ‡
         JsonElement? addresses = await core.GetAsync($"api/v1/client/customers/{customerId}/addresses");
         JsonElement? selected = null;
         bool isNewAddress = state.TryGetProperty("newAddress", out JsonElement na) && na.ValueKind == JsonValueKind.Object;
@@ -200,11 +200,11 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         {
             string line = Text(na, "addressLine1");
             string city = Text(na, "city");
-            string fullLine = city.Length > 0 ? city + "، " + line : line;
+            string fullLine = city.Length > 0 ? city + "ØŒ " + line : line;
             (bool created, JsonElement? made, string? createProblem) = await core.PostRawWithBodyAsync($"api/v1/client/customers/{customerId}/addresses", new
             {
                 addressTypeCode = "shipping",
-                title = Text(na, "title") is { Length: > 0 } t ? t : (city.Length > 0 ? city : "نشانی ویزارد"),
+                title = Text(na, "title") is { Length: > 0 } t ? t : (city.Length > 0 ? city : "Ù†Ø´Ø§Ù†ÛŒ ÙˆÛŒØ²Ø§Ø±Ø¯"),
                 countryCode = "IR",
                 cityCode = (string?)null,
                 addressLine1 = fullLine,
@@ -234,9 +234,9 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         }
         if (selected is null && !isNewAddress)
             return new JsonResult(new { ok = false, problem = "address-required" });
-        // موتور سفارش «نام گیرنده» را اجباری می‌کند؛ از مشخصات مشتری تکمیل می‌شود
+        // Ù…ÙˆØªÙˆØ± Ø³ÙØ§Ø±Ø´ Â«Ù†Ø§Ù… Ú¯ÛŒØ±Ù†Ø¯Ù‡Â» Ø±Ø§ Ø§Ø¬Ø¨Ø§Ø±ÛŒ Ù…ÛŒâ€ŒÚ©Ù†Ø¯Ø› Ø§Ø² Ù…Ø´Ø®ØµØ§Øª Ù…Ø´ØªØ±ÛŒ ØªÚ©Ù…ÛŒÙ„ Ù…ÛŒâ€ŒØ´ÙˆØ¯
         string customerName = string.Join(" ", new[] { Text(c, "firstName"), Text(c, "lastName") }.Where(x => x.Length > 0));
-        if (customerName.Length == 0) customerName = User.Identity?.Name ?? "مشتری";
+        if (customerName.Length == 0) customerName = User.Identity?.Name ?? "Ù…Ø´ØªØ±ÛŒ";
         string RecipientOf(JsonElement a) => Text(a, "recipientName") is { Length: > 0 } rn ? rn : customerName;
         string baseAddressLine = selected is JsonElement s ? Text(s, "addressLine1") : Text(na, "addressLine1");
         string? baseCity = selected is JsonElement s2 ? NullIfEmpty(Text(s2, "cityCode")) : NullIfEmpty(Text(na, "city"));
@@ -262,7 +262,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         } : new
         {
             addressTypeCode = "shipping",
-            title = "نشانی ویزارد",
+            title = "Ù†Ø´Ø§Ù†ÛŒ ÙˆÛŒØ²Ø§Ø±Ø¯",
             countryCode = "IR",
             provinceCode = (string?)null,
             cityCode = baseCity,
@@ -277,8 +277,8 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             version = 0,
         };
 
-        // گیرنده هدیه: نام/شماره/نشانی جایگزین ارسال و پیام روی کارت هدیه → یادداشت سفارش
-        // فیچر «بسته هدیه» خاموش باشد → gift از state بی‌اثر می‌شود (BFF strip)
+        // Ú¯ÛŒØ±Ù†Ø¯Ù‡ Ù‡Ø¯ÛŒÙ‡: Ù†Ø§Ù…/Ø´Ù…Ø§Ø±Ù‡/Ù†Ø´Ø§Ù†ÛŒ Ø¬Ø§ÛŒÚ¯Ø²ÛŒÙ† Ø§Ø±Ø³Ø§Ù„ Ùˆ Ù¾ÛŒØ§Ù… Ø±ÙˆÛŒ Ú©Ø§Ø±Øª Ù‡Ø¯ÛŒÙ‡ â†’ ÛŒØ§Ø¯Ø¯Ø§Ø´Øª Ø³ÙØ§Ø±Ø´
+        // ÙÛŒÚ†Ø± Â«Ø¨Ø³ØªÙ‡ Ù‡Ø¯ÛŒÙ‡Â» Ø®Ø§Ù…ÙˆØ´ Ø¨Ø§Ø´Ø¯ â†’ gift Ø§Ø² state Ø¨ÛŒâ€ŒØ§Ø«Ø± Ù…ÛŒâ€ŒØ´ÙˆØ¯ (BFF strip)
         bool giftEnabled = await site.FeatureEnabledAsync("wizard.gift");
         List<string> noteParts = [];
         if (giftEnabled && state.TryGetProperty("gift", out JsonElement gift) && gift.ValueKind == JsonValueKind.Object && Text(gift, "name").Length > 0)
@@ -287,7 +287,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             shippingAddress = new
             {
                 addressTypeCode = "shipping",
-                title = "هدیه",
+                title = "Ù‡Ø¯ÛŒÙ‡",
                 countryCode = "IR",
                 provinceCode = (string?)null,
                 cityCode = baseCity,
@@ -301,24 +301,24 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
                 displayOrder = 1,
                 version = 0,
             };
-            noteParts.Add($"ارسال برای دیگران: {Text(gift, "name")}");
-            if (Text(gift, "message").Length > 0) noteParts.Add($"پیام کارت هدیه: {Text(gift, "message")}");
+            noteParts.Add($"Ø§Ø±Ø³Ø§Ù„ Ø¨Ø±Ø§ÛŒ Ø¯ÛŒÚ¯Ø±Ø§Ù†: {Text(gift, "name")}");
+            if (Text(gift, "message").Length > 0) noteParts.Add($"Ù¾ÛŒØ§Ù… Ú©Ø§Ø±Øª Ù‡Ø¯ÛŒÙ‡: {Text(gift, "message")}");
         }
-        // نام نمایشی طرح (نه کد فنی) — کد ABFA-... هرگز به مشتری نمایش داده نمی‌شود
+        // Ù†Ø§Ù… Ù†Ù…Ø§ÛŒØ´ÛŒ Ø·Ø±Ø­ (Ù†Ù‡ Ú©Ø¯ ÙÙ†ÛŒ) â€” Ú©Ø¯ ABFA-... Ù‡Ø±Ú¯Ø² Ø¨Ù‡ Ù…Ø´ØªØ±ÛŒ Ù†Ù…Ø§ÛŒØ´ Ø¯Ø§Ø¯Ù‡ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯
         string designTitle = Text(state, "designTitle");
-        if (designTitle.Length > 0) noteParts.Add($"طرح: {designTitle}");
-        else if (designCode.Length > 0) noteParts.Add($"طرح: {Text(state, "designShortTitle")}");
-        if (Text(state, "shirtColorName").Length > 0) noteParts.Add($"رنگ تیشرت: {Text(state, "shirtColorName")}");
+        if (designTitle.Length > 0) noteParts.Add($"Ø·Ø±Ø­: {designTitle}");
+        else if (designCode.Length > 0) noteParts.Add($"Ø·Ø±Ø­: {Text(state, "designShortTitle")}");
+        if (Text(state, "shirtColorName").Length > 0) noteParts.Add($"Ø±Ù†Ú¯ ØªÛŒØ´Ø±Øª: {Text(state, "shirtColorName")}");
         if (!string.IsNullOrEmpty(mockupVersionId)) noteParts.Add($"mockup-fv:{mockupVersionId}");
         noteParts.Add("mockup-pos:" + position);
-        if ((Text(state, "quantity") is { Length: > 0 } qTxt) && qTxt != "1") noteParts.Add($"تعداد: {qTxt}");
+        if ((Text(state, "quantity") is { Length: > 0 } qTxt) && qTxt != "1") noteParts.Add($"ØªØ¹Ø¯Ø§Ø¯: {qTxt}");
         if (mode == "text")
         {
-            noteParts.Add($"متن طرح: {Text(state, "text")}");
-            noteParts.Add($"فونت {Text(state, "font")} · اندازه {Text(state, "textSize")}% · رنگ {Text(state, "textColor")}");
+            noteParts.Add($"Ù…ØªÙ† Ø·Ø±Ø­: {Text(state, "text")}");
+            noteParts.Add($"ÙÙˆÙ†Øª {Text(state, "font")} Â· Ø§Ù†Ø¯Ø§Ø²Ù‡ {Text(state, "textSize")}% Â· Ø±Ù†Ú¯ {Text(state, "textColor")}");
         }
 
-        // ۴) شعبه اجرا (اولین شعبه فعال)
+        // Û´) Ø´Ø¹Ø¨Ù‡ Ø§Ø¬Ø±Ø§ (Ø§ÙˆÙ„ÛŒÙ† Ø´Ø¹Ø¨Ù‡ ÙØ¹Ø§Ù„)
         JsonElement? branches = await core.GetAsync("api/v1/client/branches");
         Guid branchId = Guid.Empty;
         if (branches is JsonElement br && br.ValueKind == JsonValueKind.Array)
@@ -329,7 +329,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             }
         }
 
-        // ۵) سفارش پیش‌نویس + قلم + عملیات چاپ
+        // Ûµ) Ø³ÙØ§Ø±Ø´ Ù¾ÛŒØ´â€ŒÙ†ÙˆÛŒØ³ + Ù‚Ù„Ù… + Ø¹Ù…Ù„ÛŒØ§Øª Ú†Ø§Ù¾
         string idem = Guid.NewGuid().ToString("N");
         (bool draftOk, JsonElement? draft, string? draftProblem) = await core.PostRawWithBodyAsync("api/v1/client/orders/drafts", new
         {
@@ -366,13 +366,13 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             height,
             artworkVersionId,
             fileVersionId,
-            notes = $"اندازه چاپ {printSize} · {Text(state, "printSizeName")}",
+            notes = $"Ø§Ù†Ø¯Ø§Ø²Ù‡ Ú†Ø§Ù¾ {printSize} Â· {Text(state, "printSizeName")}",
             version,
         });
         if (!printOk) { await CancelAsync(orderId); return new JsonResult(new { ok = false, problem = printProblem ?? "print-failed" }); }
         version = await VersionAsync(orderId);
 
-        // ۶) پروفایل کسب‌وکاری سفارش: نوع بسته‌بندی + یادداشت‌ها
+        // Û¶) Ù¾Ø±ÙˆÙØ§ÛŒÙ„ Ú©Ø³Ø¨â€ŒÙˆÚ©Ø§Ø±ÛŒ Ø³ÙØ§Ø±Ø´: Ù†ÙˆØ¹ Ø¨Ø³ØªÙ‡â€ŒØ¨Ù†Ø¯ÛŒ + ÛŒØ§Ø¯Ø¯Ø§Ø´Øªâ€ŒÙ‡Ø§
         await core.PutRawAsync($"api/v1/client/orders/{orderId}/business-profile", new
         {
             shippingMethodCode = (string?)null,
@@ -383,7 +383,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             version,
         });
 
-        // ۷) قیمت‌گذاری سرور (همان عددی که در پرداخت قطعی می‌شود)
+        // Û·) Ù‚ÛŒÙ…Øªâ€ŒÚ¯Ø°Ø§Ø±ÛŒ Ø³Ø±ÙˆØ± (Ù‡Ù…Ø§Ù† Ø¹Ø¯Ø¯ÛŒ Ú©Ù‡ Ø¯Ø± Ù¾Ø±Ø¯Ø§Ø®Øª Ù‚Ø·Ø¹ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯)
         version = await VersionAsync(orderId);
         (bool priceOk, JsonElement? pricing, string? priceProblem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/pricing/preview", new { version });
         if (!priceOk) { await CancelAsync(orderId); return new JsonResult(new { ok = false, problem = priceProblem ?? "pricing-failed" }); }
@@ -391,7 +391,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return new JsonResult(new { ok = true, orderId, pricing, designCode });
     }
 
-    // ── طراحی با هوش مصنوعی: پرامپت مشتری → تصویر (سهمیه ۵ پرامپت/۲۴ساعت در Core کنترل می‌شود) ──
+    // â”€â”€ Ø·Ø±Ø§Ø­ÛŒ Ø¨Ø§ Ù‡ÙˆØ´ Ù…ØµÙ†ÙˆØ¹ÛŒ: Ù¾Ø±Ø§Ù…Ù¾Øª Ù…Ø´ØªØ±ÛŒ â†’ ØªØµÙˆÛŒØ± (Ø³Ù‡Ù…ÛŒÙ‡ Ûµ Ù¾Ø±Ø§Ù…Ù¾Øª/Û²Û´Ø³Ø§Ø¹Øª Ø¯Ø± Core Ú©Ù†ØªØ±Ù„ Ù…ÛŒâ€ŒØ´ÙˆØ¯) â”€â”€
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> OnPostAiDesignAsync([FromBody] JsonElement body)
     {
@@ -405,23 +405,23 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         });
         if (ok && value is JsonElement reply)
         {
-            // قرارداد Core: {ok, quotaExceeded, imageUrl, quotaUsed, quotaLimit, remaining, message, error}
+            // Ù‚Ø±Ø§Ø±Ø¯Ø§Ø¯ Core: {ok, quotaExceeded, imageUrl, quotaUsed, quotaLimit, remaining, message, error}
             return new JsonResult(reply);
         }
         if (core.SawUnauthorized) return new JsonResult(new { ok = false, problem = "auth" });
-        // خطای HTTP خام Core (403 دسترسی/400 اعتبارسنجی) — پیام چهارزبانه سمت کلاینت با problem نمایش داده می‌شود
+        // Ø®Ø·Ø§ÛŒ HTTP Ø®Ø§Ù… Core (403 Ø¯Ø³ØªØ±Ø³ÛŒ/400 Ø§Ø¹ØªØ¨Ø§Ø±Ø³Ù†Ø¬ÛŒ) â€” Ù¾ÛŒØ§Ù… Ú†Ù‡Ø§Ø±Ø²Ø¨Ø§Ù†Ù‡ Ø³Ù…Øª Ú©Ù„Ø§ÛŒÙ†Øª Ø¨Ø§ problem Ù†Ù…Ø§ÛŒØ´ Ø¯Ø§Ø¯Ù‡ Ù…ÛŒâ€ŒØ´ÙˆØ¯
         return new JsonResult(new { ok = false, problem = problem ?? "ai-design-failed", problemCode = problem });
     }
 
-    // ── سهمیه طراحی AI برای نمایش در پاپ‌آپ (بدون مصرف پرامپت) ──
+    // â”€â”€ Ø³Ù‡Ù…ÛŒÙ‡ Ø·Ø±Ø§Ø­ÛŒ AI Ø¨Ø±Ø§ÛŒ Ù†Ù…Ø§ÛŒØ´ Ø¯Ø± Ù¾Ø§Ù¾â€ŒØ¢Ù¾ (Ø¨Ø¯ÙˆÙ† Ù…ØµØ±Ù Ù¾Ø±Ø§Ù…Ù¾Øª) â”€â”€
     public async Task<IActionResult> OnGetAiQuotaAsync()
     {
         JsonElement? quota = await core.GetAsync("api/v1/client/ai/design/quota");
         return new JsonResult(quota is JsonElement q ? q : new { ok = false });
     }
 
-    // ── ممیزی طراحی: وضعیت طراحی کاربر به موتور قوانین ممیزی ERP ارسال می‌شود ──
-    // قوانین از «قوانین ممیزی» در مدیریت سیستم ERP می‌آیند؛ نتیجه rule-by-rule برمی‌گردد.
+    // â”€â”€ Ù…Ù…ÛŒØ²ÛŒ Ø·Ø±Ø§Ø­ÛŒ: ÙˆØ¶Ø¹ÛŒØª Ø·Ø±Ø§Ø­ÛŒ Ú©Ø§Ø±Ø¨Ø± Ø¨Ù‡ Ù…ÙˆØªÙˆØ± Ù‚ÙˆØ§Ù†ÛŒÙ† Ù…Ù…ÛŒØ²ÛŒ ERP Ø§Ø±Ø³Ø§Ù„ Ù…ÛŒâ€ŒØ´ÙˆØ¯ â”€â”€
+    // Ù‚ÙˆØ§Ù†ÛŒÙ† Ø§Ø² Â«Ù‚ÙˆØ§Ù†ÛŒÙ† Ù…Ù…ÛŒØ²ÛŒÂ» Ø¯Ø± Ù…Ø¯ÛŒØ±ÛŒØª Ø³ÛŒØ³ØªÙ… ERP Ù…ÛŒâ€ŒØ¢ÛŒÙ†Ø¯Ø› Ù†ØªÛŒØ¬Ù‡ rule-by-rule Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø¯.
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> OnPostAuditAsync([FromBody] JsonElement body)
     {
@@ -433,8 +433,8 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             fabricHex = Text(body, "fabricHex"),
             source = Text(body, "source"),
             artworkId = Guid.TryParse(Text(body, "artworkId"), out Guid aid) ? (Guid?)aid : null,
-            designWidthPx = body.TryGetProperty("designWidthPx", out JsonElement w) && w.TryGetInt32(out int ww) ? ww : 0,
-            designHeightPx = body.TryGetProperty("designHeightPx", out JsonElement h) && h.TryGetInt32(out int hh) ? hh : 0,
+            designWidthPx = body.TryGetProperty("designWidthPx", out JsonElement w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out int ww) ? ww : 0,
+            designHeightPx = body.TryGetProperty("designHeightPx", out JsonElement h) && h.ValueKind == JsonValueKind.Number && h.TryGetInt32(out int hh) ? hh : 0,
             culture,
             text = body.TryGetProperty("text", out JsonElement t) && t.ValueKind == JsonValueKind.Object ? t : (JsonElement?)null,
         };
@@ -443,7 +443,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return new JsonResult(new { ok = true, result = value });
     }
 
-    // ── پرداخت (فاز ۴): کیف پول واقعی؛ درگاه فعلاً ماکِ همیشه‌موفق ──
+    // â”€â”€ Ù¾Ø±Ø¯Ø§Ø®Øª (ÙØ§Ø² Û´): Ú©ÛŒÙ Ù¾ÙˆÙ„ ÙˆØ§Ù‚Ø¹ÛŒØ› Ø¯Ø±Ú¯Ø§Ù‡ ÙØ¹Ù„Ø§Ù‹ Ù…Ø§Ú©Ù Ù‡Ù…ÛŒØ´Ù‡â€ŒÙ…ÙˆÙÙ‚ â”€â”€
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> OnPostPayAsync([FromBody] JsonElement body)
     {
@@ -458,7 +458,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             if (ok) return new JsonResult(new { ok = true, paidWith = "wallet", order = value });
             if (problem is not null && problem.Contains("insufficient", StringComparison.OrdinalIgnoreCase))
             {
-                // موجودی کافی نیست → همان مسیر درگاه ماک ادامه می‌دهد (در این نسخه همیشه موفق)
+                // Ù…ÙˆØ¬ÙˆØ¯ÛŒ Ú©Ø§ÙÛŒ Ù†ÛŒØ³Øª â†’ Ù‡Ù…Ø§Ù† Ù…Ø³ÛŒØ± Ø¯Ø±Ú¯Ø§Ù‡ Ù…Ø§Ú© Ø§Ø¯Ø§Ù…Ù‡ Ù…ÛŒâ€ŒØ¯Ù‡Ø¯ (Ø¯Ø± Ø§ÛŒÙ† Ù†Ø³Ø®Ù‡ Ù‡Ù…ÛŒØ´Ù‡ Ù…ÙˆÙÙ‚)
                 (bool mockOk, JsonElement? mockValue, string? _) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-mock", new { version = await VersionAsync(orderId) }, $"gw-{orderId:N}");
                 if (mockOk) return new JsonResult(new { ok = true, paidWith = "gateway", order = mockValue });
             }
@@ -474,7 +474,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
     private async Task CancelAsync(Guid orderId)
     {
         long v = await VersionAsync(orderId);
-        await core.PostRawAsync($"api/v1/client/orders/{orderId}/cancel", new { reasonCode = "customer-change", reasonText = "ویزارد ناتمام", version = v });
+        await core.PostRawAsync($"api/v1/client/orders/{orderId}/cancel", new { reasonCode = "customer-change", reasonText = "ÙˆÛŒØ²Ø§Ø±Ø¯ Ù†Ø§ØªÙ…Ø§Ù…", version = v });
     }
 
     private async Task<long> VersionAsync(Guid orderId)
@@ -483,7 +483,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n) ? n : 0;
     }
 
-    // ابعاد سانتی‌متری استاندارد کاغذ A-series برای عملیات چاپ (قیمت از تعرفه سرور می‌آید، این فقط ابعاد فیزیکی است)
+    // Ø§Ø¨Ø¹Ø§Ø¯ Ø³Ø§Ù†ØªÛŒâ€ŒÙ…ØªØ±ÛŒ Ø§Ø³ØªØ§Ù†Ø¯Ø§Ø±Ø¯ Ú©Ø§ØºØ° A-series Ø¨Ø±Ø§ÛŒ Ø¹Ù…Ù„ÛŒØ§Øª Ú†Ø§Ù¾ (Ù‚ÛŒÙ…Øª Ø§Ø² ØªØ¹Ø±ÙÙ‡ Ø³Ø±ÙˆØ± Ù…ÛŒâ€ŒØ¢ÛŒØ¯ØŒ Ø§ÛŒÙ† ÙÙ‚Ø· Ø§Ø¨Ø¹Ø§Ø¯ ÙÛŒØ²ÛŒÚ©ÛŒ Ø§Ø³Øª)
     private static decimal PrintSizeCm(string code, out decimal height) => code.ToUpperInvariant() switch
     {
         "A3" => Parse("30", out height, "42"),
@@ -501,3 +501,4 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
     private string Culture() => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 }
+

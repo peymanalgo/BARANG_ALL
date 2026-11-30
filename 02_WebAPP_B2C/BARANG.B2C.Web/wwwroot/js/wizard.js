@@ -168,30 +168,32 @@
             const active = f.side === W.position;
             f.el.style.visibility = active ? "visible" : "hidden";
             if (!active) continue;
-            f.rect.style.left = (150 - S.w / 2) + "px";
-            f.rect.style.top = COLLAR_TOP + "px";
-            f.rect.style.width = S.w + "px";
-            f.rect.style.height = S.h + "px";
+            // مختصات صحنه ۳۰۰×۳۴۰ است ولی صحنهٔ واقعی واکنش‌گراست؛ با مقیاس واقعی ضرب می‌شود تا ناحیه چاپ همیشه وسط تیشرت بماند
+            const kx = (f.el.clientWidth || 300) / 300, ky = (f.el.clientHeight || 340) / 340;
+            f.rect.style.left = ((150 - S.w / 2) * kx) + "px";
+            f.rect.style.top = (COLLAR_TOP * ky) + "px";
+            f.rect.style.width = (S.w * kx) + "px";
+            f.rect.style.height = (S.h * ky) + "px";
             f.rect.setAttribute("data-lbl", (W.printSize || "") + " · " + short + " " + T("cm"));
-            // لایه طرح
+            // لایه طرح — همیشه وسط ناحیه چاپ
             const d = f.dWrap;
             if (hasDesign()) {
                 const src = W.mode === "bank" ? W.bank.preview : W.fileMeta.url;
                 d.style.display = "";
                 d.style.left = f.rect.style.left; d.style.top = f.rect.style.top;
-                d.style.width = S.w + "px"; d.style.height = S.h + "px";
+                d.style.width = f.rect.style.width; d.style.height = f.rect.style.height;
                 d.innerHTML = '<div class="artbox bare"><img src="' + src + '" alt="" draggable="false"></div>';
             } else { d.style.display = "none"; d.innerHTML = ""; }
             // لایه متن
             const t = f.tWrap;
             if (overlayText()) {
-                const sizePx = Math.max(12, Math.round(W.textSize / 100 * S.w * 0.30));
+                const sizePx = Math.max(12, Math.round(W.textSize / 100 * S.w * 0.30 * kx));
                 const style = "color:" + W.textColor + ";font-size:" + sizePx + "px;" +
                     (W.font === 3 ? "font-style:italic;" : "") + (W.font === 2 ? "letter-spacing:.08em;font-weight:500;" : W.font === 4 ? "letter-spacing:.25em;" : "font-weight:900;");
                 t.style.display = "";
-                t.style.left = (150 - S.w / 2 + W.textX * S.w) + "px";
-                t.style.top = (COLLAR_TOP + W.textY * S.h) + "px";
-                t.style.width = S.w * 0.92 + "px";
+                t.style.left = ((150 - S.w / 2 + W.textX * S.w) * kx) + "px";
+                t.style.top = ((COLLAR_TOP + W.textY * S.h) * ky) + "px";
+                t.style.width = (S.w * 0.92 * kx) + "px";
                 t.innerHTML = '<div class="txt" dir="auto" style="' + style + '"><span class="tt">' + escapeHtml(W.text) + "</span></div>";
             } else { t.style.display = "none"; t.innerHTML = ""; }
         }
@@ -211,9 +213,8 @@
         }
     }
 
-    // ── درگ لایه متن با سنترینگ به مرکز ──
+    // ── انتخاب لایه‌ها — متن دیگر قابل‌جابجایی نیست؛ فقط کلیک برای انتخاب/نمایش کادر ──
     (function () {
-        let drag = null;
         root.addEventListener("pointerdown", (e) => {
             const wrap = e.target.closest(".laywrap");
             if (!wrap || wrap.style.display === "none") return;
@@ -223,28 +224,7 @@
             window.__psSel = kind;
             renderSelection();
             if (kind !== "text") return;
-            drag = { face, sx: e.clientX, sy: e.clientY, ox: W.textX, oy: W.textY, moved: false };
             e.preventDefault();
-        });
-        window.addEventListener("pointermove", (e) => {
-            if (!drag) return;
-            const S = szPx(W.printSize);
-            const stage = drag.face.rect.getBoundingClientRect();
-            if (stage.width < 10) return;
-            let nx = drag.ox + (e.clientX - drag.sx) / stage.width;
-            let ny = drag.oy + (e.clientY - drag.sy) / stage.height;
-            nx = Math.max(0.08, Math.min(0.92, nx));
-            ny = Math.max(0.08, Math.min(0.92, ny));
-            if (Math.abs(nx - 0.5) < 0.03) nx = 0.5;
-            const snap = [textYFor("top"), textYFor("mid"), textYFor("bot")];
-            for (const sy of snap) if (Math.abs(ny - sy) < 0.035) ny = sy;
-            W.textX = nx; W.textY = ny;
-            renderPreview();
-            drag.moved = true;
-        });
-        window.addEventListener("pointerup", () => {
-            if (drag && drag.moved) { save(); invalidateAudit(); }
-            drag = null;
         });
     })();
 
@@ -438,6 +418,8 @@
             document.querySelectorAll("#w-txpos button").forEach((x) => x.classList.remove("on"));
             b.classList.add("on");
             W.textPos = b.dataset.pos;
+            // متن فقط سه موقعیت ثابت دارد: بالای طرح / روی طرح / پایین طرح — همیشه وسط‌چین
+            W.textX = 0.5;
             W.textY = textYFor(W.textPos || "mid");
             if (!W.text) { W.text = T("sampleText"); $("w-textin").value = W.text; }
             invalidateAudit(); save(); renderPreview(); renderBar(); quote();
@@ -779,6 +761,9 @@
             W.audit = { passed: !!res.passed, results: res.results || [] };
         } catch { W.audit = null; }
         updateAuditUI();
+        // نتیجه باید دیده شود: اگر پنل ممیزی بسته است، خودکار باز می‌شود (openPo روی پنل باز، toggle است)
+        const po = $("w-po-audit");
+        if (po && po.hidden) openPo("w-po-audit");
         save();
         return W.audit;
     }
@@ -814,6 +799,13 @@
         if (sub) sub.textContent = cls === "ok" ? T("auditOkHint") : cls === "bad" ? T("auditBadHint") : T("auditPendingHint");
         const sh = $("w-audit-sh");
         if (sh) sh.className = "v3aud-sh " + cls;
+        // بنر نتیجه: سبز = ممیزی موفق و اجازه چاپ / قرمز = ایرادها
+        const banner = $("w-audit-banner");
+        if (banner) {
+            if (cls === "ok") { banner.hidden = false; banner.className = "v3banner ok"; banner.textContent = T("auditPassedBanner"); }
+            else if (cls === "bad") { banner.hidden = false; banner.className = "v3banner bad"; banner.textContent = T("auditFailedBanner") + " (" + num(badCount) + ")"; }
+            else { banner.hidden = true; banner.textContent = ""; }
+        }
         // دکمه ادامه: ممیزی قرمز = قفل
         const next = $("w-next1");
         if (next) next.disabled = !(designName() && W.product && W.variant && W.printSize) || cls === "bad";
@@ -1245,6 +1237,9 @@
     // ── راه‌اندازی ──
     goPhase(W.phase || 1);
     if (W.text) $("w-textin").value = W.text;
+    // متن ثابت است: همیشه وسط‌چین + Y بر اساس موقعیت انتخابی (بازنویسی وضعیت‌های قدیمی درگ‌دار)
+    W.textX = 0.5;
+    W.textY = textYFor(W.textPos || "mid");
     document.querySelectorAll("#w-txpos button").forEach((b) => b.classList.toggle("on", b.dataset.pos === (W.textPos || "mid")));
     $("w-tsout").textContent = num(W.textSize);
     applyGarmTransform();
