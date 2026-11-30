@@ -144,7 +144,8 @@
     const applyGarmTransform = () => {
         const g = $("w-garm");
         if (!g) return;
-        // کادر (کارت سفید محصول) اندازهٔ ثابت دارد؛ فقط تی‌شرت و ناحیه چاپ با سایز مقیاس می‌شوند
+        // کادر (کارت سفید محصول) اندازهٔ ثابت دارد؛ فقط تی‌شرت داخل آن با سایز بزرگ/کوچک می‌شود.
+        // پس‌زمینهٔ کارت سفید است و تصویر هم پس‌زمینهٔ سفید — مقیاس بدون درز دیده می‌شود (سایهٔ drop حذف شده).
         const flip = W.position === "BACK" ? "rotateY(180deg) " : "";
         g.style.transform = flip + "scale(" + zoomLevel + ")";
         g.style.transition = "transform .3s cubic-bezier(.25,1,.3,1)";

@@ -473,3 +473,4 @@
 /* کادر محصول ثابت: کارت سفید همیشه هم‌اندازه است؛ فقط تی‌شرت داخل آن با سایز مقیاس می‌شود */
 #wz .v3stage .face{background:#fff;overflow:hidden}
 #wz .v3stage .scalebox{position:absolute;inset:0;transform-origin:50% 45%}
+/* کارت ثابت: پس‌زمینه سفید تا مقیاس تصویر (سفید روی سفید) بی‌درز دیده شود؛ سایهٔ drop حذف تا کادر دوم ساخته نشود */
