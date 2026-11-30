@@ -1,0 +1,70 @@
+@font-face{font-family:'WD Inter';src:url('../fonts/inter-v20-latin-variable.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:'WD Markazi';src:url('../fonts/wd-markazi.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Markazi';src:url('../fonts/wd-markazi-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn.woff2') format('woff2');font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn-latin.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn-latin.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn-arabic.woff2') format('woff2');font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Markazi Text';src:url('../fonts/wd-markazi-text-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Markazi Text';src:url('../fonts/wd-markazi-text-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Amiri';src:url('../fonts/wd-amiri-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Amiri';src:url('../fonts/wd-amiri-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Cairo';src:url('../fonts/wd-cairo-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Cairo';src:url('../fonts/wd-cairo-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Tajawal';src:url('../fonts/wd-tajawal-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Tajawal';src:url('../fonts/wd-tajawal-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Almarai';src:url('../fonts/wd-almarai-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Almarai';src:url('../fonts/wd-almarai-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Noto Naskh';src:url('../fonts/wd-noto-naskh-arabic-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Noto Naskh';src:url('../fonts/wd-noto-naskh-arabic-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Noto Kufi';src:url('../fonts/wd-noto-kufi-arabic-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Noto Kufi';src:url('../fonts/wd-noto-kufi-arabic-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Nastaliq';src:url('../fonts/wd-noto-nastaliq-urdu-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Nastaliq';src:url('../fonts/wd-noto-nastaliq-urdu-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Scheherazade';src:url('../fonts/wd-scheherazade-new-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Scheherazade';src:url('../fonts/wd-scheherazade-new-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Changa';src:url('../fonts/wd-changa-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Changa';src:url('../fonts/wd-changa-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD El Messiri';src:url('../fonts/wd-el-messiri-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD El Messiri';src:url('../fonts/wd-el-messiri-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Reem Kufi';src:url('../fonts/wd-reem-kufi-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Reem Kufi';src:url('../fonts/wd-reem-kufi-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Mada';src:url('../fonts/wd-mada-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Mada';src:url('../fonts/wd-mada-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Aref Ruqaa';src:url('../fonts/wd-aref-ruqaa-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Aref Ruqaa';src:url('../fonts/wd-aref-ruqaa-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Katibeh';src:url('../fonts/wd-katibeh-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Katibeh';src:url('../fonts/wd-katibeh-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Gulzar';src:url('../fonts/wd-gulzar-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Gulzar';src:url('../fonts/wd-gulzar-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Mirza';src:url('../fonts/wd-mirza-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Mirza';src:url('../fonts/wd-mirza-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Kufam';src:url('../fonts/wd-kufam-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Kufam';src:url('../fonts/wd-kufam-arabic.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Inter';src:url('../fonts/wd-inter.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Oswald';src:url('../fonts/wd-oswald.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Playfair Display';src:url('../fonts/wd-playfair-display.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Roboto';src:url('../fonts/wd-roboto.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Open Sans';src:url('../fonts/wd-open-sans.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Lato';src:url('../fonts/wd-lato.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Montserrat';src:url('../fonts/wd-montserrat.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Poppins';src:url('../fonts/wd-poppins.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'WD Raleway';src:url('../fonts/wd-raleway.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Nunito';src:url('../fonts/wd-nunito.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Work Sans';src:url('../fonts/wd-work-sans.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Rubik';src:url('../fonts/wd-rubik.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Quicksand';src:url('../fonts/wd-quicksand.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Merriweather';src:url('../fonts/wd-merriweather.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD PT Serif';src:url('../fonts/wd-pt-serif.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD EB Garamond';src:url('../fonts/wd-eb-garamond.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Bebas Neue';src:url('../fonts/wd-bebas-neue.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Anton';src:url('../fonts/wd-anton.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Archivo Black';src:url('../fonts/wd-archivo-black.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Pacifico';src:url('../fonts/wd-pacifico.woff2') format('woff2');font-weight:400;font-display:swap}
+#wz .fselect{width:100%;background:#1a2436;border:1px solid rgba(255,255,255,.12);color:#eef2fa;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;outline:none}
+#wz .fselect:focus{border-color:rgba(246,178,60,.5)}
+#wz .fselect option,#wz .fselect optgroup{background:#16233c;color:#eef2fa}

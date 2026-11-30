@@ -214,6 +214,7 @@
     };
 }
 <link rel="stylesheet" href="~/css/wizard.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/wizard-fonts.css" asp-append-version="true" />
 <form method="post" id="wz-af" hidden aria-hidden="true"></form>
 <section class="wizard-embed" id="wz" data-culture="@culture" data-auth="@(Model.IsAuthenticated ? "1" : "0")" data-entry-design="@(Model.EntryDesignId?.ToString() ?? "")">
 <div class="wrap">
@@ -301,16 +302,8 @@
             <textarea class="tin v3bigtin" id="w-textin" rows="3" dir="auto" placeholder="@i18n["textPlaceholder"]"></textarea>
             <div class="lbl">@i18n["font"]</div>
             <select class="fselect" id="w-fontsel" aria-label="@i18n["font"]">
-              <optgroup label="@i18n["fontFa"]">
-                <option value="WD Vazirmatn" selected>وزیرمتن — Vazirmatn</option>
-                <option value="WD Lalezar">لاله‌زار — Lalezar</option>
-                <option value="WD Markazi">مرکزی — Markazi Text</option>
-              </optgroup>
-              <optgroup label="@i18n["fontEn"]">
-                <option value="WD Inter">Inter</option>
-                <option value="WD Oswald">Oswald</option>
-                <option value="WD Playfair">Playfair Display</option>
-              </optgroup>
+              <optgroup label="@i18n["fontFa"]" data-group="fa"></optgroup>
+              <optgroup label="@i18n["fontEn"]" data-group="en"></optgroup>
             </select>
             <div class="lbl">@i18n["textColor"]</div>
             <div class="dots" id="w-tdots"></div>

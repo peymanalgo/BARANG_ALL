@@ -714,10 +714,26 @@
         });
         $("w-tdots").appendChild(d);
     });
-    // سلکتور فونت: خانواده‌های واقعی فارسی + انگلیسی
-    const FONT_WEIGHTS = { "WD Vazirmatn": 700, "WD Lalezar": 400, "WD Markazi": 400, "WD Inter": 700, "WD Oswald": 700, "WD Playfair": 400 };
-    const fontWeight = () => FONT_WEIGHTS[W.font] ?? 700;
+    // سلکتور فونت: خانواده‌های واقعی فارسی + انگلیسی از manifest (wd-fonts.json)
+    let FONTS = [
+        { family: "WD Vazirmatn", label: "وزیرمتن — Vazirmatn", group: "fa", weight: 700 },
+        { family: "WD Lalezar", label: "لاله‌زار — Lalezar", group: "fa", weight: 400 },
+        { family: "WD Markazi", label: "مرکزی — Markazi Text", group: "fa", weight: 400 },
+        { family: "WD Inter", label: "Inter", group: "en", weight: 700 },
+        { family: "WD Oswald", label: "Oswald", group: "en", weight: 700 },
+        { family: "WD Playfair", label: "Playfair Display", group: "en", weight: 400 },
+    ];
+    const fontWeight = () => { const f = FONTS.find(x => x.family === W.font); return (f ? f.weight : null) ?? 700; };
     const fontStack = () => "'" + W.font + "',Vazirmatn,Tahoma,sans-serif";
+    const fillFontSelector = () => {
+        const sel = $("w-fontsel");
+        if (!sel) return;
+        for (const g of sel.querySelectorAll("optgroup")) {
+            const list = FONTS.filter(f => f.group === g.dataset.group);
+            g.innerHTML = list.map(f => '<option value="' + f.family + '">' + f.label + "</option>").join("");
+        }
+        sel.value = W.font;
+    };
     $("w-fontsel").addEventListener("change", (e) => {
         W.font = e.target.value;
         if (!W.text) { W.text = T("sampleText"); $("w-textin").value = W.text; }
@@ -1304,7 +1320,6 @@
     W.textX = 0.5;
     W.textY = textYFor(W.textPos || "mid");
     document.querySelectorAll("#w-txpos button").forEach((b) => b.classList.toggle("on", b.dataset.pos === (W.textPos || "mid")));
-    const fsel = $("w-fontsel"); if (fsel) fsel.value = W.font;
     $("w-tsout").textContent = num(W.textSize);
     applyGarmTransform();
     document.querySelectorAll("#w-side button").forEach((b) => b.classList.toggle("on", b.dataset.side === W.position));
@@ -1312,6 +1327,11 @@
     if (W.gift && $("w-gift") && $("w-giftbox")) { $("w-gift").checked = true; $("w-giftbox").hidden = false; }
 
     (async () => {
+        try {
+            const man = await (await fetch("/fonts/wd-fonts.json")).json();
+            if (Array.isArray(man.fonts) && man.fonts.length) FONTS = man.fonts;
+        } catch { /* فالبک ۶ فونت پایه */ }
+        fillFontSelector();
         await loadConfig();
         if (BOOT.entryDesign && !(W.bank && W.bank.id === BOOT.entryDesign)) await preselectEntryDesign();
         if (W.bank && !W.bank.widthPx) { const dims = await measureImage(W.bank.preview); W.bank.widthPx = dims.w; W.bank.heightPx = dims.h; save(); }
