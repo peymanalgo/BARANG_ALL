@@ -361,19 +361,24 @@
             chip.textContent = cur && cur.stock != null ? (cur.stock > 0 ? T("stockAvail") + ": " + num(cur.stock) + " " + T("qtyUnit") : T("stockOut")) : "";
         }
     }
-    W.qty = W.qty && W.qty > 0 ? Math.min(W.qty, 50) : 1;
-    const qtyMax = () => { const st = W.variant && W.variant.stock; return st != null && st > 0 ? Math.min(st, 50) : 50; };
+    W.qty = W.qty && W.qty > 0 ? Math.min(W.qty, 999) : 1;
+    const qtyMax = () => { const st = W.variant && W.variant.stock; return st != null && st > 0 ? Math.min(st, 999) : 999; };
     function renderQty() {
-        const out = $("w-qty-out"), hint = $("w-qty-stock");
+        const out = $("w-qty-out");
         if (!out) return;
         W.qty = Math.max(1, Math.min(W.qty, qtyMax()));
-        out.textContent = num(W.qty);
-        const st = W.variant && W.variant.stock;
-        hint.textContent = st != null && st > 0 ? "(" + num(st) + " " + T("qtyUnit") + ")" : "";
+        out.value = W.qty;
     }
-    const qtyMinus = $("w-qty-minus"), qtyPlus = $("w-qty-plus");
+    const qtyMinus = $("w-qty-minus"), qtyPlus = $("w-qty-plus"), qtyInput = $("w-qty-out");
     if (qtyMinus) qtyMinus.addEventListener("click", () => { W.qty--; renderQty(); renderBar(); quote(); save(); });
     if (qtyPlus) qtyPlus.addEventListener("click", () => { W.qty++; renderQty(); renderBar(); quote(); save(); });
+    if (qtyInput) qtyInput.addEventListener("change", () => {
+        const v = parseInt(qtyInput.value, 10);
+        W.qty = Number.isFinite(v) ? v : 1;
+        renderQty();
+        qtyInput.value = W.qty;
+        renderBar(); quote(); save();
+    });
 
     // ── قیمت زنده (سمت سرور) ──
     let quoteTimer = null, quoteSeq = 0;
@@ -408,7 +413,7 @@
         const iw = W.mode === "upload" ? (W.fileMeta ? W.fileMeta.width : 1) : (W.bank ? W.bank.widthPx || 1 : 1);
         const ih = W.mode === "upload" ? (W.fileMeta ? W.fileMeta.height : 1) : (W.bank ? W.bank.heightPx || 1 : 1);
         const sc = Math.min(S.w / Math.max(iw, 1), S.h / Math.max(ih, 1));
-        const dh = S.h * sc, dy = (S.h - dh) / 2;
+        const dh = Math.min(S.h, Math.max(12, ih * sc)), dy = (S.h - dh) / 2;
         if (pos === "top") return Math.max(0.06, (dy / 2) / S.h);
         if (pos === "bot") return Math.min(0.94, (dy + dh + (S.h - dh) / 2) / S.h);
         return (dy + dh / 2) / S.h;

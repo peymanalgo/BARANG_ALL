@@ -150,7 +150,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         Guid variantId = Guid.TryParse(Text(state, "productVariantId"), out Guid v) ? v : Guid.Empty;
         string printSize = Text(state, "printSizeCode");
         string position = Text(state, "printPosition");
-        int quantity = state.TryGetProperty("quantity", out JsonElement q) && q.TryGetInt32(out int n) && n > 0 ? Math.Min(n, 50) : 1;
+        int quantity = state.TryGetProperty("quantity", out JsonElement q) && q.TryGetInt32(out int n) && n > 0 ? Math.Min(n, 9999) : 1;
         if (variantId == Guid.Empty || printSize.Length == 0) return new JsonResult(new { ok = false, problem = "invalid" });
 
         // Û±) ÙØ§ÛŒÙ„ Ø·Ø±Ø­ Ø´Ø®ØµÛŒ (Ø§Ú¯Ø± Ù…Ø³ÛŒØ± Ø¢Ù¾Ù„ÙˆØ¯ Ø§Ø³Øª) â€” Ù¾ÛŒØ´ Ø§Ø² Ù‡Ø± Ú†ÛŒØ² Ø¢Ù¾Ù„ÙˆØ¯ Ù…ÛŒâ€ŒØ´ÙˆØ¯

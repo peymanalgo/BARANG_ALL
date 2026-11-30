@@ -342,21 +342,15 @@
           <div class="v3pop-bd">
             <h3 class="sec">@i18n["productType"]</h3>
             <div class="products v3products" id="w-products"><div class="sk" style="aspect-ratio:auto;height:90px"></div></div>
-            <details class="wattrs" id="w-attrs" open>
-              <summary>@i18n["productAttrs"]</summary>
-              <div class="wattrs-bd">
-                <span class="lbl">@i18n["shirtSize"]</span>
-                <div class="seg" id="w-ssize" style="flex-wrap:wrap"></div>
-                <span class="stock-chip" id="w-stockchip" hidden></span>
-                <span class="lbl">@i18n["qty"]</span>
-                <div class="qty-row">
-                  <button type="button" class="qty-btn" id="w-qty-minus" aria-label="−">−</button>
-                  <output id="w-qty-out">۱</output>
-                  <button type="button" class="qty-btn" id="w-qty-plus" aria-label="+">+</button>
-                  <small class="muted qty-hint" id="w-qty-stock"></small>
-                </div>
+            @* بدون هیچ عنوانی: فقط نوار سایز + تعداد (تایپ‌پذیر با دکمه بالا/پایین) *@
+            <div class="wattrs-bd" style="border-top:1px dashed rgba(255,255,255,.09);margin-top:12px;padding-top:12px">
+              <div class="seg" id="w-ssize" style="flex-wrap:wrap"></div>
+              <div class="qty-row">
+                <button type="button" class="qty-btn" id="w-qty-minus" aria-label="-">−</button>
+                <input type="number" min="1" inputmode="numeric" id="w-qty-out" value="1" aria-label="@i18n["qty"]">
+                <button type="button" class="qty-btn" id="w-qty-plus" aria-label="+">+</button>
               </div>
-            </details>
+            </div>
           </div>
         </div>
 
