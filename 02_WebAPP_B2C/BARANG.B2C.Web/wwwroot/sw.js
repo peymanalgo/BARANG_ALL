@@ -1,7 +1,7 @@
 // پی‌رنگ — Service Worker
 // استاتیک‌ها: stale-while-revalidate | صفحات: network-first با fallback آفلاین
 // API عمومی کاتالوگ: network-first با کش (مرور آفلاین کاتالوگ)
-const VERSION = "pirang-v5";
+const VERSION = "pirang-v6";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const API_CACHE = `${VERSION}-api`;
@@ -67,8 +67,21 @@ if (url.pathname.startsWith("/api/v1/public") || url.pathname.startsWith("/api/v
         return;
     }
 
-    // استاتیک‌ها (css/js/font/icon/image): stale-while-revalidate
-    if (/\.(css|js|woff2?|png|jpe?g|webp|svg|ico)$/i.test(url.pathname) || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/images/")) {
+    // استاتیک‌ها: css/js → network-first (همیشه نسخهٔ تازه؛ کش فقط برای آفلاین).
+    // فونت/تصویر/آیکون → stale-while-revalidate (حجم بالا و به‌ندرت تغییر می‌کنند).
+    if (/\.(css|js)$/i.test(url.pathname)) {
+        event.respondWith(
+            fetch(request).then((response) => {
+                if (response.ok) {
+                    const copy = response.clone();
+                    caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
+                }
+                return response;
+            }).catch(() => caches.match(request))
+        );
+        return;
+    }
+    if (/\.(woff2?|png|jpe?g|webp|svg|ico)$/i.test(url.pathname) || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/images/")) {
         event.respondWith(
             caches.match(request).then((hit) => {
                 const network = fetch(request).then((response) => {
