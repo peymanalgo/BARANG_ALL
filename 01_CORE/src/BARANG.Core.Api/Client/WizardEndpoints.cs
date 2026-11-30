@@ -110,7 +110,7 @@ public static class WizardEndpoints
         using IDisposable scope = companies.BeginScope(company);
         return await tx.ExecuteAsync(async t =>
         {
-            if (request.Quantity < 1 || request.Quantity > 50) return Result.Failure<WizardQuoteView>(Error.Validation("pricing.invalid_data"));
+            if (request.Quantity < 1 || request.Quantity > 9999) return Result.Failure<WizardQuoteView>(Error.Validation("pricing.invalid_data"));
             Domain.Catalog.ProductVariant? variant = await db.ProductVariants.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == company && x.Id == request.ProductVariantId, t);
             if (variant is null) return Result.Failure<WizardQuoteView>(Error.NotFound("catalog.variant_not_found"));
             DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
