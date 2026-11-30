@@ -117,16 +117,17 @@
     const EMPTY_HTML = '<div class="empty"><span class="eic"></span><br>' + T("emptyStage") + '</div>';
 
     function buildFace(el, side) {
-        el.innerHTML = tee(side) + '<div class="prect" data-lbl=""></div>' +
+        // لایه‌های ناحیه چاپ داخل scalebox — اندازهٔ کارت (کادر) ثابت می‌ماند و فقط محتوای آن با سایز تیشرت مقیاس می‌شود
+        el.innerHTML = tee(side) + '<div class="scalebox">' +
+            '<div class="prect" data-lbl=""></div>' +
             '<div class="laywrap lay-design" data-lay="design"></div>' +
             '<div class="laywrap lay-text" data-lay="text"></div>' +
-            '<div class="selbox" data-sel hidden><span class="tag"></span></div>';
-        return { el, side, rect: el.querySelector(".prect"), dWrap: el.querySelector(".lay-design"), tWrap: el.querySelector(".lay-text"), sel: el.querySelector(".selbox") };
+            '<div class="selbox" data-sel hidden><span class="tag"></span></div></div>';
+        return { el, side, rect: el.querySelector(".prect"), dWrap: el.querySelector(".lay-design"), tWrap: el.querySelector(".lay-text"), sel: el.querySelector(".selbox"), box: el.querySelector(".scalebox") };
     }
     const fF = buildFace($("w-ff"), "FRONT"), fB = buildFace($("w-fb"), "BACK");
     const setTeeColor = (hex) => { $("w-ff").style.setProperty("--teeC", hex); $("w-fb").style.setProperty("--teeC", hex); };
     const refreshTee = () => {
-        applyGarmTransform();
         for (const f of [fF, fB]) {
             const cur = f.el.querySelector(".tee-img") || f.el.querySelector("svg");
             if (!cur) continue;
@@ -135,6 +136,7 @@
             const next = t.content.firstChild;
             if (next) cur.replaceWith(next);
         }
+        applyGarmTransform(); // بعد از تعویض تصویر تا مقیاس سایز روی img جدید هم اعمال شود
     };
     const SIZE_SCALE = { s: .82, m: .9, l: 1, xl: 1.08, xxl: 1.16 };
     const sizeScale = () => SIZE_SCALE[String((W.variant && W.variant.sizeCode) || "").trim().toLowerCase()] || 1;
@@ -142,12 +144,17 @@
     const applyGarmTransform = () => {
         const g = $("w-garm");
         if (!g) return;
-        const s = sizeScale();
-        g.style.width = (82 * s) + "%";
-        g.style.maxWidth = Math.round(380 * s) + "px";
+        // کادر (کارت سفید محصول) اندازهٔ ثابت دارد؛ فقط تی‌شرت و ناحیه چاپ با سایز مقیاس می‌شوند
         const flip = W.position === "BACK" ? "rotateY(180deg) " : "";
         g.style.transform = flip + "scale(" + zoomLevel + ")";
         g.style.transition = "transform .3s cubic-bezier(.25,1,.3,1)";
+        const s = "scale(" + sizeScale() + ")";
+        for (const f of [fF, fB]) {
+            const sb = f.box || f.el.querySelector(".scalebox");
+            if (sb) { sb.style.transformOrigin = "50% 45%"; sb.style.transform = s; }
+            const img = f.el.querySelector(".tee-img");
+            if (img) { img.style.transformOrigin = "50% 45%"; img.style.transform = s; }
+        }
     };
     window.addEventListener("resize", () => { clearTimeout(window.__wrz); window.__wrz = setTimeout(() => { applyGarmTransform(); renderPreview(); }, 150); });
 
@@ -202,8 +209,8 @@
                 if (img && tt && W.textPos !== "mid") {
                     const gapCss = 2 * (S.h / C.h) * kx;
                     const dTopCss = img.offsetTop, dHCss = img.offsetHeight;
-                    // .tt عنصر inline است — offsetHeight صفر برمی‌گرداند؛ جعبهٔ واقعی از getBoundingClientRect
-                    const tHalfCss = tt.getBoundingClientRect().height / 2;
+                    // .tt عنصر inline است — جعبهٔ واقعی از getBoundingClientRect؛ مقیاس‌های اعمال‌شده (زوم و سایز تیشرت) خنثی می‌شوند
+                    const tHalfCss = tt.getBoundingClientRect().height / 2 / (ky * zoomLevel * sizeScale());
                     const rectH = S.h * ky, rectB = Math.min(rectH - 2, dTopCss + dHCss + gapCss + tHalfCss);
                     const y = W.textPos === "top"
                         ? Math.max(2, Math.min(dTopCss - gapCss - tHalfCss, dTopCss - tHalfCss))
@@ -315,6 +322,7 @@
         if (W.variant && W.variant.colorCode) W.colorCode = W.variant.colorCode;
         setTeeColor(hexOf(colorName(W.colorCode), W.colorCode));
         refreshTee();
+        renderPreview(); // طرح و متن با سایز/رنگ جدید دوباره وسط تیشرت قرار می‌گیرند
     }
     const SHIRT_PATH = "M96 24 Q150 62 204 24 L236 36 L294 94 L256 130 L228 108 L228 318 Q150 342 72 318 L72 108 L44 130 L6 94 L64 36 Z";
     const shirtIcon = (hex) => '<svg viewBox="0 0 300 340" class="teeic" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +

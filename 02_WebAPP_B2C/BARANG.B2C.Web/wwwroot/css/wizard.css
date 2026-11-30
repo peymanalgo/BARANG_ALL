@@ -469,3 +469,7 @@
 #wz .wattrs>summary:hover{background:rgba(246,178,60,.08)}
 #wz .wattrs-bd{padding:4px 13px 13px;display:flex;flex-direction:column;gap:8px;border-top:1px dashed rgba(255,255,255,.09)}
 #wz .wattrs-bd .lbl{margin-top:8px}
+
+/* کادر محصول ثابت: کارت سفید همیشه هم‌اندازه است؛ فقط تی‌شرت داخل آن با سایز مقیاس می‌شود */
+#wz .v3stage .face{background:#fff;overflow:hidden}
+#wz .v3stage .scalebox{position:absolute;inset:0;transform-origin:50% 45%}
