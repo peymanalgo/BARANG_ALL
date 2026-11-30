@@ -74,4 +74,4 @@
   <data name="Nav_AI_ModelManagement"><value>KI-Sprachmodell-Verwaltung</value></data>
   <data name="Nav_SystemFeatures"><value>Systemfunktionen</value></data>
   <data name="Nav_DesignAuditRules"><value>Design-Prüfregeln</value></data>
-</root>
+<data name="Nav_Translations" xml:space="preserve"><value>Übersetzungen</value></data></root>

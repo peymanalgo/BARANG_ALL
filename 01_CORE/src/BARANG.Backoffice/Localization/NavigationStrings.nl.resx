@@ -74,4 +74,4 @@
   <data name="Nav_AI_ModelManagement"><value>Beheer AI-taalmodellen</value></data>
   <data name="Nav_SystemFeatures"><value>Systeemfuncties</value></data>
   <data name="Nav_DesignAuditRules"><value>Ontwerpcontrolleregels</value></data>
-</root>
+<data name="Nav_Translations" xml:space="preserve"><value>Vertalingen</value></data></root>

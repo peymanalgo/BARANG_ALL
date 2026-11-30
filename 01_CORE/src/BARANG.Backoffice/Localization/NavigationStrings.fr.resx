@@ -75,4 +75,4 @@
   <data name="Nav_AI_ModelManagement"><value>AI language model management</value></data>
   <data name="Nav_SystemFeatures"><value>System features</value></data>
   <data name="Nav_DesignAuditRules"><value>Design audit rules</value></data>
-</root>
+<data name="Nav_Translations" xml:space="preserve"><value>Traductions</value></data></root>
