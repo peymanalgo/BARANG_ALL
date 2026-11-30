@@ -42,7 +42,7 @@
                 "customer.not_found" or "files.not_found" => T("نشانی پیدا نشد؛ شاید قبلاً حذف شده باشد.", "Address not found; it may be removed.", "لم يتم العثور على العنوان.", "Dirección no encontrada; puede que se haya eliminado."),
                 "customer.version_conflict" or "core.database.concurrency_conflict" => T("نشانی هم‌زمان تغییر کرده؛ صفحه را تازه کنید.", "Address changed concurrently; refresh the page.", "تم تغيير العنوان بالتزامن؛ حدّث الصفحة.", "La dirección cambió simultáneamente; recarga la página."),
                 "customer.invalid_data" => T("اطلاعات نشانی کامل نیست.", "Address data is incomplete.", "بيانات العنوان غير كاملة.", "Los datos de la dirección están incompletos."),
-                _ => T("عملیات انجام نشد؛ دوباره تلاش کنید.", "Operation failed; try again.", "فشلت العملية؛ حاول مجدداً.", "La operación falló; inténtalo de nuevo.")
+                _ => T("عملیات انجام نشد؛ دوباره تلاش کنید.", "Operation failed; try again.", "فشلت العملية؛ حاول مجدداً.", "La operación falló; inténtalo de nuevo.") + $" (کد: {Model.Error})"
             })
         </div>
     }

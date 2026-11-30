@@ -40,9 +40,16 @@
 
         <div class="dash-card settings-password">
             <h2>@T("تغییر کلمه عبور", "Change password", "تغيير كلمة المرور", "Cambiar contraseña")</h2>
-            @if (Model.Error == "empty" || Model.Error == "failed")
+            @if (Model.Error is not null && Model.Error != "empty")
             {
-                <div class="alert alert-error" role="alert">@T("تغییر کلمه عبور ناموفق بود؛ کلمه عبور فعلی و کلمه جدید (حداقل ۹ نویسه) را درست وارد کن.", "Password change failed; check the current password and the new one (min 9 chars).", "فشل تغيير كلمة المرور؛ تحقق من الحالية والجديدة (٩ أحرف على الأقل).", "Error al cambiar la contraseña; revisa la actual y la nueva (mín. 9 caracteres).")</div>
+                <div class="alert alert-error" role="alert">
+                    @(Model.Error switch
+                    {
+                        "security.login.invalid_credentials" => T("کلمه عبور فعلی درست نیست.", "The current password is incorrect.", "كلمة المرور الحالية غير صحيحة.", "La contraseña actual es incorrecta."),
+                        "security.password.invalid" => T("کلمه عبور جدید مطابق قواعد نیست: حداقل ۹ نویسه و شامل حرف بزرگ، حرف کوچک و عدد.", "The new password doesn't meet the rules: at least 9 characters with an uppercase letter, a lowercase letter and a digit.", "كلمة المرور الجديدة لا تطابق القواعد: ٩ أحرف على الأقل مع حرف كبير وحرف صغير ورقم.", "La nueva contraseña no cumple las reglas: al menos 9 caracteres con mayúscula, minúscula y un dígito."),
+                        _ => T("تغییر کلمه عبور ناموفق بود", "Password change failed.", "فشل تغيير كلمة المرور.", "Error al cambiar la contraseña.") + $" (کد: {Model.Error})"
+                    })
+                </div>
             }
             @if (Model.Error == "empty")
             {

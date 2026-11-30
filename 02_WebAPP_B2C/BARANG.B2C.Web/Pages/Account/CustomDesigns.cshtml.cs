@@ -56,7 +56,7 @@ public sealed class CustomDesignsModel(CoreApiClient core, CustomerContext custo
             UploadFile.FileName, UploadFile.ContentType, ms, ms.Length,
             idempotencyKey: Guid.NewGuid().ToString("N"),
             fields: new Dictionary<string, string> { ["title"] = UploadTitle.Trim() });
-        if (!ok) return RedirectToPage(new { error = "upload" });
+        if (!ok) return RedirectToPage(new { error = "upload:" + (problem ?? "unknown") });
         return RedirectToPage();
     }
 

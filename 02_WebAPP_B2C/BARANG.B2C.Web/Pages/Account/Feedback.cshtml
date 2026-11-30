@@ -1,4 +1,4 @@
-@page
+﻿@page
 @model FeedbackModel
 @using System.Globalization
 @{
@@ -47,9 +47,13 @@
         {
             <div class="alert alert-error" role="alert">@T("موضوع (حداقل ۳ نویسه) و متن (حداقل ۱۰ نویسه) الزامی است.", "Subject (min 3 chars) and body (min 10 chars) are required.", "الموضوع (٣ أحرف على الأقل) والنص (١٠ أحرف على الأقل) مطلوبان.", "El asunto (mín. 3 caracteres) y el mensaje (mín. 10 caracteres) son obligatorios.")</div>
         }
-        else if (Model.Error == "fail")
+        else if (Model.Error == "noprofile")
         {
-            <div class="alert alert-error" role="alert">@T("ثبت دیدگاه ناموفق بود؛ دوباره تلاش کن.", "Submitting failed; please try again.", "فشل الإرسال؛ حاول مرة أخرى.", "Error al enviar; inténtalo de nuevo.")</div>
+            <div class="alert alert-error" role="alert">@T("اول پروفایل مشتری را در «تکمیل اطلاعات حساب» بسازید، بعد دیدگاه ثبت کنید.", "Create your customer profile in 'Complete your profile' first, then submit feedback.", "أنشئ ملف العميل أولاً ثم أرسل الملاحظة.", "Primero crea tu perfil de cliente y luego envía el comentario.")</div>
+        }
+        else if (Model.Error?.StartsWith("fail:") == true)
+        {
+            <div class="alert alert-error" role="alert">@T("ثبت دیدگاه ناموفق بود", "Submitting failed", "فشل الإرسال", "Error al enviar") <span dir="ltr">(@Model.Error)</span></div>
         }
         else if (Model.Sent)
         {
@@ -98,3 +102,4 @@
         </div>
     }
 </div>
+

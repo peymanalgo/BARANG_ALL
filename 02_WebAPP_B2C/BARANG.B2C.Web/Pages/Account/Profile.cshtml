@@ -49,7 +49,7 @@
                 "customer.invalid_email" => T("ایمیل معتبر نیست.", "Email is invalid.", "البريد الإلكتروني غير صالح.", "El correo electrónico no es válido."),
                 "customer.duplicate_identifier" => T("این کد ملی قبلاً ثبت شده است.", "This national ID is already registered.", "رمز الوطن مسجل مسبقاً.", "Este código nacional ya está registrado."),
                 "noprofile" => T("پروفایل مشتری یافت نشد.", "Customer profile not found.", "لم يتم العثور على ملف العميل.", "Perfil de cliente no encontrado."),
-                _ => T("ذخیره انجام نشد؛ دوباره تلاش کنید.", "Save failed; try again.", "فشل الحفظ؛ حاول مجدداً.", "Error al guardar; inténtalo de nuevo.")
+                _ => T("ذخیره انجام نشد؛ دوباره تلاش کنید.", "Save failed; try again.", "فشل الحفظ؛ حاول مجدداً.", "Error al guardar; inténtalo de nuevo.") + $" (کد: {Model.Error})"
             })
         </div>
     }

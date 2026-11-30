@@ -48,9 +48,9 @@ public sealed class FeedbackModel(CoreApiClient core, CustomerContext customers,
         string body = (Body ?? "").Trim();
         if (subject.Length is < 3 or > 120 || body.Length is < 10 or > 2000)
             return RedirectToPage(new { error = "validation" });
-        if (await customers.CurrentAsync() is not JsonElement c || !c.TryGetProperty("id", out JsonElement cid)) return RedirectToPage(new { error = "fail" });
+        if (await customers.CurrentAsync() is not JsonElement c || !c.TryGetProperty("id", out JsonElement cid)) return RedirectToPage(new { error = "noprofile" });
         (bool ok, string? problem) = await core.PostRawAsync($"api/v1/client/customers/{cid.GetString()}/feedback", new { feedbackTypeCode = type, subject, body });
-        if (!ok) return RedirectToPage(new { error = string.Equals(problem, "validation.failed", StringComparison.OrdinalIgnoreCase) ? "validation" : "fail" });
+        if (!ok) return RedirectToPage(new { error = string.Equals(problem, "validation.failed", StringComparison.OrdinalIgnoreCase) ? "validation" : "fail:" + (problem ?? "unknown") });
         return RedirectToPage(new { sent = true });
     }
 }

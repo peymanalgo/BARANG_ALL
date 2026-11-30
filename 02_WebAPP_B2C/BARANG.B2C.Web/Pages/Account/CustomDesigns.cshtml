@@ -26,9 +26,9 @@
         <p class="muted">@T("طرح‌های اختصاصی‌ات را آپلود کن و هر وقت خواستی روی تیشرت چاپشان کن.", "Upload your own designs and print them on a t-shirt whenever you like.", "ارفع تصاميمك الخاصة واطبعها على التيشرت متى شئت.", "Sube tus propios diseños e imprímelos en una camiseta cuando quieras.")</p>
     </header>
 
-    @if (Model.Error == "upload")
+    @if (Model.Error?.StartsWith("upload") == true)
     {
-        <div class="alert alert-error" role="alert">@T("بارگذاری فایل ناموفق بود؛ دوباره تلاش کن.", "The upload failed; please try again.", "فشل الرفع؛ حاول مرة أخرى.", "La subida falló; inténtalo de nuevo.")</div>
+        <div class="alert alert-error" role="alert">@T("بارگذاری فایل ناموفق بود؛ دوباره تلاش کن.", "The upload failed; please try again.", "فشل الرفع؛ حاول مرة أخرى.", "La subida falló; inténtalo de nuevo.") <span dir="ltr">(@Model.Error)</span></div>
     }
     @if (Model.Error == "file")
     {

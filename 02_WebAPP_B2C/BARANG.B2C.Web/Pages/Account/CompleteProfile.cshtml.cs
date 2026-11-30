@@ -105,9 +105,45 @@ public sealed class CompleteProfileModel(CoreApiClient core, CustomerContext cus
         });
         if (!ok)
         {
-            Error = problem == "customers.code_exists"
-                ? culture switch { "en" => "A profile for this account already exists.", "ar" => "يوجد ملف لهذا الحساب بالفعل.", "es" => "Ya existe un perfil para esta cuenta.", _ => "برای این حساب قبلاً پروفایل ساخته شده است." }
-                : culture switch { "en" => "Saving the profile failed. Check the entered values.", "ar" => "فشل حفظ الملف. تحقق من القيم.", "es" => "Error al guardar el perfil. Revisa los valores introducidos.", _ => "ذخیره پروفایل ناموفق بود. مقادیر را بررسی کنید." };
+            // پیام باید دقیقاً بگوید چه موردی ایراد دارد — نگاشت کدهای واقعی Core
+            Error = problem switch
+            {
+                "customer.duplicate_code" => Msg(culture,
+                    "برای این حساب قبلاً پروفایل ساخته شده است. وارد حساب شوید؛ اگر مشکل داشتید با پشتیبانی تماس بگیرید.",
+                    "A profile for this account already exists. Sign in instead; contact support if it persists.",
+                    "يوجد ملف لهذا الحساب بالفعل. سجّل الدخول أو تواصل مع الدعم.",
+                    "Ya existe un perfil para esta cuenta. Inicia sesión; si persiste, contacta a soporte."),
+                "customer.duplicate_identifier" => Msg(culture,
+                    "این کد ملی قبلاً برای مشتری دیگری ثبت شده است. کد ملی را بررسی کنید یا با پشتیبانی تماس بگیرید.",
+                    "This national id is already registered to another customer. Check the id or contact support.",
+                    "هذا الرقم الوطني مسجل لعميل آخر. تحقق منه أو تواصل مع الدعم.",
+                    "Este código nacional ya está registrado por otro cliente. Verifícalo o contacta a soporte."),
+                "customer.invalid_email" => Msg(culture,
+                    "ایمیل واردشده معتبر نیست؛ آن را اصلاح کنید.",
+                    "The email address is not valid; please fix it.",
+                    "البريد الإلكتروني غير صالح؛ صحّحه.",
+                    "El correo electrónico no es válido; corrígelo."),
+                "customer.invalid_phone" => Msg(culture,
+                    "شماره تلفن ثابت معتبر نیست (مثال صحیح: 02112345678).",
+                    "The landline number is not valid (e.g. 02112345678).",
+                    "رقم الهاتف الثابت غير صالح (مثال: 02112345678).",
+                    "El teléfono fijo no es válido (p. ej. 02112345678)."),
+                "customer.invalid_code" => Msg(culture,
+                    "شماره موبایل حساب معتبر نیست.",
+                    "The account mobile number is not valid.",
+                    "رقم الهاتف للحساب غير صالح.",
+                    "El número de móvil de la cuenta no es válido."),
+                "customer.invalid_data" or "customer.invalid_profile" => Msg(culture,
+                    "یکی از مقادیر (نام، کد ملی، تاریخ تولد یا جنسیت) معتبر نیست؛ فیلدها را دوباره بررسی کنید.",
+                    "One of the values (name, national id, birth date or gender) is invalid; review the fields.",
+                    "أحد القيم (الاسم، الرقم الوطني، تاريخ الميلاد أو الجنس) غير صالح؛ راجع الحقول.",
+                    "Alguno de los valores (nombre, código nacional, fecha o género) no es válido; revisa los campos."),
+                _ => Msg(culture,
+                    $"ذخیره پروفایل ناموفق بود (کد خطا: {problem ?? "نامشخص"}). مقادیر را بررسی و دوباره تلاش کنید.",
+                    $"Saving the profile failed (code: {problem ?? "unknown"}). Review the values and retry.",
+                    $"فشل حفظ الملف (الرمز: {problem ?? "غير معروف"}). راجع القيم وأعد المحاولة.",
+                    $"Error al guardar el perfil (código: {problem ?? "desconocido"}). Revisa los valores e inténtalo de nuevo."),
+            };
             return Page();
         }
         if (value is JsonElement created && created.TryGetProperty("id", out JsonElement id))
@@ -124,6 +160,12 @@ public sealed class CompleteProfileModel(CoreApiClient core, CustomerContext cus
     }
 
     private string? SafeReturnUrl() => Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : null;
+
+    // پیام چهارزبانه برای نگاشت کدهای خطا
+    private static string Msg(string culture, string fa, string en, string ar, string es) => culture switch
+    {
+        "en" => en, "ar" => ar, "es" => es, _ => fa
+    };
 
     // Accepts Jalali (fa) or Gregorian (en/ar) input in yyyy/MM/dd shape and
     // converts the Jalali one via the Persian calendar. Canonical values from

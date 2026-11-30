@@ -85,18 +85,26 @@ public sealed class RegisterModel(CoreApiClient core) : PageModel
             return Page();
         }
         // رمز عبور اجباری در ثبت‌نام — همین رمز بعداً برای ورود بدون OTP استفاده می‌شود
-        if (Password.Length < 9 || !Password.Any(char.IsUpper) || !Password.Any(char.IsLower) || !Password.Any(char.IsDigit))
+        if (string.IsNullOrWhiteSpace(Password) || Password.Length < 9 || !Password.Any(char.IsUpper) || !Password.Any(char.IsLower) || !Password.Any(char.IsDigit))
         {
             Error = culture switch
             {
-                "en" => "Password must be at least 9 characters and include an uppercase letter, a lowercase letter and a digit.",
-                "ar" => "يجب أن تكون كلمة المرور 9 أحرف على الأقل وتتضمن حرفًا كبيرًا وحرفًا صغيرًا ورقمًا.",
-                "es" => "La contraseña debe tener al menos 9 caracteres e incluir una mayúscula, una minúscula y un dígito.",
-                _ => "رمز عبور باید حداقل ۹ کاراکتر و شامل حرف بزرگ، حرف کوچک و رقم باشد."
+                "en" => string.IsNullOrWhiteSpace(Password)
+                    ? "The password is required (at least 9 characters with an uppercase letter, a lowercase letter and a digit)."
+                    : "Password must be at least 9 characters and include an uppercase letter, a lowercase letter and a digit.",
+                "ar" => string.IsNullOrWhiteSpace(Password)
+                    ? "كلمة المرور مطلوبة (٩ أحرف على الأقل مع حرف كبير وحرف صغير ورقم)."
+                    : "يجب أن تكون كلمة المرور 9 أحرف على الأقل وتتضمن حرفًا كبيرًا وحرفًا صغيرًا ورقمًا.",
+                "es" => string.IsNullOrWhiteSpace(Password)
+                    ? "La contraseña es obligatoria (al menos 9 caracteres con mayúscula, minúscula y un dígito)."
+                    : "La contraseña debe tener al menos 9 caracteres e incluir una mayúscula, una minúscula y un dígito.",
+                _ => string.IsNullOrWhiteSpace(Password)
+                    ? "رمز عبور الزامی است (حداقل ۹ کاراکتر و شامل حرف بزرگ، حرف کوچک و رقم)."
+                    : "رمز عبور باید حداقل ۹ کاراکتر و شامل حرف بزرگ، حرف کوچک و رقم باشد."
             };
             return Page();
         }
-        if (Password != ConfirmPassword)
+        if (ConfirmPassword != Password)
         {
             Error = culture switch
             {
@@ -107,7 +115,19 @@ public sealed class RegisterModel(CoreApiClient core) : PageModel
             };
             return Page();
         }
-        CoreApiClient.LoginOutcome outcome = await core.OtpRegisterAsync(Target.Trim(), Code.Trim(), FirstName.Trim(), LastName.Trim(), Password);
+        string first = (FirstName ?? "").Trim(), last = (LastName ?? "").Trim();
+        if (first.Length == 0 || last.Length == 0)
+        {
+            Error = culture switch
+            {
+                "en" => "First name and last name are required.",
+                "ar" => "الاسم واسم العائلة مطلوبان.",
+                "es" => "El nombre y el apellido son obligatorios.",
+                _ => "نام و نام خانوادگی الزامی است."
+            };
+            return Page();
+        }
+        CoreApiClient.LoginOutcome outcome = await core.OtpRegisterAsync(Target.Trim(), Code.Trim(), first, last, (Password ?? "").Trim());
         if (!outcome.Ok)
         {
             if (outcome.ProblemCode == "auth.already_registered")

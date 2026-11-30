@@ -426,6 +426,17 @@
         return m[1].trim() + " · " + num("#" + tail);
     };
     const escapeHtml = (v) => String(v).replace(/</g, "&lt;").replace(/&/g, "&amp;");
+
+    // پیام دقیق برای هر کد خطای سمت سرور — هیچ پیام مبهمی نمایش داده نمی‌شود
+    const problemText = (p) => {
+        if (!p) return T("errorGeneric");
+        return ({
+            invalid: T("errInvalid"),
+            unavailable: T("errUnavailable"),
+            "file-required": T("errFileRequired"),
+            "address-required": T("errAddressRequired"),
+        })[p] ?? T("errorGeneric") + " (" + p + ")";
+    };
     // سه گزینه موقعیت متن: با طرح = بالای طرح / روی طرح (وسط طرح) / پایین طرح؛ بدون طرح = بالا/وسط/پایین ناحیه چاپ
     function textYFor(pos) {
         const S = szPx(W.printSize), C = szCm(W.printSize);
@@ -1115,7 +1126,7 @@
             const data = await r.json();
             if (!data.ok) {
                 if (data.problem === "auth") { save(); location.href = "/account/login?returnUrl=%2Forder%2Fwizard"; return; }
-                list.innerHTML = '<p class="status">' + T("errorGeneric") + " (" + (data.problem || "") + ")</p>";
+                list.innerHTML = '<p class="status">' + problemText(data.problem) + "</p>";
                 return;
             }
             W.orderId = data.orderId;
@@ -1211,7 +1222,7 @@
         try {
             const r = await postJson("/order/wizard?handler=Pay", { orderId: W.orderId, method });
             const data = await r.json();
-            if (!data.ok) { alert(T("errorGeneric") + " (" + (data.problem || "") + ")"); $("w-payarea").hidden = false; return; }
+            if (!data.ok) { alert(problemText(data.problem)); $("w-payarea").hidden = false; return; }
             W.paidWith = data.paidWith;
             const order = data.order && data.order.order ? data.order.order : data.order;
             const number = (order && (order.orderNumber || (order.order && order.orderNumber))) || "";
