@@ -12,6 +12,7 @@ public interface ILookupTranslationDispatcher
     // بعد از Commit تراکنش فراخوانی می‌شود؛ Worker Hangfire ترجمه‌های خالی را پر می‌کند
     void EnqueueLookup(Guid valueId, Guid companyId, string? trigger);
     void EnqueueReference(string kind, Guid rowId, Guid companyId, string? trigger);
+    void EnqueueDesignAuditRule(Guid ruleId, Guid companyId, string? trigger);
 }
 
 public interface ILocalizationAdministration

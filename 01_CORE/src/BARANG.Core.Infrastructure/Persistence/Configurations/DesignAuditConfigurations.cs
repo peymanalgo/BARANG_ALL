@@ -14,10 +14,7 @@ internal sealed class DesignAuditRuleConfiguration : IEntityTypeConfiguration<De
         b.Property(x => x.CompanyId).HasColumnName("company_id");
         b.Property(x => x.Code).HasColumnName("code").HasMaxLength(60);
         b.Property(x => x.RuleType).HasColumnName("rule_type").HasMaxLength(40);
-        b.Property(x => x.TitleFa).HasColumnName("title_fa").HasMaxLength(200);
-        b.Property(x => x.TitleEn).HasColumnName("title_en").HasMaxLength(200);
-        b.Property(x => x.TitleAr).HasColumnName("title_ar").HasMaxLength(200);
-        b.Property(x => x.TitleEs).HasColumnName("title_es").HasMaxLength(200);
+        b.Property(x => x.TitlesJson).HasColumnName("titles").HasColumnType("jsonb");
         b.Property(x => x.ParamsJson).HasColumnName("params").HasColumnType("jsonb").HasMaxLength(2000);
         b.Property(x => x.PrintSizeCode).HasColumnName("print_size_code").HasMaxLength(10);
         b.Property(x => x.IsActive).HasColumnName("is_active");

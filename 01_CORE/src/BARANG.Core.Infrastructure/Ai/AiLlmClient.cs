@@ -80,6 +80,10 @@ public sealed class AiLlmClient(IHttpClientFactory httpClientFactory)
             JsonNode? root = JsonNode.Parse(body);
             JsonNode? choice = root?["choices"]?[0]?["message"];
             string? content = choice?["content"]?.GetValue<string>();
+            // مدل‌های reasoning (مثل GLM thinking) ممکن است با تمام‌شدن سهمیهٔ توکن،
+            // محتوا را در reasoning_content بگذارند و content خالی برگردانند
+            if (string.IsNullOrWhiteSpace(content))
+                content = choice?["reasoning_content"]?.GetValue<string>();
             List<AiLlmToolCall> calls = [];
             if (choice?["tool_calls"] is JsonArray callArray)
             {

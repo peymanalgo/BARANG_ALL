@@ -32,6 +32,7 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
     private static readonly Action<ILogger, Guid, Guid, int, Exception?> SessionCheck = LoggerMessage.Define<Guid, Guid, int>(LogLevel.Information, new(4108, "TranslateSession"), "Session sees {Count} rows for value {ValueId} in company {CompanyId}");
     private static readonly Action<ILogger, Exception?> SettingsMissing = LoggerMessage.Define(LogLevel.Warning, new(4108, "TranslateSettingsMissing"), "AI settings unavailable for translation worker");
     private static readonly Action<ILogger, Exception?> TranslateInvalidJson = LoggerMessage.Define(LogLevel.Warning, new(4105, "TranslateInvalidJson"), "Translation LLM returned invalid JSON");
+    private static readonly Action<ILogger, Guid, int, Exception?> DesignAuditRuleTranslated = LoggerMessage.Define<Guid, int>(LogLevel.Information, new(4109, "DesignAuditRuleAutoTranslated"), "Design audit rule {RuleId} auto-translated to {Count} cultures");
 
     private string EncryptionKey => configuration["Ai:SettingsEncryptionKey"] ?? string.Empty;
 
@@ -133,6 +134,38 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
         }
         finally { await db.Database.CloseConnectionAsync(); }
     }
+
+    // عنوان قوانین ممیزی طراحی — همان قرارداد دیتای پایه: فقط ترجمه‌های خالی با machine پر می‌شوند
+    [Hangfire.AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 120, 600])]
+    public async Task TranslateDesignAuditRuleAsync(Guid ruleId, Guid companyId, string? triggeredBy)
+    {
+        bool scoped = companyId != Guid.Empty;
+        using IDisposable? companyScope = scoped ? companies.BeginScope(companyId) : null;
+        await db.Database.OpenConnectionAsync(CancellationToken.None);
+        try
+        {
+            if (scoped) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId}::text, false);", CancellationToken.None);
+            Domain.Security.DesignAuditRule? rule = await db.DesignAuditRules.SingleOrDefaultAsync(x => x.Id == ruleId, CancellationToken.None);
+            if (rule is null) return;
+            Dictionary<string, string> titles = rule.Titles();
+            string sourceText = titles.GetValueOrDefault(CultureCatalog.DefaultCulture) ?? titles.Values.FirstOrDefault() ?? "";
+            if (string.IsNullOrWhiteSpace(sourceText)) return;
+            List<string> targets = CultureCatalog.EnabledOrdered.Where(c => string.IsNullOrWhiteSpace(titles.GetValueOrDefault(c))).ToList();
+            if (targets.Count == 0) return;
+            Dictionary<string, string>? translated = await TranslateBatchAsync(sourceText, targets);
+            if (translated is null) return;
+            foreach (string culture in targets)
+            {
+                string? title = translated.GetValueOrDefault(culture);
+                if (!string.IsNullOrWhiteSpace(title)) titles[culture] = title;
+            }
+            // الگوی ReferenceEntityAdministration — پر کردن ستون jsonb از سمت Worker بدون تغییر Version
+            db.Entry(rule).Property(nameof(Domain.Security.DesignAuditRule.TitlesJson)).CurrentValue = JsonSerializer.Serialize(titles);
+            await db.SaveChangesAsync();
+            DesignAuditRuleTranslated(logger, ruleId, translated.Count, null);
+        }
+        finally { await db.Database.CloseConnectionAsync(); }
+    }
     // یک فراخوانی LLM برای همهٔ زبان‌های هدف — خروجی JSON سخت‌گیرانه
     private async Task<Dictionary<string, string>?> TranslateBatchAsync(string text, IReadOnlyList<string> targets)
     {
@@ -154,7 +187,8 @@ public sealed class TranslationWorker(CoreDbContext db, AiLlmClient llm, IConfig
             Respond with a JSON object exactly like {"en":"...","de":"..."}.
             """;
         List<AiLlmChatMessage> messages = [AiLlmChatMessage.System(system), AiLlmChatMessage.User(user)];
-        AiLlmChatResult result = await llm.ChatAsync(settings.BaseUrl, apiKey, settings.ModelName, settings.Temperature, Math.Max(settings.MaxOutputTokens, 1200), messages, null, TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 30, 300)), CancellationToken.None);
+        // سقف توکن برای مدل‌های thinking بالا نگه داشته می‌شود تا reasoning، content را خالی نگذارد
+        AiLlmChatResult result = await llm.ChatAsync(settings.BaseUrl, apiKey, settings.ModelName, settings.Temperature, Math.Max(settings.MaxOutputTokens, 4096), messages, null, TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 30, 300)), CancellationToken.None);
         if (!result.Success || string.IsNullOrWhiteSpace(result.Content))
         {
             TranslateFailed(logger, result.Error ?? "unknown", null);

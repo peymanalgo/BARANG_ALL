@@ -10,6 +10,7 @@
 @inject ICoreApiClient Core
 @inject IStringLocalizer<NavigationStrings> Navi
 @inject IStringLocalizer<DesignAuditStrings> D
+@inject IStringLocalizer<ReferenceStrings> R
 
 <PageTitle>@D["da_title"] · BARANG</PageTitle>
 <main class="page-shell design-audit-page">
@@ -97,7 +98,14 @@
             <label class="form-field"><span>@D["da_size"]</span><input value="@(Viewing.PrintSizeCode ?? D["da_all"])" readonly /></label>
             <label class="form-field"><span>@D["da_active"]</span><input value="@(Viewing.IsActive ? D["da_active"] : "—")" readonly /></label>
             <label class="form-field span-2"><span>@CultureTitle</span><input value="@Title(Viewing)" readonly /></label>
-            <label class="form-field span-2"><span>@D["da_title_en"]</span><input dir="ltr" value="@Viewing.TitleEn" readonly /></label>
+            <details class="reference-translations">
+                <summary>@R["TranslationsToggle"] (@CountFilled(Viewing)/@Cultures.Length)</summary>
+                @foreach (string culture in Cultures)
+                {
+                    <label class="form-field span-2"><span>@CultureLabel(culture)</span><input dir="@DirOf(culture)" value="@Viewing.Titles.GetValueOrDefault(culture, "")" readonly /></label>
+                }
+                <p class="text-small text-muted">@R["TranslationsHint"]</p>
+            </details>
             <label class="form-field span-2"><span>@D["da_params"]</span><input dir="ltr" value="@ParamsText(Viewing)" readonly /></label>
         </div>
         </ChildContent>
@@ -121,10 +129,16 @@
                     <option value="contrast">@D["da_type_contrast"]</option>
                 </select>
             </label>
-            <label class="form-field"><span>@D["da_title_fa"]</span><input @bind="EditTitleFa" /></label>
-            <label class="form-field"><span>@D["da_title_en"]</span><input dir="ltr" @bind="EditTitleEn" /></label>
-            <label class="form-field"><span>عنوان (عربی)</span><input dir="rtl" @bind="EditTitleAr" /></label>
-            <label class="form-field"><span>عنوان (اسپانیایی)</span><input dir="ltr" @bind="EditTitleEs" /></label>
+            @* فقط عنوان زبان پیش‌فرض اجباری؛ بقیهٔ زبان‌ها اختیاری و با ترجمهٔ ماشینی پر می‌شوند (قرارداد دیتای پایه) *@
+            <label class="form-field span-2"><span>@R["DefaultFa"] *</span><input value='@EditTitles["fa"]' @onchange='e=>EditTitles["fa"]=e.Value?.ToString()??string.Empty' /></label>
+            <details class="reference-translations span-2">
+                <summary>@R["TranslationsToggle"] (@CountFilledEdit()/@Cultures.Length)</summary>
+                @foreach (string culture in Cultures.Where(c => c != "fa"))
+                {
+                    <label class="form-field"><span>@CultureLabel(culture)</span><input dir="@DirOf(culture)" value="@EditTitles[culture]" @onchange="e=>EditTitles[culture]=e.Value?.ToString()??string.Empty" /></label>
+                }
+                <p class="text-small text-muted">@R["TranslationsHint"]</p>
+            </details>
             <label class="form-field"><span>@D["da_size"]</span>
                 <select @bind="EditPrintSize">
                     <option value="">@D["da_all"]</option>
@@ -179,14 +193,20 @@
     private RuleRow? Viewing, Editing, Deleting;
     private bool IsNew, Saving;
 
-    private string EditCode = "", EditType = "min_resolution", EditTitleFa = "", EditTitleEn = "", EditTitleAr = "", EditTitleEs = "", EditPrintSize = "";
+    // قرارداد دیتای پایه: فقط عنوان زبان پیش‌فرض (فارسی) اجباری؛ بقیهٔ فرهنگ‌ها اختیاری
+    // و پس از ذخیره با ترجمهٔ ماشینی Worker (Hangfire + LLM) پر می‌شوند
+    private static readonly string[] Cultures = ["fa", "en", "ar", "es", "de", "nl", "it", "fr", "pt"];
+    private Dictionary<string, string> EditTitles = Cultures.ToDictionary(c => c, _ => "");
+    private string EditCode = "", EditType = "min_resolution", EditPrintSize = "";
     private int EditMinPx = 800; private double EditMargin = 5, EditDelta = 0.3;
     private bool EditActive = true; private long EditVersion;
 
-    private string Culture => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant() is var c && c is "en" or "ar" or "es" ? c : "fa";
-    private string CultureTitle => Culture switch { "en" => "Title (English)", "ar" => "العنوان", "es" => "Título", _ => "عنوان" };
+    private string Culture => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant() is var c && Cultures.Contains(c) ? c : "fa";
+    private string CultureTitle => Culture switch { "en" => "Title", "ar" => "العنوان", "es" => "Título", "de" => "Titel", "nl" => "Titel", "it" => "Titolo", "fr" => "Titre", "pt" => "Título", _ => "عنوان" };
+    private static string CultureLabel(string culture) => culture switch { "fa" => "عنوان (فارسی)", "en" => "Title (English)", "ar" => "عنوان (عربی)", "es" => "Título (Español)", "de" => "Titel (Deutsch)", "nl" => "Titel (Nederlands)", "it" => "Titolo (Italiano)", "fr" => "Titre (Français)", "pt" => "Título (Português)", _ => culture };
+    private static string DirOf(string culture) => culture is "fa" or "ar" ? "rtl" : "ltr";
 
-    private sealed record RuleRow(Guid Id, string Code, string RuleType, string TitleFa, string TitleEn, string TitleAr, string TitleEs,
+    private sealed record RuleRow(Guid Id, string Code, string RuleType, Dictionary<string, string> Titles,
         string? PrintSizeCode, JsonElement Params, bool IsActive, long Version);
 
     protected override async Task OnInitializedAsync()
@@ -218,10 +238,7 @@
                 x.TryGetProperty("id", out var i) && Guid.TryParse(i.GetString(), out var g) ? g : Guid.Empty,
                 x.TryGetProperty("code", out var c) ? c.GetString() ?? "" : "",
                 x.TryGetProperty("ruleType", out var t) ? t.GetString() ?? "" : "",
-                x.TryGetProperty("titleFa", out var tf) ? tf.GetString() ?? "" : "",
-                x.TryGetProperty("titleEn", out var te) ? te.GetString() ?? "" : "",
-                x.TryGetProperty("titleAr", out var ta) ? ta.GetString() ?? "" : "",
-                x.TryGetProperty("titleEs", out var ts) ? ts.GetString() ?? "" : "",
+                ParseTitles(x),
                 x.TryGetProperty("printSizeCode", out var ps) && ps.ValueKind == JsonValueKind.String ? ps.GetString() : null,
                 x.TryGetProperty("params", out var pp) && pp.ValueKind == JsonValueKind.Object ? pp.Clone() : JsonSerializer.SerializeToElement(new { }),
                 x.TryGetProperty("isActive", out var ac) && ac.ValueKind == JsonValueKind.True,
@@ -231,13 +248,23 @@
         Loading = false;
     }
 
-    private string Title(RuleRow r) => Culture switch
+    private static Dictionary<string, string> ParseTitles(JsonElement x)
     {
-        "en" => string.IsNullOrWhiteSpace(r.TitleEn) ? r.TitleFa : r.TitleEn,
-        "ar" => string.IsNullOrWhiteSpace(r.TitleAr) ? r.TitleFa : r.TitleAr,
-        "es" => string.IsNullOrWhiteSpace(r.TitleEs) ? r.TitleEn is { Length: > 0 } e ? e : r.TitleFa : r.TitleEs,
-        _ => r.TitleFa
-    };
+        Dictionary<string, string> titles = Cultures.ToDictionary(c => c, _ => "");
+        if (x.TryGetProperty("titles", out var t) && t.ValueKind == JsonValueKind.Object)
+            foreach (var p in t.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.String)
+                    titles[p.Name.ToLowerInvariant()] = p.Value.GetString() ?? "";
+        return titles;
+    }
+
+    // نمایش: فرهنگ جاری → پیش‌فرض (فارسی) → هر فرهنگ موجود (همان ترتیب PickTranslation سمت سرور)
+    private string Title(RuleRow r) =>
+        r.Titles.TryGetValue(Culture, out var v) && v.Length > 0 ? v
+        : r.Titles.TryGetValue("fa", out var fa) && fa.Length > 0 ? fa
+        : r.Titles.Values.FirstOrDefault(x => x.Length > 0) ?? r.Code;
+    private int CountFilled(RuleRow r) => Cultures.Count(c => r.Titles.TryGetValue(c, out var v) && v.Length > 0);
+    private int CountFilledEdit() => Cultures.Count(c => EditTitles.TryGetValue(c, out var v) && v.Length > 0);
     private string TypeLabel(string t) => t switch
     {
         "text_in_bounds" => D["da_type_text"],
@@ -255,15 +282,17 @@
     private void OpenView(RuleRow r) { Viewing = r; Toast = null; }
     private void OpenNew()
     {
-        IsNew = true; Editing = new(Guid.Empty, "", "min_resolution", "", "", "", "", null, JsonSerializer.SerializeToElement(new { }), true, 0);
-        EditCode = ""; EditType = "min_resolution"; EditTitleFa = EditTitleEn = EditTitleAr = EditTitleEs = ""; EditPrintSize = "";
+        IsNew = true; Editing = new(Guid.Empty, "", "min_resolution", Cultures.ToDictionary(c => c, _ => ""), null, JsonSerializer.SerializeToElement(new { }), true, 0);
+        EditCode = ""; EditType = "min_resolution"; EditPrintSize = "";
+        EditTitles = Cultures.ToDictionary(c => c, _ => "");
         EditMinPx = 800; EditMargin = 5; EditDelta = 0.3; EditActive = true; EditVersion = 0;
         Toast = null;
     }
     private void OpenEdit(RuleRow r)
     {
         IsNew = false; Editing = r;
-        EditCode = r.Code; EditType = r.RuleType; EditTitleFa = r.TitleFa; EditTitleEn = r.TitleEn; EditTitleAr = r.TitleAr; EditTitleEs = r.TitleEs;
+        EditCode = r.Code; EditType = r.RuleType;
+        EditTitles = Cultures.ToDictionary(c => c, c => r.Titles.GetValueOrDefault(c, ""));
         EditPrintSize = r.PrintSizeCode ?? ""; EditActive = r.IsActive; EditVersion = r.Version;
         EditMinPx = r.Params.TryGetProperty("minPx", out var px) && px.TryGetInt32(out var pxi) ? pxi : 800;
         EditMargin = r.Params.TryGetProperty("safeMarginMm", out var mm) ? mm.GetDouble() : 5;
@@ -285,11 +314,11 @@
     {
         if (Editing is null) return;
         if (IsNew && string.IsNullOrWhiteSpace(EditCode)) { ToastOk = false; Toast = D["da_error"]; return; }
-        if (string.IsNullOrWhiteSpace(EditTitleFa)) { ToastOk = false; Toast = D["da_error"]; return; }
+        if (string.IsNullOrWhiteSpace(EditTitles["fa"])) { ToastOk = false; Toast = D["da_error"]; return; } // فقط پیش‌فرض اجباری؛ بقیه اختیاری (ترجمهٔ خودکار)
         Saving = true; Toast = null;
         object body = IsNew
-            ? new { code = EditCode.Trim(), ruleType = EditType, titleFa = EditTitleFa.Trim(), titleEn = EditTitleEn.Trim(), titleAr = EditTitleAr.Trim(), titleEs = EditTitleEs.Trim(), @params = JsonSerializer.Deserialize<JsonElement>(ParamsJson()), printSizeCode = string.IsNullOrWhiteSpace(EditPrintSize) ? null : EditPrintSize, isActive = EditActive }
-            : new { ruleType = EditType, titleFa = EditTitleFa.Trim(), titleEn = EditTitleEn.Trim(), titleAr = EditTitleAr.Trim(), titleEs = EditTitleEs.Trim(), @params = JsonSerializer.Deserialize<JsonElement>(ParamsJson()), printSizeCode = string.IsNullOrWhiteSpace(EditPrintSize) ? null : EditPrintSize, isActive = EditActive, version = EditVersion };
+            ? new { code = EditCode.Trim(), ruleType = EditType, titles = EditTitles, @params = JsonSerializer.Deserialize<JsonElement>(ParamsJson()), printSizeCode = string.IsNullOrWhiteSpace(EditPrintSize) ? null : EditPrintSize, isActive = EditActive }
+            : new { ruleType = EditType, titles = EditTitles, @params = JsonSerializer.Deserialize<JsonElement>(ParamsJson()), printSizeCode = string.IsNullOrWhiteSpace(EditPrintSize) ? null : EditPrintSize, isActive = EditActive, version = EditVersion };
         var s2 = await Session();
         if (s2 is null || !s2.HasValue) { Saving = false; return; }
         ApiResult<JsonElement> res = IsNew

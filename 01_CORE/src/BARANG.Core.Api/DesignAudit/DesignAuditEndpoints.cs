@@ -2,8 +2,10 @@ using BARANG.Core.Api.Errors;
 using BARANG.Core.Application.Abstractions.Companies;
 using BARANG.Core.Application.Abstractions.Transactions;
 using BARANG.Core.Application.Auditing; using BARANG.Core.Application.Files;
+using BARANG.Core.Application.Localization;
 using BARANG.Core.Domain.Files;
 using BARANG.Core.Domain.Common;
+using BARANG.Core.Domain.Localization;
 using BARANG.Core.Domain.Security;
 using BARANG.Core.Infrastructure.Context;
 using BARANG.Core.Infrastructure.Persistence;
@@ -45,7 +47,7 @@ public static class DesignAuditEndpoints
         });
 
         admin.MapPost("/", async (DesignAuditRuleRequest r, CompanyContext companies, ITransactionExecutor tx,
-            CoreDbContext db, IAuditWriter audit, CancellationToken ct) =>
+            CoreDbContext db, IAuditWriter audit, ILookupTranslationDispatcher translations, CancellationToken ct) =>
         {
             Guid companyId = companies.RequireCompanyId();
             Result<DesignAuditRule> result = await tx.ExecuteAsync(async t =>
@@ -53,7 +55,7 @@ public static class DesignAuditEndpoints
                 if (await db.DesignAuditRules.AnyAsync(x => x.CompanyId == companyId && x.Code == r.Code.Trim(), t))
                     return Result.Failure<DesignAuditRule>(Error.Conflict("designaudit.code_conflict"));
                 DesignAuditRule rule = DesignAuditRule.Create(Guid.NewGuid(), companyId, r.Code, r.RuleType,
-                    r.TitleFa, r.TitleEn ?? "", r.TitleAr ?? "", r.TitleEs ?? "",
+                    r.Titles ?? new Dictionary<string, string>(),
                     JsonSerializer.Serialize(r.Params is JsonElement pe && pe.ValueKind == JsonValueKind.Object ? pe.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) : new Dictionary<string, JsonElement>()),
                     r.PrintSizeCode, r.IsActive ?? true, DateTimeOffset.UtcNow).Value;
                 db.DesignAuditRules.Add(rule);
@@ -61,23 +63,25 @@ public static class DesignAuditEndpoints
                 return Result.Success(rule);
             }, ct);
             if (result.IsFailure) return Map(result.Error);
+            translations.EnqueueDesignAuditRule(result.Value.Id, companyId, "save");
             return Results.Json(View(result.Value), statusCode: 201);
         });
 
         admin.MapPut("/{id:guid}", async (Guid id, DesignAuditRuleRequest r, CompanyContext companies,
-            ITransactionExecutor tx, CoreDbContext db, IAuditWriter audit, CancellationToken ct) =>
+            ITransactionExecutor tx, CoreDbContext db, IAuditWriter audit, ILookupTranslationDispatcher translations, CancellationToken ct) =>
         {
             Guid companyId = companies.RequireCompanyId();
             Result<DesignAuditRule> result = await tx.ExecuteAsync(async t =>
             {
                 DesignAuditRule? rule = await db.DesignAuditRules.SingleOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, t);
                 if (rule is null) return Result.Failure<DesignAuditRule>(Error.NotFound("designaudit.rule_not_found"));
-                Result update = rule.Update(r.RuleType, r.TitleFa, r.TitleEn ?? "", r.TitleAr ?? "", r.TitleEs ?? "",
+                Result update = rule.Update(r.RuleType, r.Titles ?? new Dictionary<string, string>(),
                     JsonSerializer.Serialize(r.Params is JsonElement pe && pe.ValueKind == JsonValueKind.Object ? pe.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) : new Dictionary<string, JsonElement>()),
                     r.PrintSizeCode, r.IsActive ?? true, DateTimeOffset.UtcNow, r.Version);
                 return update.IsFailure ? Result.Failure<DesignAuditRule>(update.Error) : Result.Success(rule);
             }, ct);
             if (result.IsFailure) return Map(result.Error);
+            translations.EnqueueDesignAuditRule(id, companyId, "save");
             audit.Write(new AuditWriteRequest("designaudit.rule_updated", "design_audit_rule", id.ToString(), CompanyId: companyId, ChangeKind: AuditChangeKind.Modified));
             return Results.Json(View(result.Value));
         });
@@ -105,8 +109,8 @@ public static class DesignAuditEndpoints
     {
         List<DesignAuditRule> rules = await db.DesignAuditRules.AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.Code).ToListAsync(ct);
-        string culture = string.IsNullOrWhiteSpace(r.Culture) ? "fa" : r.Culture.Trim().ToLowerInvariant();
-        if (culture is not "fa" and not "en" and not "ar" and not "es") culture = "fa";
+        string culture = string.IsNullOrWhiteSpace(r.Culture) ? CultureCatalog.DefaultCulture : r.Culture.Trim().ToLowerInvariant();
+        if (!CultureCatalog.IsSupported(culture)) culture = CultureCatalog.DefaultCulture;
 
         // ابعاد طرح: از اندپوینت (آپلود/AI) یا سنجش فایل اصلی طرح بانک از استوریج
         (int widthPx, int heightPx) = (r.DesignWidthPx ?? 0, r.DesignHeightPx ?? 0);
@@ -238,13 +242,7 @@ public static class DesignAuditEndpoints
         catch { return 0.5; }
     }
 
-    private static string Title(DesignAuditRule rule, string culture) => culture switch
-    {
-        "en" => string.IsNullOrWhiteSpace(rule.TitleEn) ? rule.TitleFa : rule.TitleEn,
-        "ar" => string.IsNullOrWhiteSpace(rule.TitleAr) ? rule.TitleFa : rule.TitleAr,
-        "es" => string.IsNullOrWhiteSpace(rule.TitleEs) ? rule.TitleEn is { Length: > 0 } e ? e : rule.TitleFa : rule.TitleEs,
-        _ => rule.TitleFa
-    };
+    private static string Title(DesignAuditRule rule, string culture) => rule.PickTitle(culture);
 
     private static string Msg(string culture, string fa, string en) => culture switch { "en" => en, "ar" => fa, "es" => en, _ => fa };
 
@@ -280,8 +278,8 @@ public static class DesignAuditEndpoints
 
     private static object View(DesignAuditRule x) => new
     {
-        id = x.Id, code = x.Code, ruleType = x.RuleType, titleFa = x.TitleFa, titleEn = x.TitleEn,
-        titleAr = x.TitleAr, titleEs = x.TitleEs, printSizeCode = x.PrintSizeCode, isActive = x.IsActive,
+        id = x.Id, code = x.Code, ruleType = x.RuleType, titles = x.Titles(),
+        printSizeCode = x.PrintSizeCode, isActive = x.IsActive,
         version = x.Version, updatedAtUtc = x.UpdatedAtUtc,
         @params = JsonSerializer.Deserialize<JsonElement>(string.IsNullOrWhiteSpace(x.ParamsJson) ? "{}" : x.ParamsJson)
     };
@@ -296,6 +294,8 @@ public sealed record DesignAuditTextState(double CxPct, double CyPct, double WPc
 public sealed record DesignAuditResultRow(string Code, string Title, bool Passed, string Message, string? FixHint);
 public sealed record DesignAuditOutcome(bool Passed, IReadOnlyList<DesignAuditResultRow> Results);
 
+// titles: نقشهٔ فرهنگ→عنوان (۹زبانه)؛ فقط زبان پیش‌فرض اجباری است و بقیه را
+// Worker ترجمهٔ ماشینی پس از ذخیره پر می‌کند — همان قرارداد دیتای پایه
 public sealed record DesignAuditRuleRequest(
-    string Code, string RuleType, string TitleFa, string? TitleEn, string? TitleAr, string? TitleEs,
+    string Code, string RuleType, Dictionary<string, string>? Titles,
     JsonElement? Params, string? PrintSizeCode, bool? IsActive, long Version = 0);
