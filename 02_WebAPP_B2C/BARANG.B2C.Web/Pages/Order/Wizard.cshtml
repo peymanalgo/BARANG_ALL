@@ -59,7 +59,8 @@
         ["rtlLtr"] = T("فارسی/عربی راست‌چین · انگلیسی چپ‌چین", "Persian/Arabic RTL · English LTR", "الفارسية/العربية يمين · الإنجليزية يسار", "Persa/árabe RTL · español/inglés LTR"),
         ["textPlaceholder"] = T("مثلاً: پی‌رنگ خان، نقشه‌ها داره برات!", "e.g. Peyrang Khan has the designs for you!", "مثلاً: پی‌رنگ خان لديه التصاميم!", "p. ej. ¡Peyrang Khan tiene los diseños para ti!"),
         ["font"] = T("فونت", "Font", "الخط", "Fuente"),
-        ["font1"] = T("لاله‌زار", "Lalezar", "لاله‌زار", "Lalezar"), ["font2"] = T("وزیرمتن", "Vazirmatn", "وزیرمتن", "Vazirmatn"), ["font3"] = T("دست‌نویس", "Handwritten", "يدوي", "Manuscrita"), ["font4"] = T("تیتر", "Headline caps", "عنوان", "Titular mayúscula"),
+        ["fontFa"] = T("فونت‌های فارسی", "Persian fonts", "خطوط فارسی", "Fuentes persas"),
+        ["fontEn"] = T("فونت‌های انگلیسی", "English fonts", "خطوط اللاتينية", "Fuentes latinas"),
         ["textColor"] = T("رنگ متن", "Text color", "لون النص", "Color del texto"),
         ["textSize"] = T("اندازه متن", "Text size", "حجم النص", "Tamaño del texto"),
         ["front"] = T("جلو", "Front", "أمام", "Delantero"),
@@ -299,12 +300,18 @@
           <div class="v3pop-bd" id="w-texteditor">
             <textarea class="tin v3bigtin" id="w-textin" rows="3" dir="auto" placeholder="@i18n["textPlaceholder"]"></textarea>
             <div class="lbl">@i18n["font"]</div>
-            <div class="fonts">
-              <button type="button" class="fbtn" data-f="1" style="font-weight:900">@i18n["font1"]</button>
-              <button type="button" class="fbtn" data-f="2" style="font-weight:500;letter-spacing:.06em">@i18n["font2"]</button>
-              <button type="button" class="fbtn" data-f="3" style="font-style:italic;font-weight:700">@i18n["font3"]</button>
-              <button type="button" class="fbtn" data-f="4" style="font-weight:800;letter-spacing:.2em">@i18n["font4"]</button>
-            </div>
+            <select class="fselect" id="w-fontsel" aria-label="@i18n["font"]">
+              <optgroup label="@i18n["fontFa"]">
+                <option value="WD Vazirmatn" selected>وزیرمتن — Vazirmatn</option>
+                <option value="WD Lalezar">لاله‌زار — Lalezar</option>
+                <option value="WD Markazi">مرکزی — Markazi Text</option>
+              </optgroup>
+              <optgroup label="@i18n["fontEn"]">
+                <option value="WD Inter">Inter</option>
+                <option value="WD Oswald">Oswald</option>
+                <option value="WD Playfair">Playfair Display</option>
+              </optgroup>
+            </select>
             <div class="lbl">@i18n["textColor"]</div>
             <div class="dots" id="w-tdots"></div>
             <div class="lbl">@i18n["textPosLabel"]</div>

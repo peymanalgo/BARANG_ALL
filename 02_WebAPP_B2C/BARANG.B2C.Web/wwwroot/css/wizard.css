@@ -471,6 +471,21 @@
 #wz .wattrs-bd .lbl{margin-top:8px}
 
 /* کادر محصول ثابت: کارت سفید همیشه هم‌اندازه است؛ فقط تی‌شرت داخل آن با سایز مقیاس می‌شود */
-#wz .v3stage .face{background:#fff;overflow:hidden}
+#wz .v3stage .face{background:rgb(253,253,253);overflow:hidden}
 #wz .v3stage .scalebox{position:absolute;inset:0;transform-origin:50% 45%}
 /* کارت ثابت: پس‌زمینه سفید تا مقیاس تصویر (سفید روی سفید) بی‌درز دیده شود؛ سایهٔ drop حذف تا کادر دوم ساخته نشود */
+/* حذف سایهٔ drop — عامل مرئی کادر دوم */
+#wz .v3stage .face .tee-img{filter:none !important}
+
+/* ── فونت‌های واقعی متن و تایپوگرافی (OFL) — فارسی + انگلیسی ── */
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn-latin.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Vazirmatn';src:url('../fonts/wd-vazirmatn.woff2') format('woff2');font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Lalezar';src:url('../fonts/wd-lalezar.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Markazi';src:url('../fonts/wd-markazi-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'WD Markazi';src:url('../fonts/wd-markazi.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'WD Oswald';src:url('../fonts/wd-oswald.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'WD Playfair';src:url('../fonts/wd-playfair.woff2') format('woff2');font-weight:400;font-display:swap}
+#wz .fselect{width:100%;background:#1a2436;border:1px solid rgba(255,255,255,.12);color:#eef2fa;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;outline:none}
+#wz .fselect:focus{border-color:rgba(246,178,60,.5)}
+#wz .fselect option{background:#16233c;color:#eef2fa}

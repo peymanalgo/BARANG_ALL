@@ -66,7 +66,7 @@
         mode: null,             // bank | upload | text
         bank: null,             // {id,title,preview,code,widthPx,heightPx}
         file: null, fileMeta: null, // fileMeta {url,width,height}
-        text: "", font: 1, textColor: "#1c1917", textSize: 100,
+        text: "", font: "WD Vazirmatn", textColor: "#1c1917", textSize: 100,
         textX: 0.5, textY: 0.5, textPos: "mid",
         audit: null,            // null=بررسی‌نشده | {passed,results} | {running:true} | {empty:true}
         position: "FRONT", printSize: null,
@@ -79,6 +79,8 @@
         if (q.get("new") === "1" || (!q.get("design") && !location.pathname.includes("design"))) sessionStorage.removeItem("wz.state");
         else Object.assign(W, JSON.parse(sessionStorage.getItem("wz.state") || "{}"));
     } catch { /* شروع تازه */ }
+    // سازگاری وضعیت‌های قدیمی که فونت را عدد ذخیره می‌کردند
+    if (typeof W.font === "number" || W.font === "1" || W.font === "2" || W.font === "3" || W.font === "4") W.font = "WD Vazirmatn";
     if (BOOT.flags) {
         if (BOOT.flags.upload === false && W.mode === "upload") W.mode = null;
         if (BOOT.flags.gift === false) W.gift = false;
@@ -196,8 +198,7 @@
             const t = f.tWrap;
             if (overlayText()) {
                 const sizePx = Math.max(12, Math.round(W.textSize / 100 * S.w * 0.30 * kx));
-                const style = "color:" + W.textColor + ";font-size:" + sizePx + "px;" +
-                    (W.font === 3 ? "font-style:italic;" : "") + (W.font === 2 ? "letter-spacing:.08em;font-weight:500;" : W.font === 4 ? "letter-spacing:.25em;" : "font-weight:900;");
+                const style = "color:" + W.textColor + ";font-size:" + sizePx + "px;font-family:'" + W.font + "',Vazirmatn,Tahoma,sans-serif;font-weight:700;";
                 t.style.display = "";
                 t.style.left = ((150 - S.w / 2 + W.textX * S.w) * kx) + "px";
                 t.style.top = ((COLLAR_TOP + W.textY * S.h) * ky) + "px";
@@ -713,14 +714,14 @@
         });
         $("w-tdots").appendChild(d);
     });
-    document.querySelectorAll(".fbtn").forEach((b) => {
-        b.addEventListener("click", () => {
-            document.querySelectorAll(".fbtn").forEach((x) => x.classList.remove("on"));
-            b.classList.add("on");
-            W.font = +b.dataset.f;
-            if (!W.text) { W.text = T("sampleText"); $("w-textin").value = W.text; }
-            invalidateAudit(); save(); renderPreview(); renderBar(); quote();
-        });
+    // سلکتور فونت: خانواده‌های واقعی فارسی + انگلیسی
+    const FONT_WEIGHTS = { "WD Vazirmatn": 700, "WD Lalezar": 400, "WD Markazi": 400, "WD Inter": 700, "WD Oswald": 700, "WD Playfair": 400 };
+    const fontWeight = () => FONT_WEIGHTS[W.font] ?? 700;
+    const fontStack = () => "'" + W.font + "',Vazirmatn,Tahoma,sans-serif";
+    $("w-fontsel").addEventListener("change", (e) => {
+        W.font = e.target.value;
+        if (!W.text) { W.text = T("sampleText"); $("w-textin").value = W.text; }
+        invalidateAudit(); save(); renderPreview(); renderBar(); quote();
     });
     $("w-textin").addEventListener("input", (e) => { W.text = e.target.value; invalidateAudit(); save(); renderPreview(); renderBar(); quote(); });
     $("w-tsz").addEventListener("input", (e) => { W.textSize = +e.target.value; $("w-tsout").textContent = num(W.textSize); renderPreview(); invalidateAudit(); });
@@ -995,7 +996,8 @@
     }
 
     // کامپوزیت طرح + لایه متن — متن در موقعیت انتخابی کاربر کشیده می‌شود (مطابق پیش‌نمایش)
-    function bankTextCompositeFile() {
+    async function bankTextCompositeFile() {
+        try { await document.fonts.load(fontWeight() + " 48px \"" + W.font + "\""); } catch { /* فونت در دسترس نبود */ }
         return new Promise(function (resolve) {
             const c = document.createElement("canvas");
             c.width = 1240; c.height = 1754;
@@ -1012,7 +1014,7 @@
                 if (overlayText()) {
                     const sizePx = Math.max(48, Math.round(W.textSize / 100 * dw * 0.26));
                     ctx.fillStyle = W.textColor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-                    ctx.font = (W.font === 3 ? "italic " : W.font === 2 ? "500 " : "700 ") + sizePx + "px Vazirmatn, Tahoma, sans-serif";
+                    ctx.font = fontWeight() + " " + sizePx + "px \"" + W.font + "\", Vazirmatn, Tahoma, sans-serif";
                     const words = String(W.text).split(/\s+/); const lines = []; let line = "";
                     words.forEach(function (w2) { const t = line ? line + " " + w2 : w2; if (ctx.measureText(t).width > dw * 0.9 && line) { lines.push(line); line = w2; } else line = t; });
                     lines.push(line);
@@ -1039,6 +1041,7 @@
         const c = document.createElement("canvas");
         c.width = 600; c.height = 680;
         const ctx = c.getContext("2d");
+        try { await document.fonts.load(fontWeight() + " 48px \"" + W.font + "\""); } catch { /* فونت در دسترس نبود */ }
         const side = W.position;
         const k = teeKey();
         const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -1074,7 +1077,7 @@
         if (overlayText()) {
             const sizePx = Math.max(12, Math.round(W.textSize / 100 * px * 0.30));
             ctx.fillStyle = W.textColor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.font = (W.font === 3 ? "italic " : W.font === 2 ? "500 " : "700 ") + sizePx + "px Vazirmatn, Tahoma, sans-serif";
+            ctx.font = fontWeight() + " " + sizePx + "px \"" + W.font + "\", Vazirmatn, Tahoma, sans-serif";
             const cx = px0 + px * W.textX, cy = py0 + py * W.textY;
             const words = String(W.text).split(/\s+/); const lines = []; let line = "";
             words.forEach(function (w2) { const t = line ? line + " " + w2 : w2; if (ctx.measureText(t).width > px * 0.92 && line) { lines.push(line); line = w2; } else line = t; });
@@ -1096,7 +1099,8 @@
         return blob ? new File([blob], "shirt-mockup.png", { type: "image/png" }) : null;
     }
 
-    function textDesignFile() {
+    async function textDesignFile() {
+        try { await document.fonts.load(fontWeight() + " 48px \"" + W.font + "\""); } catch { /* فونت در دسترس نبود */ }
         return new Promise(function (resolve) {
             const c = document.createElement("canvas");
             c.width = 1240; c.height = 1754;
@@ -1104,7 +1108,7 @@
             ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
             const sizePx = Math.max(48, Math.round(W.textSize / 100 * c.width * 0.14));
             ctx.fillStyle = W.textColor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.font = (W.font === 3 ? "italic " : W.font === 2 ? "500 " : "700 ") + sizePx + "px Vazirmatn, Tahoma, sans-serif";
+            ctx.font = fontWeight() + " " + sizePx + "px \"" + W.font + "\", Vazirmatn, Tahoma, sans-serif";
             const words = String(W.text).split(/\s+/); const lines = []; let line = "";
             words.forEach(function (w2) { const t = line ? line + " " + w2 : w2; if (ctx.measureText(t).width > c.width * 0.82 && line) { lines.push(line); line = w2; } else line = t; });
             lines.push(line);
@@ -1203,7 +1207,7 @@
     function designPreviewHTML() {
         if (W.mode === "bank" && W.bank) {
             const txt = overlayText()
-                ? '<div class="t" dir="auto" style="position:absolute;left:' + (W.textX * 100) + '%;top:' + (W.textY * 100) + '%;transform:translate(-50%,-50%);width:88%;text-align:center;line-height:1.3;color:' + W.textColor + ';font-size:' + Math.max(11, Math.round(W.textSize / 100 * 19)) + 'px;' + (W.font === 3 ? "font-style:italic;" : "") + 'font-weight:900">' + escapeHtml(W.text) + "</div>"
+                ? '<div class="t" dir="auto" style="position:absolute;left:' + (W.textX * 100) + '%;top:' + (W.textY * 100) + '%;transform:translate(-50%,-50%);width:88%;text-align:center;line-height:1.3;color:' + W.textColor + ';font-size:' + Math.max(11, Math.round(W.textSize / 100 * 19)) + 'px;font-family:\'' + W.font + '\',Vazirmatn,Tahoma,sans-serif;font-weight:' + fontWeight() + '">' + escapeHtml(W.text) + "</div>"
                 : "";
             return '<div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center"><img src="' + W.bank.preview + '" alt="" style="max-width:100%;max-height:100%;object-fit:contain">' + txt + "</div>";
         }
@@ -1300,6 +1304,7 @@
     W.textX = 0.5;
     W.textY = textYFor(W.textPos || "mid");
     document.querySelectorAll("#w-txpos button").forEach((b) => b.classList.toggle("on", b.dataset.pos === (W.textPos || "mid")));
+    const fsel = $("w-fontsel"); if (fsel) fsel.value = W.font;
     $("w-tsout").textContent = num(W.textSize);
     applyGarmTransform();
     document.querySelectorAll("#w-side button").forEach((b) => b.classList.toggle("on", b.dataset.side === W.position));
