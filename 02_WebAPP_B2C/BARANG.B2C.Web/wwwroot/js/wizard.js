@@ -195,6 +195,26 @@
                 t.style.top = ((COLLAR_TOP + W.textY * S.h) * ky) + "px";
                 t.style.width = (S.w * 0.92 * kx) + "px";
                 t.innerHTML = '<div class="txt" dir="auto" style="' + style + '"><span class="tt">' + escapeHtml(W.text) + "</span></div>";
+                // تراز دقیق: فاصلهٔ لبهٔ بلوک متن تا لبهٔ تصویرِ رندرشده = ۲ سانتی‌متر چاپی (بالا/پایین)؛ وسط = دقیقاً مرکز تصویر.
+                // جعبه‌های واقعی DOM (تصویر محدودبه ۹۶٪ + line-box فونت فارسی) مبنا هستند نه ابعاد طبیعی.
+                const img = hasDesign() ? d.querySelector("img") : null;
+                const tt = t.querySelector(".tt");
+                if (img && tt && W.textPos !== "mid") {
+                    const gapCss = 2 * (S.h / C.h) * kx;
+                    const dTopCss = img.offsetTop, dHCss = img.offsetHeight;
+                    // .tt عنصر inline است — offsetHeight صفر برمی‌گرداند؛ جعبهٔ واقعی از getBoundingClientRect
+                    const tHalfCss = tt.getBoundingClientRect().height / 2;
+                    const rectH = S.h * ky, rectB = Math.min(rectH - 2, dTopCss + dHCss + gapCss + tHalfCss);
+                    const y = W.textPos === "top"
+                        ? Math.max(2, Math.min(dTopCss - gapCss - tHalfCss, dTopCss - tHalfCss))
+                        : Math.max(dTopCss + dHCss + tHalfCss, Math.min(rectB, dTopCss + dHCss + gapCss + tHalfCss));
+                    const ratio = y / rectH;
+                    if (Math.abs(ratio - W.textY) > 0.0015) { W.textY = ratio; t.style.top = ((COLLAR_TOP + W.textY * S.h) * ky) + "px"; save(); }
+                } else if (img && tt && W.textPos === "mid" && img.offsetHeight > 4) {
+                    // وسط: دقیقاً مرکز تصویرِ رندرشده داخل ناحیه چاپ
+                    const ratio = (img.offsetTop + img.offsetHeight / 2) / (S.h * ky);
+                    if (Math.abs(ratio - W.textY) > 0.0015) { W.textY = ratio; t.style.top = ((COLLAR_TOP + W.textY * S.h) * ky) + "px"; save(); }
+                }
             } else { t.style.display = "none"; t.innerHTML = ""; }
         }
         renderSelection();
@@ -408,14 +428,28 @@
     const escapeHtml = (v) => String(v).replace(/</g, "&lt;").replace(/&/g, "&amp;");
     // سه گزینه موقعیت متن: با طرح = بالای طرح / روی طرح (وسط طرح) / پایین طرح؛ بدون طرح = بالا/وسط/پایین ناحیه چاپ
     function textYFor(pos) {
-        const S = szPx(W.printSize);
+        const S = szPx(W.printSize), C = szCm(W.printSize);
         if (!hasDesign()) return pos === "top" ? 0.16 : pos === "bot" ? 0.82 : 0.5;
         const iw = W.mode === "upload" ? (W.fileMeta ? W.fileMeta.width : 1) : (W.bank ? W.bank.widthPx || 1 : 1);
         const ih = W.mode === "upload" ? (W.fileMeta ? W.fileMeta.height : 1) : (W.bank ? W.bank.heightPx || 1 : 1);
         const sc = Math.min(S.w / Math.max(iw, 1), S.h / Math.max(ih, 1));
         const dh = Math.min(S.h, Math.max(12, ih * sc)), dy = (S.h - dh) / 2;
-        if (pos === "top") return Math.max(0.06, (dy / 2) / S.h);
-        if (pos === "bot") return Math.min(0.94, (dy + dh + (S.h - dh) / 2) / S.h);
+        // فاصلهٔ لبهٔ بلوک متن تا لبهٔ طرح دقیقاً ۲ سانتی‌متر چاپی — در A3/A4/A5 با مقیاس سانتی‌متر به پیکسل صحنه حفظ می‌شود
+        const gap2cm = 2 * (S.h / C.h);
+        // نیم‌ارتفاع بلوک متن (line-box فونت فارسی ~۱٫۷ برابر اندازه فونت) تا فاصله از «لبهٔ متن» سنجیده شود نه مرکز آن
+        const halfBlock = (W.textSize / 100 * S.w * 0.30) * 1.7 / 2;
+        const designTop = dy, designBottom = dy + dh;
+        if (pos === "top") {
+            // ترجیح: ۲ سانت بالاتر از طرح؛ اگر جا نبود، بدون هم‌پوشانی تا جای ممکن
+            const target = designTop - gap2cm - halfBlock;
+            const noOverlap = designTop - halfBlock;
+            return Math.max(0.04, Math.min(target, noOverlap)) / S.h;
+        }
+        if (pos === "bot") {
+            const target = designBottom + gap2cm + halfBlock;
+            const noOverlap = designBottom + halfBlock;
+            return Math.min(0.96, Math.max(target, noOverlap)) / S.h;
+        }
         return (dy + dh / 2) / S.h;
     }
     document.querySelectorAll("#w-txpos button").forEach((b) => {
@@ -460,7 +494,7 @@
         W.bank = { id: d.id, title: d.title || d.code, preview: d.previewUrl || d.thumbnailUrl, code: d.code };
         invalidateAudit();
         save(); renderPreview(); renderBar(); quote();
-        measureImage(W.bank.preview).then((dims) => { W.bank.widthPx = dims.w; W.bank.heightPx = dims.h; save(); });
+        measureImage(W.bank.preview).then((dims) => { W.bank.widthPx = dims.w; W.bank.heightPx = dims.h; save(); if (overlayText()) renderPreview(); });
     }
 
     async function runSearch() {
