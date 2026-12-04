@@ -29,10 +29,24 @@ public static class WalletPublicEndpoints
                 : Problem(result.Error);
         });
 
-        gateway.MapPost("/topups/{token:guid}/mock-callback", async (Guid token, MockGatewayCallbackRequest r, IConfiguration configuration, CompanyContext companies, IWalletAdministration wallet, CancellationToken ct) =>
+        gateway.MapPost("/topups/{token:guid}/mock-callback", async (Guid token, MockGatewayCallbackRequest r, HttpRequest request, IConfiguration configuration, CompanyContext companies, IWalletAdministration wallet, CancellationToken ct) =>
         {
             Guid? publicCompany = ResolvePublicCompany(configuration);
             if (publicCompany is null) return Results.StatusCode(503);
+            // امنیت کال‌بک درگاه: با پیکربندی Payments:MockGatewaySecret امضای HMAC-SHA256 (hex) توکن الزامی است
+            string? secret = configuration.GetValue<string?>("Payments:MockGatewaySecret");
+            if (!string.IsNullOrWhiteSpace(secret))
+            {
+                string? signature = request.Headers["X-Mock-Signature"].FirstOrDefault();
+                using System.Security.Cryptography.HMACSHA256 hmac = new(System.Text.Encoding.UTF8.GetBytes(secret));
+                string expected = Convert.ToHexString(hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(token.ToString()))).ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(signature) || !string.Equals(signature.Trim().ToLowerInvariant(), expected, StringComparison.Ordinal))
+                    return Results.Json(new { error = "gateway.callback.invalid_signature" }, statusCode: 401);
+            }
+            else if (!string.Equals(configuration["ASPNETCORE_ENVIRONMENT"], "Development", StringComparison.Ordinal))
+            {
+                return Results.Json(new { error = "gateway.callback.signature_required" }, statusCode: 503);
+            }
             using IDisposable scope = companies.BeginScope(publicCompany.Value);
             Result<WalletTopUpView> result = await wallet.CompleteByTokenAsync(token, r.Success, r.GatewayReference, ct);
             return result.IsSuccess

@@ -74,4 +74,20 @@
   <data name="Nav_AI_ModelManagement"><value>Gestione del modello linguistico AI</value></data>
   <data name="Nav_SystemFeatures"><value>Funzionalità di sistema</value></data>
   <data name="Nav_DesignAuditRules"><value>Regole di controllo del design</value></data>
-<data name="Nav_Translations" xml:space="preserve"><value>Traduzioni</value></data></root>
+<data name="Nav_Translations" xml:space="preserve"><value>Traduzioni</value></data>
+  <data name="Nav_MasterProducts" xml:space="preserve">
+    <value>Prodotti master</value>
+  </data>
+
+  <data name="Nav_AuditTrail" xml:space="preserve">
+    <value>Audit trail</value>
+  </data>
+
+  <data name="Nav_ShipmentReturns" xml:space="preserve">
+    <value>Resi delle spedizioni</value>
+  </data>
+
+  <data name="Nav_WarehouseResponsibility" xml:space="preserve">
+    <value>Responsabilità magazzino</value>
+  </data>
+</root>

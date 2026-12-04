@@ -1,4 +1,5 @@
 using BARANG.Core.Api.Errors;
+using BARANG.Core.Api.Features;
 using BARANG.Core.Application.Inventory;
 using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Inventory;
@@ -14,7 +15,7 @@ public static class InventoryEndpoints
 {
  public static IEndpointRouteBuilder MapInventoryEndpoints(this IEndpointRouteBuilder e)
  {
-  RouteGroupBuilder inventory=e.MapGroup("/api/v1/inventory");
+  RouteGroupBuilder inventory=e.MapGroup("/api/v1/inventory").RequireSystemFeature(BARANG.Core.Domain.Features.FeatureCodes.InventoryPurchasing);
   inventory.MapGet("/balances",async(Guid?warehouseId,Guid?variantId,IInventoryAdministration s,CancellationToken ct)=>Map(await s.BalancesAsync(warehouseId,variantId,ct))).RequireAuthorization(SecurityPermissions.InventoryRead);
   inventory.MapGet("/transactions",async(Guid?warehouseId,Guid?variantId,IInventoryAdministration s,CancellationToken ct)=>Map(await s.TransactionsAsync(warehouseId,variantId,ct))).RequireAuthorization(SecurityPermissions.InventoryRead);
   inventory.MapGet("/adjustments",async(string?search,Guid?warehouseId,int?pageNumber,int?pageSize,IInventoryAdministration s,CancellationToken ct)=>Map(await s.AdjustmentsAsync(search,warehouseId,Math.Max(1,pageNumber??1),Math.Clamp(pageSize??20,1,100),ct))).RequireAuthorization(SecurityPermissions.InventoryRead);
@@ -38,6 +39,7 @@ public static class InventoryEndpoints
   inventory.MapPost("/reservations/expire",async(IInventoryAdministration s,CancellationToken ct)=>Map(await s.ExpireAsync(ct))).RequireAuthorization(SecurityPermissions.InventoryManage);
   inventory.MapPost("/transfers",async(TransferCommand c,IInventoryAdministration s,CancellationToken ct)=>Map(await s.TransferAsync(c,ct),true)).RequireAuthorization(SecurityPermissions.InventoryManage);
   inventory.MapPost("/transfers/{id:guid}/complete",async(Guid id,CompleteTransferCommand c,IInventoryAdministration s,CancellationToken ct)=>Map(await s.CompleteTransferAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.InventoryManage);
+  inventory.MapPost("/transfers/{id:guid}/cancel",async(Guid id,CompleteTransferCommand c,IInventoryAdministration s,CancellationToken ct)=>Map(await s.CancelTransferAsync(id,c.Version,ct))).RequireAuthorization(SecurityPermissions.InventoryManage);
   RouteGroupBuilder purchasing=e.MapGroup("/api/v1/purchasing");
   purchasing.MapGet("/requests",async(IPurchasingAdministration s,CancellationToken ct)=>Map(await s.ListRequestsAsync(ct))).RequireAuthorization(SecurityPermissions.PurchasingRead);
   purchasing.MapGet("/requests/{id:guid}",async(Guid id,IPurchasingAdministration s,CancellationToken ct)=>Map(await s.GetRequestAsync(id,ct))).RequireAuthorization(SecurityPermissions.PurchasingRead);

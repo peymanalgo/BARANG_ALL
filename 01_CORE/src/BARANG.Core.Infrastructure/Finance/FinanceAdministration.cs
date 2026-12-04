@@ -34,7 +34,8 @@ public sealed class FinanceAdministration(CoreDbContext db,ITransactionExecutor 
     public Task<Result<FinancialStateView>> GetFinancialStateAsync(Guid orderId,CancellationToken ct)=>tx.ExecuteAsync(async t=>{if(!await db.Orders.AnyAsync(x=>x.Id==orderId,t))return Result.Failure<FinancialStateView>(FinanceErrors.NotFound);OrderFinancialState? state=await db.OrderFinancialStates.AsNoTracking().SingleOrDefaultAsync(x=>x.OrderId==orderId,t);return Result.Success(state is null?new FinancialStateView(Guid.Empty,orderId,FinancialStatus.Pending,null,null,null,0,null):View(state));},ct);
     public Task<Result<FinancialStateView>> DecideAsync(Guid orderId,FinanceDecisionCommand c,CancellationToken ct)=>tx.ExecuteAsync(async t=>
     {
-        Order? order=await db.Orders.SingleOrDefaultAsync(x=>x.Id==orderId,t);if(order is null)return Result.Failure<FinancialStateView>(FinanceErrors.NotFound);if(order.Status!=OrderStatus.Submitted)return Result.Failure<FinancialStateView>(FinanceErrors.OrderNotEligible);OrderPriceSnapshot? price=await Price(orderId,t);if(price is null)return Result.Failure<FinancialStateView>(FinanceErrors.PricingRequired);OrderFinancialState? state=await db.OrderFinancialStates.SingleOrDefaultAsync(x=>x.OrderId==orderId,t);long expected=c.Version;if(state is null){if(c.Version!=0)return Result.Failure<FinancialStateView>(FinanceErrors.Concurrency);state=OrderFinancialState.Create(Company,orderId,Now);db.Add(state);expected=state.Version;}Result r=state.Transition(c.TargetStatus,c.Reason,Actor,expected,Now,c.TargetStatus==FinancialStatus.Approved?price.Id:null);if(r.IsFailure)return Result.Failure<FinancialStateView>(r.Error);string eventType=c.TargetStatus switch{FinancialStatus.Approved=>"FinanceApproved",FinancialStatus.Rejected=>"FinanceRejected",FinancialStatus.Suspended=>"FinanceSuspended",_=>"FinancePending"};History(orderId,eventType,state.Id,c.Reason);Log(c.TargetStatus switch{FinancialStatus.Approved=>"finance.approved",FinancialStatus.Rejected=>"finance.rejected",FinancialStatus.Suspended=>"finance.suspended",_=>"finance.pending"},state.Id);await notifications.PublishBusinessEventInsideTransactionAsync(c.TargetStatus==FinancialStatus.Approved?"finance.approved":c.TargetStatus==FinancialStatus.Rejected?"finance.rejected":"finance.suspended",orderId.ToString("N"),"finance.decision",new{orderId,status=c.TargetStatus.ToString(),snapshotId=price.Id,reason=c.Reason},BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove,t);return Result.Success(View(state));
+        Order? order=await db.Orders.SingleOrDefaultAsync(x=>x.Id==orderId,t);if(order is null)return Result.Failure<FinancialStateView>(FinanceErrors.NotFound);if(order.Status!=OrderStatus.Submitted)return Result.Failure<FinancialStateView>(FinanceErrors.OrderNotEligible);OrderPriceSnapshot? price=await Price(orderId,t);if(price is null)return Result.Failure<FinancialStateView>(FinanceErrors.PricingRequired);OrderFinancialState? state=await db.OrderFinancialStates.SingleOrDefaultAsync(x=>x.OrderId==orderId,t);long expected=c.Version;if(state is null){if(c.Version!=0)return Result.Failure<FinancialStateView>(FinanceErrors.Concurrency);state=OrderFinancialState.Create(Company,orderId,Now);db.Add(state);expected=state.Version;}// گیت پرداخت: تأیید مالی بدون تسویه کامل مبلغ سفارش مجاز نیست (سفارش‌های صفر-تومانی مجازند).
+        if(c.TargetStatus==FinancialStatus.Approved&&price.FinalTotal>0){FinanceBalanceView bal=await Balance(price,t);if(bal.NetPaid<price.FinalTotal)return Result.Failure<FinancialStateView>(FinanceErrors.PaymentRequired);}Result r=state.Transition(c.TargetStatus,c.Reason,Actor,expected,Now,c.TargetStatus==FinancialStatus.Approved?price.Id:null);if(r.IsFailure)return Result.Failure<FinancialStateView>(r.Error);string eventType=c.TargetStatus switch{FinancialStatus.Approved=>"FinanceApproved",FinancialStatus.Rejected=>"FinanceRejected",FinancialStatus.Suspended=>"FinanceSuspended",_=>"FinancePending"};History(orderId,eventType,state.Id,c.Reason);Log(c.TargetStatus switch{FinancialStatus.Approved=>"finance.approved",FinancialStatus.Rejected=>"finance.rejected",FinancialStatus.Suspended=>"finance.suspended",_=>"finance.pending"},state.Id);await notifications.PublishBusinessEventInsideTransactionAsync(c.TargetStatus==FinancialStatus.Approved?"finance.approved":c.TargetStatus==FinancialStatus.Rejected?"finance.rejected":"finance.suspended",orderId.ToString("N"),"finance.decision",new{orderId,status=c.TargetStatus.ToString(),snapshotId=price.Id,reason=c.Reason},BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove,t);return Result.Success(View(state));
     },ct);
     public Task<Result<InvoiceView>> GenerateInvoiceAsync(Guid orderId,InvoiceType type,CancellationToken ct)=>tx.ExecuteAsync(async t=>
     {
@@ -43,6 +44,57 @@ public sealed class FinanceAdministration(CoreDbContext db,ITransactionExecutor 
     },ct);
     public Task<Result<IReadOnlyList<InvoiceView>>> ListInvoicesAsync(Guid orderId,CancellationToken ct)=>tx.ExecuteAsync(async t=>{if(!await db.Orders.AnyAsync(x=>x.Id==orderId,t))return Result.Failure<IReadOnlyList<InvoiceView>>(FinanceErrors.NotFound);List<InvoiceView> result=[];foreach(Invoice i in await db.Invoices.AsNoTracking().Where(x=>x.OrderId==orderId).OrderBy(x=>x.IssuedAtUtc).ToListAsync(t))result.Add(await InvoiceView(i,t));return Result.Success<IReadOnlyList<InvoiceView>>(result);},ct);
     public Task<Result<IReadOnlyList<FinanceHistoryView>>> HistoryAsync(Guid orderId,CancellationToken ct)=>tx.ExecuteAsync(async t=>await db.Orders.AnyAsync(x=>x.Id==orderId,t)?Result.Success<IReadOnlyList<FinanceHistoryView>>((await db.FinanceHistory.AsNoTracking().Where(x=>x.OrderId==orderId).OrderBy(x=>x.OccurredAtUtc).ThenBy(x=>x.Id).ToListAsync(t)).Select(x=>new FinanceHistoryView(x.Id,x.EventType,x.OccurredAtUtc,x.ActorUserId,x.RelatedEntityId,x.Summary)).ToArray()):Result.Failure<IReadOnlyList<FinanceHistoryView>>(FinanceErrors.NotFound),ct);
+    // از OrderAdministration.CancelAsync داخل تراکنش لغو صدا زده می‌شود: برای پرداخت‌های درگاهیِ
+    // سفارش لغوشده، معکوس‌سازی کامل ثبت می‌کند تا مانده سفارش صفر و دفاتر هم‌راستا شوند (یک‌بار per payment).
+    internal static async Task<Result<decimal>> ReverseOrderGatewayPaymentsInsideTransactionAsync(CoreDbContext db, Guid orderId, Guid actor, DateTimeOffset now)
+    {
+        List<Payment> gatewayPayments = await db.Payments.AsNoTracking()
+            .Where(x => x.OrderId == orderId && x.PaymentMethodCode == "gateway-mock" && x.RecordType == PaymentRecordType.Payment)
+            .ToListAsync();
+        decimal total = 0m;
+        foreach (Payment original in gatewayPayments)
+        {
+            decimal reversed = await db.Payments.AsNoTracking().Where(x => x.OriginalPaymentId == original.Id && x.RecordType == PaymentRecordType.Reversal).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+            decimal refundable = original.Amount - reversed;
+            if (refundable <= 0) continue;
+            Result<Payment> made = Payment.Reverse(original, refundable, "order_cancelled", $"cancel-refund:{orderId:N}:{original.Id:N}", actor, now);
+            if (made.IsFailure) return Result.Failure<decimal>(made.Error);
+            db.Add(made.Value);
+            total += refundable;
+        }
+        return Result.Success(total);
+    }
+
+    public Task<Result<InvoiceView>> IssueCreditNoteIfInvoicedAsync(Guid orderId, CancellationToken ct) => tx.ExecuteAsync(async t => await IssueCreditNoteCoreAsync(db, orderId, Company, Actor, Now, notifications, t), ct);
+
+    // سند اعتباری (CreditNote) برای سفارش لغوشده‌ای که فاکتور رسمی دارد — از CancelAsync (داخل تراکنش) هم صدا زده می‌شود؛ یک‌بار per order
+    internal static async Task<Result<InvoiceView>> IssueCreditNoteCoreAsync(CoreDbContext db, Guid company, Guid orderId, Guid actor, DateTimeOffset now, BARANG.Core.Application.Background.INotificationAdministration notifications, CancellationToken t)
+    {
+        bool invoiced = await db.Invoices.AsNoTracking().AnyAsync(x => x.OrderId == orderId && x.InvoiceType == InvoiceType.Invoice, t);
+        if (!invoiced) return Result.Failure<InvoiceView>(FinanceErrors.NotFound);
+        Invoice? existing = await db.Invoices.AsNoTracking().SingleOrDefaultAsync(x => x.OrderId == orderId && x.InvoiceType == InvoiceType.CreditNote, t);
+        if (existing is not null) return Result.Failure<InvoiceView>(FinanceErrors.InvalidData); // قبلاً صادر شده؛ endpoint از ListInvoices می‌خواند
+        Order? order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == orderId, t);
+        if (order is null || order.Status != OrderStatus.Cancelled) return Result.Failure<InvoiceView>(FinanceErrors.OrderNotEligible);
+        OrderPriceSnapshot? price = await db.OrderPriceSnapshots.AsNoTracking().SingleOrDefaultAsync(x => x.OrderId == orderId && x.IsCurrent && x.IsFinalized, t);
+        if (price is null) return Result.Failure<InvoiceView>(FinanceErrors.PricingRequired);
+        Customer customer = await db.Customers.SingleAsync(x => x.Id == order.CustomerId, t);
+        await using System.Data.Common.DbCommand command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT nextval('barang.invoice_number_seq')";
+        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        long sequence = Convert.ToInt64(await command.ExecuteScalarAsync(t), System.Globalization.CultureInfo.InvariantCulture);
+        string number = "CN-" + now.Year + "-" + sequence.ToString("D10", System.Globalization.CultureInfo.InvariantCulture);
+        Invoice note = Invoice.Create(company, orderId, price.Id, number, InvoiceType.CreditNote, actor, now);
+        db.Add(note);
+        db.Add(InvoiceSnapshot.Create(company, note.Id, order.OrderNumber!, customer.CustomerCode, customer.DisplayName, price));
+        List<OrderItem> orderItems = await db.OrderItems.Where(x => x.OrderId == orderId && x.IsActive).OrderBy(x => x.LineNumber).ToListAsync(t);
+        Dictionary<Guid, OrderItemPriceSnapshot> itemPrices = await db.OrderItemPriceSnapshots.Where(x => x.OrderPriceSnapshotId == price.Id).ToDictionaryAsync(x => x.OrderItemId, t);
+        foreach (OrderItem item in orderItems) db.Add(InvoiceItemSnapshot.Create(company, note.Id, item.Id, item.LineNumber, item.SnapshotProductCode!, item.SnapshotProductName!, item.SnapshotVariantSku!, item.Quantity, itemPrices[item.Id]));
+        db.FinanceHistory.Add(FinanceHistory.Create(company, orderId, "CreditNoteIssued", actor, now, note.Id, number));
+        await notifications.PublishBusinessEventInsideTransactionAsync("finance.credit_note.issued", note.Id.ToString("N"), "finance.credit_note.issued", new { invoiceId = note.Id, orderId, number }, BARANG.Core.Domain.Security.SecurityPermissions.InvoiceManage, t);
+        return Result.Success(new InvoiceView(note.Id, note.OrderId, note.InvoiceNumber, note.InvoiceType, note.Status, note.IssuedAtUtc, order.OrderNumber!, customer.CustomerCode, customer.DisplayName, price.CurrencyCode, price.Subtotal, price.DiscountTotal, price.TaxTotal, price.FinalTotal, Array.Empty<InvoiceItemView>()));
+    }
+
     private Task<OrderPriceSnapshot?> Price(Guid order,CancellationToken t)=>db.OrderPriceSnapshots.AsNoTracking().SingleOrDefaultAsync(x=>x.OrderId==order&&x.IsCurrent&&x.IsFinalized,t);
     private async Task<FinanceBalanceView> Balance(OrderPriceSnapshot p,CancellationToken t){decimal paid=await db.Payments.Where(x=>x.OrderId==p.OrderId&&x.RecordType==PaymentRecordType.Payment).SumAsync(x=>(decimal?)x.Amount,t)??0;decimal reversed=await db.Payments.Where(x=>x.OrderId==p.OrderId&&x.RecordType==PaymentRecordType.Reversal).SumAsync(x=>(decimal?)x.Amount,t)??0;decimal net=Money.Round(paid-reversed),remaining=Money.Round(Math.Max(0,p.FinalTotal-net)),over=Money.Round(Math.Max(0,net-p.FinalTotal));return new(p.OrderId,p.FinalTotal,paid,reversed,net,remaining,over,p.CurrencyCode);}
     private async Task<InvoiceView> InvoiceView(Invoice i,CancellationToken t){InvoiceSnapshot? s=await db.InvoiceSnapshots.AsNoTracking().SingleOrDefaultAsync(x=>x.InvoiceId==i.Id,t)??db.InvoiceSnapshots.Local.Single(x=>x.InvoiceId==i.Id);List<InvoiceItemSnapshot> items=await db.InvoiceItemSnapshots.AsNoTracking().Where(x=>x.InvoiceId==i.Id).OrderBy(x=>x.LineNumber).ToListAsync(t);items.AddRange(db.InvoiceItemSnapshots.Local.Where(x=>x.InvoiceId==i.Id&&!items.Any(y=>y.Id==x.Id)).OrderBy(x=>x.LineNumber));return new(i.Id,i.OrderId,i.InvoiceNumber,i.InvoiceType,i.Status,i.IssuedAtUtc,s.OrderNumber,s.CustomerCode,s.CustomerName,s.CurrencyCode,s.Subtotal,s.DiscountTotal,s.TaxTotal,s.FinalTotal,items.Select(x=>new InvoiceItemView(x.LineNumber,x.ProductCode,x.ProductName,x.VariantSku,x.Quantity,x.Subtotal,x.Discount,x.Tax,x.FinalTotal)).ToArray());}

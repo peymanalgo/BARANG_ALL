@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using BARANG.B2C.Web.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Antiforgery;
@@ -10,7 +11,7 @@ namespace BARANG.B2C.Web.Pages.Order;
 // ÙÙ‚Ø· Ù†Ù‚Ø´ BFF Ø¯Ø§Ø±Ø¯: Ø¯Ø§Ø¯Ù‡ Ùˆ Ù‚ÛŒÙ…Øª Ùˆ Ø³ÙØ§Ø±Ø´ Ù‡Ù…Ù‡ Ø§Ø² Core Ù…ÛŒâ€ŒØ¢ÛŒÙ†Ø¯ØŒ Ù‡ÛŒÚ† Ú†ÛŒØ² Ø§ÛŒÙ†Ø¬Ø§
 // Ù‡Ø§Ø±Ø¯Ú©Ø¯ Ù†ÛŒØ³Øª. Ø´Ø±ÙˆØ¹ Ø·Ø±Ø§Ø­ÛŒ ÙÙ‚Ø· Ø¨Ø±Ø§ÛŒ Ù…Ø´ØªØ±ÛŒ ÙˆØ§Ø±Ø¯Ø´Ø¯Ù‡ Ù…Ù…Ú©Ù† Ø§Ø³ØªØ› Ø¯Ø± ØºÛŒØ± Ø§ÛŒÙ† ØµÙˆØ±Øª
 // Ù‡Ù…Ø§Ù† Ø§ÙˆÙ„ Ø¨Ù‡ ÙˆØ±ÙˆØ¯/Ø«Ø¨Øªâ€ŒÙ†Ø§Ù… Ù‡Ø¯Ø§ÛŒØª Ù…ÛŒâ€ŒØ´ÙˆØ¯ (Ùˆ Ø¨Ø¹Ø¯ Ø§Ø² ÙˆØ±ÙˆØ¯ Ø¨Ù‡ Ù‡Ù…Ø§Ù† ÙˆÛŒØ²Ø§Ø±Ø¯ Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø¯).
-public sealed class WizardModel(CoreApiClient core, CustomerContext customers, SiteContext site, Microsoft.AspNetCore.Hosting.IWebHostEnvironment env) : PageModel
+public sealed class WizardModel(CoreApiClient core, CustomerContext customers, SiteContext site, Microsoft.AspNetCore.Hosting.IWebHostEnvironment env, IConfiguration configuration) : PageModel
 {
     public Guid? EntryDesignId { get; private set; }
     public bool IsAuthenticated { get; private set; }
@@ -450,6 +451,30 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         if (!Guid.TryParse(Text(body, "orderId"), out Guid orderId) || orderId == Guid.Empty)
             return new JsonResult(new { ok = false, problem = "invalid" });
         string method = Text(body, "method") == "wallet" ? "wallet" : "gateway";
+
+        // کنترل سمت سرور ممیزی طرح پیش از پرداخت (مورد ۳۸): با پیکربندی DesignAudit:EnforceAtCheckout
+        if (configuration.GetValue("DesignAudit:EnforceAtCheckout", true))
+        {
+            string audArtwork = Text(body, "artworkId");
+            if (audArtwork.Length > 0)
+            {
+                object auditPayload = new
+                {
+                    printSizeCode = Text(body, "printSizeCode"),
+                    fabricHex = Text(body, "fabricHex"),
+                    source = Text(body, "source"),
+                    artworkId = Guid.TryParse(audArtwork, out Guid audId) ? (Guid?)audId : null,
+                    designWidthPx = body.TryGetProperty("designWidthPx", out JsonElement aw) && aw.ValueKind == JsonValueKind.Number && aw.TryGetInt32(out int aww) ? aww : 0,
+                    designHeightPx = body.TryGetProperty("designHeightPx", out JsonElement ah) && ah.ValueKind == JsonValueKind.Number && ah.TryGetInt32(out int ahh) ? ahh : 0,
+                    culture = Culture(),
+                    text = body.TryGetProperty("text", out JsonElement at) && at.ValueKind == JsonValueKind.Object ? at : (JsonElement?)null,
+                };
+                (bool audOk, JsonElement? audValue, string? audProblem) = await core.PostRawWithBodyAsync("api/v1/public/design-audit/evaluate", auditPayload, $"audit-enforce-{orderId:N}");
+                bool passed = audOk && audValue is JsonElement av && av.TryGetProperty("passed", out JsonElement pv) && pv.ValueKind == JsonValueKind.True;
+                if (audOk && !passed) return new JsonResult(new { ok = false, problem = "audit-failed", audit = audValue! });
+                if (!audOk) return new JsonResult(new { ok = false, problem = audProblem ?? "audit-failed" });
+            }
+        }
         long version = await VersionAsync(orderId);
 
         if (method == "wallet")

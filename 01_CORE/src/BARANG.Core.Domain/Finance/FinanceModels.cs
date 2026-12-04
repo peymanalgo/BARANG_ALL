@@ -6,7 +6,7 @@ namespace BARANG.Core.Domain.Finance;
 public enum PaymentRecordType { Payment, Reversal }
 public enum PaymentStatus { Completed }
 public enum FinancialStatus { Pending, Approved, Rejected, Suspended }
-public enum InvoiceType { Proforma, Invoice }
+public enum InvoiceType { Proforma, Invoice, CreditNote }
 public enum InvoiceStatus { Issued }
 
 public static class FinanceErrors
@@ -22,7 +22,7 @@ public static class FinanceErrors
     public static Error ApprovalRequired => Error.BusinessRule("finance.approval.required");
     public static Error ApprovalSnapshotMismatch => Error.BusinessRule("finance.approval.snapshot_mismatch");
     public static Error InvalidTransition => Error.BusinessRule("finance.invalid_status_transition");
-    public static Error ReasonRequired => Error.Validation("finance.reason_required");
+    public static Error ReasonRequired => Error.Validation("finance.reason_required"); public static Error PaymentRequired => Error.BusinessRule("finance.payment.required");
     public static Error Concurrency => Error.Concurrency("finance.concurrency_conflict");
 }
 

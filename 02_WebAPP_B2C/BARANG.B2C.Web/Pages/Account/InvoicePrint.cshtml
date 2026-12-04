@@ -79,6 +79,18 @@
             </tbody>
         </table>
         <div class="inv-total">
+            @if (Model.HasFiscalInvoice)
+            {
+                <div class="inv-row"><span>@T("جمع اقلام", "Subtotal", "المجموع", "Subtotal"):</span><strong>@Money(Model.Subtotal)</strong></div>
+                @if (Model.DiscountTotal > 0)
+                {
+                    <div class="inv-row"><span>@T("تخفیف", "Discount", "الخصم", "Descuento"):</span><strong>−@Money(Model.DiscountTotal)</strong></div>
+                }
+                @if (Model.TaxTotal > 0)
+                {
+                    <div class="inv-row"><span>@T("مالیات بر ارزش افزوده", "VAT", "ضريبة القيمة المضافة", "IVA"):</span><strong>@Money(Model.TaxTotal)</strong></div>
+                }
+            }
             <span>@T("مبلغ کل", "Total", "الإجمالي", "Total"):</span>
             <strong>@Money(Model.Total) @T("تومان", "Toman", "تومان", "tomán")</strong>
         </div>

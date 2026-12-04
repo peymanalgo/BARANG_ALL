@@ -1,4 +1,5 @@
 using BARANG.Core.Api.Errors;
+using BARANG.Core.Api.Features;
 using BARANG.Core.Application.Quality;
 using BARANG.Core.Domain.Common;using BARANG.Core.Domain.Quality;
 using BARANG.Core.Domain.Security;
@@ -10,7 +11,7 @@ public static class QualityEndpoints
 {
     public static IEndpointRouteBuilder MapQualityEndpoints(this IEndpointRouteBuilder e)
     {
-        RouteGroupBuilder r = e.MapGroup("/api/v1/quality");
+        RouteGroupBuilder r = e.MapGroup("/api/v1/quality").RequireSystemFeature(BARANG.Core.Domain.Features.FeatureCodes.Quality);
         r.MapGet("/templates", async (bool? includeInactive, int? limit, IQualityAdministration s, CancellationToken ct) => Map(await s.ListTemplatesAsync(includeInactive ?? false, Math.Clamp(limit ?? 100, 1, 200), ct))).RequireAuthorization(SecurityPermissions.QCRead);
         r.MapGet("/defect-types", async (bool? includeInactive, int? limit, IQualityAdministration s, CancellationToken ct) => Map(await s.ListDefectTypesAsync(includeInactive ?? false, Math.Clamp(limit ?? 100, 1, 200), ct))).RequireAuthorization(SecurityPermissions.QCRead);
         r.MapPost("/templates", async (CreateQCTemplateCommand c, IQualityAdministration s, CancellationToken ct) => Map(await s.CreateTemplateAsync(c, ct), true)).RequireAuthorization(SecurityPermissions.QCManage);

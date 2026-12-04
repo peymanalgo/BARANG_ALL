@@ -21,6 +21,7 @@ public interface IFinanceAdministration
     Task<Result<FinancialStateView>> GetFinancialStateAsync(Guid orderId,CancellationToken cancellationToken);
     Task<Result<FinancialStateView>> DecideAsync(Guid orderId,FinanceDecisionCommand command,CancellationToken cancellationToken);
     Task<Result<InvoiceView>> GenerateInvoiceAsync(Guid orderId,InvoiceType type,CancellationToken cancellationToken);
+    Task<Result<InvoiceView>> IssueCreditNoteIfInvoicedAsync(Guid orderId,CancellationToken cancellationToken);
     Task<Result<IReadOnlyList<InvoiceView>>> ListInvoicesAsync(Guid orderId,CancellationToken cancellationToken);
     Task<Result<IReadOnlyList<FinanceHistoryView>>> HistoryAsync(Guid orderId,CancellationToken cancellationToken);
 }

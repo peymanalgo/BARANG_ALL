@@ -74,4 +74,20 @@
   <data name="Nav_AI_ModelManagement"><value>KI-Sprachmodell-Verwaltung</value></data>
   <data name="Nav_SystemFeatures"><value>Systemfunktionen</value></data>
   <data name="Nav_DesignAuditRules"><value>Design-Prüfregeln</value></data>
-<data name="Nav_Translations" xml:space="preserve"><value>Übersetzungen</value></data></root>
+<data name="Nav_Translations" xml:space="preserve"><value>Übersetzungen</value></data>
+  <data name="Nav_MasterProducts" xml:space="preserve">
+    <value>Produktstammdaten</value>
+  </data>
+
+  <data name="Nav_AuditTrail" xml:space="preserve">
+    <value>Audit-Protokoll</value>
+  </data>
+
+  <data name="Nav_ShipmentReturns" xml:space="preserve">
+    <value>Sendungsrückgaben</value>
+  </data>
+
+  <data name="Nav_WarehouseResponsibility" xml:space="preserve">
+    <value>Lagerverantwortungen</value>
+  </data>
+</root>

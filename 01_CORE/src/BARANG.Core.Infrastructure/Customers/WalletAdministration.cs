@@ -10,6 +10,7 @@ using BARANG.Core.Domain.Pricing;
 using BARANG.Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
 
 namespace BARANG.Core.Infrastructure.Customers;
 
@@ -21,11 +22,12 @@ namespace BARANG.Core.Infrastructure.Customers;
 //   refund:  cancelling an order credits back its unpaid-reversed wallet payments
 // Balance-affecting writes take a per-customer advisory lock so concurrent
 // charges/payments cannot race the balance check.
-public sealed class WalletAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, TimeProvider time) : IWalletAdministration
+public sealed class WalletAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, TimeProvider time, BARANG.Core.Application.Background.INotificationAdministration notifications, Microsoft.Extensions.Configuration.IConfiguration configuration) : IWalletAdministration
 {
     private Guid Company => company.RequireCompanyId();
     private Guid Actor => Guid.TryParse(actor.Actor.UserId, out Guid id) ? id : throw new InvalidOperationException("Authenticated user required.");
     private DateTimeOffset Now => time.GetUtcNow();
+    private readonly int? referralCap = configuration.GetValue<int?>("Wallet:ReferralRewardMaxPerReferrer");
 
     public Task<Result<WalletTopUpView>> CreateTopUpAsync(Guid customerId, CreateTopUpCommand c, CancellationToken ct) => tx.ExecuteAsync(async t =>
     {
@@ -83,6 +85,7 @@ public sealed class WalletAdministration(CoreDbContext db, ITransactionExecutor 
             Result<CustomerWalletTransaction> credit = CustomerWalletTransaction.Create(Guid.NewGuid(), topUp.CompanyId, topUp.CustomerId, CustomerWalletDirection.Credit, topUp.Amount, topUp.CurrencyCode, WalletPolicy.ReasonTopUp, $"topup:{topUp.Number}", null, Now);
             if (credit.IsFailure) return Result.Failure<WalletTopUpView>(credit.Error);
             db.Add(credit.Value);
+            await notifications.PublishBusinessEventInsideTransactionAsync("wallet.topup.paid", topUp.Id.ToString("N"), "wallet.topup", new { topUpId = topUp.Id, customerId = topUp.CustomerId, amount = topUp.Amount, number = topUp.Number }, BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove, t);
         }
         else
         {
@@ -126,7 +129,8 @@ public sealed class WalletAdministration(CoreDbContext db, ITransactionExecutor 
         if (approved.IsFailure) return Result.Failure<WalletPayResultView>(approved.IsFailure ? approved.Error : WalletErrors.OrderNotEligible);
 
         decimal balanceAfter = balance - remaining;
-        await BARANG.Core.Infrastructure.Customers.ReferralAdministration.RewardFirstPaymentInsideTransactionAsync(db, order.CustomerId, orderId, Now);
+        await BARANG.Core.Infrastructure.Customers.ReferralAdministration.RewardFirstPaymentInsideTransactionAsync(db, order.CustomerId, orderId, Now, referralCap);
+        await notifications.PublishBusinessEventInsideTransactionAsync("wallet.order.paid", orderId.ToString("N"), "wallet.payment", new { orderId, amount = remaining, method = "wallet" }, BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove, t);
         return Result.Success(new WalletPayResultView(orderId, order.OrderNumber, remaining, price.CurrencyCode, balanceAfter, payment.Value.Id));
     }, ct);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using BARANG.B2C.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace BARANG.B2C.Web.Pages.Account;
 
-public sealed record InvoiceItemRow(string ProductName, string VariantSku, decimal Quantity);
+public sealed record InvoiceItemRow(string ProductName, string VariantSku, decimal Quantity, decimal? LineTotal = null);
 public sealed record InvoicePaymentRow(decimal Amount, string Method, DateTimeOffset PaidAtUtc);
 
 // Print-friendly invoice built from the order + its payments.
@@ -21,6 +22,12 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
     public bool FullyPaid { get; private set; }
     public DateTimeOffset? CreatedAtUtc { get; private set; }
     public IReadOnlyList<InvoiceItemRow> Items { get; private set; } = [];
+    public string? InvoiceNumber { get; private set; }
+    public string? CurrencyCode { get; private set; }
+    public decimal Subtotal { get; private set; }
+    public decimal DiscountTotal { get; private set; }
+    public decimal TaxTotal { get; private set; }
+    public bool HasFiscalInvoice { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id)
     {
@@ -44,6 +51,39 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
         }
 
         JsonElement? pay = await core.GetAsync($"api/v1/client/orders/{id}/wallet-payment");
+        // فاکتور رسمی (INV- با تفکیک تخفیف/مالیات/قیمت خطی) — در نبودش رسید ساده نمایش داده می‌شود
+        string? username = User.FindFirstValue("barang:username");
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            JsonElement? me = await core.GetAsync($"api/v1/client/customers/by-code/{Uri.EscapeDataString(username)}");
+            if (me is JsonElement mm && mm.TryGetProperty("id", out JsonElement mid) && Guid.TryParse(mid.GetString(), out Guid customerId))
+            {
+                JsonElement? fiscal = await core.GetAsync($"api/v1/client/customers/{customerId}/orders/{id}/invoice");
+                if (fiscal is JsonElement fi && fi.ValueKind == JsonValueKind.Object)
+                {
+                    InvoiceNumber = fi.TryGetProperty("invoiceNumber", out JsonElement invN) ? invN.GetString() : null;
+                    CurrencyCode = fi.TryGetProperty("currencyCode", out JsonElement cur) ? cur.GetString() : null;
+                    Subtotal = fi.TryGetProperty("subtotal", out JsonElement sub) && sub.TryGetDecimal(out decimal sv) ? sv : 0;
+                    DiscountTotal = fi.TryGetProperty("discountTotal", out JsonElement dsc) && dsc.TryGetDecimal(out decimal dv) ? dv : 0;
+                    TaxTotal = fi.TryGetProperty("taxTotal", out JsonElement tx) && tx.TryGetDecimal(out decimal tv) ? tv : 0;
+                    Total = fi.TryGetProperty("finalTotal", out JsonElement ft) && ft.TryGetDecimal(out decimal fv) ? fv : Total;
+                    HasFiscalInvoice = true;
+                    if (fi.TryGetProperty("items", out JsonElement fItems) && fItems.ValueKind == JsonValueKind.Array)
+                    {
+                        var rows = new List<InvoiceItemRow>();
+                        foreach (JsonElement x in fItems.EnumerateArray())
+                        {
+                            rows.Add(new InvoiceItemRow(
+                                x.TryGetProperty("productName", out JsonElement pn2) ? pn2.GetString() ?? "—" : "—",
+                                x.TryGetProperty("variantSku", out JsonElement vs2) ? vs2.GetString() ?? "" : "",
+                                x.TryGetProperty("quantity", out JsonElement q2) && q2.TryGetDecimal(out decimal qd2) ? qd2 : 0,
+                                x.TryGetProperty("finalTotal", out JsonElement lft) && lft.TryGetDecimal(out decimal lv) ? lv : null));
+                        }
+                        Items = rows;
+                    }
+                }
+            }
+        }
         if (pay is JsonElement w && w.ValueKind == JsonValueKind.Object)
         {
             Total = w.TryGetProperty("total", out JsonElement t) && t.TryGetDecimal(out decimal tt) ? tt : 0;

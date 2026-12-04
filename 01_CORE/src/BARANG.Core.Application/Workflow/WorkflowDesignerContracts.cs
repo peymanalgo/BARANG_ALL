@@ -64,6 +64,7 @@ public interface IWorkflowDefinitionRuntime
     Task<Result<object>> StartAsync(StartDefinitionWorkflowCommand command, CancellationToken ct);
     Task<Result<object>> StartInsideTransactionAsync(Guid orderId, CancellationToken ct);
     Task<Result<object>> CompleteTaskAsync(Guid id, string? resultJson, IReadOnlyList<DecisionAttachmentCommand>? attachments, long version, CancellationToken ct);
+    Task<Result> CancelOrderWorkflowInsideTransactionAsync(Guid orderId, string reason, CancellationToken ct);
     Task<Result<object>> ClaimTaskAsync(Guid id, long version, CancellationToken ct);
     Task<Result<object>> ReleaseTaskAsync(Guid id, long version, CancellationToken ct);
     Task<Result<IReadOnlyList<object>>> DecisionAttachmentsAsync(Guid orderId, CancellationToken ct);

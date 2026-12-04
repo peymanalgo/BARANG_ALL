@@ -311,7 +311,7 @@ public sealed class ReferralErrors
     public static Error InvalidCode => Error.Validation("referral.invalid_code");
 }
 
-public enum CustomerReferralStatus { Pending = 1, Rewarded = 2 }
+public enum CustomerReferralStatus { Pending = 1, Rewarded = 2, ClawedBack = 3 }
 
 // A referred customer is linked to exactly one referrer; the reward is a gift
 // credit to the referrer wallet when the referred customer pays their first order.
@@ -344,6 +344,16 @@ public sealed class CustomerReferral
         Status = CustomerReferralStatus.Rewarded;
         RewardTransactionId = transactionId;
         RewardedAtUtc = now;
+        return Result.Success();
+    }
+
+    // بازگشت پاداش وقتی سفارش محرکِ اولین خرید لغو شده است (ضدتقلب).
+    public Result ClawBack(DateTimeOffset now)
+    {
+        if (Status != CustomerReferralStatus.Rewarded || RewardTransactionId is null) return Result.Failure(ReferralErrors.AlreadyReferred);
+        Status = CustomerReferralStatus.ClawedBack;
+        RewardTransactionId = null;
+        RewardedAtUtc = null;
         return Result.Success();
     }
 }

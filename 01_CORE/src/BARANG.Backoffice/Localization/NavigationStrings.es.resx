@@ -196,4 +196,20 @@
   <data name="Nav_B2C_Blog" xml:space="preserve">
     <value>Blog</value>
   </data>
-<data name="Nav_WorkflowMonitoring"><value>Supervisión de flujos</value></data><data name="Nav_WorkflowInstances"><value>Instancias de flujo</value></data><data name="Nav_WorkflowVersions"><value>Versiones de flujo</value></data><data name="Nav_AI_ModelManagement"><value>Gestión de modelos de lenguaje</value></data><data name="Nav_SystemFeatures"><value>Funciones del sistema</value></data><data name="Nav_DesignAuditRules"><value>Reglas de auditoría de diseño</value></data><data name="Nav_Translations" xml:space="preserve"><value>Traducciones</value></data></root>
+<data name="Nav_WorkflowMonitoring"><value>Supervisión de flujos</value></data><data name="Nav_WorkflowInstances"><value>Instancias de flujo</value></data><data name="Nav_WorkflowVersions"><value>Versiones de flujo</value></data><data name="Nav_AI_ModelManagement"><value>Gestión de modelos de lenguaje</value></data><data name="Nav_SystemFeatures"><value>Funciones del sistema</value></data><data name="Nav_DesignAuditRules"><value>Reglas de auditoría de diseño</value></data><data name="Nav_Translations" xml:space="preserve"><value>Traducciones</value></data>
+  <data name="Nav_MasterProducts" xml:space="preserve">
+    <value>Productos maestros</value>
+  </data>
+
+  <data name="Nav_AuditTrail" xml:space="preserve">
+    <value>Pista de auditoría</value>
+  </data>
+
+  <data name="Nav_ShipmentReturns" xml:space="preserve">
+    <value>Devoluciones de envíos</value>
+  </data>
+
+  <data name="Nav_WarehouseResponsibility" xml:space="preserve">
+    <value>Responsabilidades de almacén</value>
+  </data>
+</root>

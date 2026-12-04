@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using BARANG.Core.Application.Background;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,16 +20,36 @@ using Microsoft.Extensions.Options;
 
 namespace BARANG.Core.Infrastructure.Files;
 
-public sealed class ArtworkFileAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, IAuditWriter audit, IAuditReader auditReader, IObjectStorage storage, IFileProcessingQueue processingQueue, IOptions<FileStorageOptions> options, TimeProvider time, IApplicationCache cache) : IArtworkFileAdministration
+public sealed class ArtworkFileAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, IAuditWriter audit, IAuditReader auditReader, IObjectStorage storage, IFileProcessingQueue processingQueue, IOptions<FileStorageOptions> options, TimeProvider time, IApplicationCache cache, Microsoft.Extensions.Configuration.IConfiguration configuration, Microsoft.Extensions.Caching.Memory.IMemoryCache memoryCache) : IArtworkFileAdministration
 {
     private Guid Company => company.RequireCompanyId(); private Guid Actor => Guid.TryParse(actor.Actor.UserId, out Guid id) ? id : throw new InvalidOperationException("An authenticated user is required."); private DateTimeOffset Now => time.GetUtcNow();
     public Task<Result<ArtworkView>> CreateArtworkAsync(ArtworkCommand c, CancellationToken ct) => tx.ExecuteAsync(async t => { Result<Artwork> x = Artwork.Create(Guid.NewGuid(), Company, c.Code, c.Title, c.Description, c.CategoryCode, c.DesignerUserId, Now, c.Classification); if (x.IsFailure) return Result.Failure<ArtworkView>(x.Error); if (await db.Artworks.AnyAsync(a => a.Code == x.Value.Code, t)) return Result.Failure<ArtworkView>(FileErrors.DuplicateCode); db.Artworks.Add(x.Value); ApplyTranslations(db, x.Value.Id, Company, c.Translations, x.Value, Now); Log("artwork.created", "artwork", x.Value.Id); return Result.Success(A(x.Value, TranslationsOf(db, x.Value.Id))); }, ct);
     public Task<Result<ArtworkView>> GetArtworkAsync(Guid id, CancellationToken ct) => tx.ExecuteAsync(async t => { Artwork? x = await db.Artworks.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, t); if (x is null) return Result.Failure<ArtworkView>(FileErrors.NotFound); Dictionary<Guid, IReadOnlyList<ArtworkTranslation>> trs = await TranslationsMapAsync(db, new[] { id }, t); return Result.Success(A(x, trs.GetValueOrDefault(id))); }, ct);
     public Task<Result<ArtworkPageView>> SearchArtworksAsync(string? search, string? category, bool archived, int pageNumber, int pageSize, CancellationToken ct) => tx.ExecuteAsync(async t => { if (pageSize is < 1 or > 100) return Result.Failure<ArtworkPageView>(FileErrors.InvalidData); int page = pageNumber < 1 ? 1 : pageNumber; IQueryable<Artwork> q = db.Artworks.AsNoTracking().Where(x => archived || !x.IsArchived); string s = search?.Trim() ?? ""; if (s.Length > 0) q = q.Where(x => EF.Functions.ILike(x.Code, $"%{s}%") || EF.Functions.ILike(x.Title, $"%{s}%")); if (!string.IsNullOrWhiteSpace(category)) { string c = category.Trim().ToUpperInvariant(); q = q.Where(x => x.CategoryCode == c); } long total = await q.LongCountAsync(t); List<Artwork> pageItems = await q.OrderBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(t); Dictionary<Guid, IReadOnlyList<ArtworkTranslation>> trs = await TranslationsMapAsync(db, pageItems.Select(x => x.Id).ToList(), t); List<ArtworkView> items = pageItems.Select(x => A(x, trs.GetValueOrDefault(x.Id))).ToList(); return Result.Success(new ArtworkPageView(total, page, pageSize, items)); }, ct);
-    public Task<Result<IReadOnlyList<ArtworkConceptMatch>>> ConceptSearchArtworksAsync(string? query, int limit, string? culture, CancellationToken ct) => tx.ExecuteAsync(async t =>
+    // مترادف‌ها از پیکربندی: ConceptSearch:Synonyms = {"گربه":["پیشی","بچه‌گربه"], ...} با کش ۳۰ دقیقه‌ای
+ private string[] SynonymsFor(string phrase)
+ {
+  try
+  {
+   var dict = memoryCache.Get<Dictionary<string, string[]>>("concept:syn:dict");
+   if (dict is null)
+   {
+    dict = configuration.GetSection("ConceptSearch:Synonyms").Get<Dictionary<string, string[]>>() ?? new Dictionary<string, string[]>();
+    memoryCache.Set("concept:syn:dict", dict, TimeSpan.FromMinutes(30));
+   }
+   var hits = new List<string>();
+   foreach (var kv in dict) if (phrase.Contains(kv.Key, StringComparison.Ordinal)) hits.AddRange(kv.Value);
+   return hits.ToArray();
+  }
+  catch { return []; }
+ }
+
+ public Task<Result<IReadOnlyList<ArtworkConceptMatch>>> ConceptSearchArtworksAsync(string? query, int limit, string? culture, CancellationToken ct) => tx.ExecuteAsync(async t =>
     {
         if (limit is < 1 or > 100) return Result.Failure<IReadOnlyList<ArtworkConceptMatch>>(FileErrors.InvalidData);
         string phrase = ConceptNormalize(query ?? ""); string[] terms = phrase.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x.Length >= 2).Distinct().Take(8).ToArray();
+        // گسترش پرس‌وجو با مترادف‌های پیکربندی‌شده (ConceptSearch:Synonyms) — جستجوی مفهومی واقعی‌تر
+        terms = terms.Concat(SynonymsFor(phrase)).Distinct().Take(14).ToArray();
         if (terms.Length == 0) return Result.Success<IReadOnlyList<ArtworkConceptMatch>>([]);
         // کل بانک طرح (پروجکشن سبک) — جستجو روی همه متادیتا، نه فقط ۸۰۰ ردیف اول
         var slim = await db.Artworks.AsNoTracking().Select(x => new { x.Id, x.Code, x.Title, x.Description, x.CategoryCode, x.SubcategoryId, x.TypeId, x.StyleId, x.ThemeId, x.AudienceId, x.UsageId, x.IsArchived, x.LifecycleStatus, x.CurrentVersionId }).ToListAsync(t);

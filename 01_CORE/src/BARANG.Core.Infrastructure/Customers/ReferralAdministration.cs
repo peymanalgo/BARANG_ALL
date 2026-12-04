@@ -106,18 +106,53 @@ public sealed class ReferralAdministration(CoreDbContext db, ITransactionExecuto
 
     // Called from WalletAdministration.PayOrderFromWalletAsync inside its transaction:
     // if this was the referred customer's first paid order, credit the referrer's wallet.
-    internal static async Task RewardFirstPaymentInsideTransactionAsync(CoreDbContext db, Guid customerId, Guid orderId, DateTimeOffset now)
+    internal static async Task RewardFirstPaymentInsideTransactionAsync(CoreDbContext db, Guid customerId, Guid orderId, DateTimeOffset now, int? maxRewardsPerReferrer = null)
     {
         CustomerReferral? referral = await db.CustomerReferrals.SingleOrDefaultAsync(x => x.ReferredCustomerId == customerId && x.Status == CustomerReferralStatus.Pending);
         if (referral is null) return;
-        // اولین خرید: هیچ سفارش ثبت‌شده‌ی دیگری (جز سفارش جاری) نباشد — پرداخت کیف پول یا درگاه
+        // اولین خرید: هیچ سفارش معتبر دیگری (جز سفارش جاری) نباشد — Submitted و Delivered هر دو شمرده می‌شوند؛ لغوشده‌ها نه
         bool hasOtherPaidOrder = await db.Orders.AsNoTracking()
-            .AnyAsync(x => x.CustomerId == customerId && x.Status == OrderStatus.Submitted && x.Id != orderId);
+            .AnyAsync(x => x.CustomerId == customerId && x.Id != orderId && (x.Status == OrderStatus.Submitted || x.Status == OrderStatus.Delivered));
         if (hasOtherPaidOrder) return;
+        // سقف پاداش هر معرف (ضدتقلب): بعد از رسیدن به سقف، پاداش جدیدی پرداخت نمی‌شود
+        if (maxRewardsPerReferrer is int cap && cap > 0)
+        {
+            int rewarded = await db.CustomerReferrals.AsNoTracking().CountAsync(x => x.ReferrerCustomerId == referral.ReferrerCustomerId && x.Status == CustomerReferralStatus.Rewarded);
+            if (rewarded >= cap) return;
+        }
         Result<CustomerWalletTransaction> gift = CustomerWalletTransaction.Create(Guid.NewGuid(), referral.CompanyId, referral.ReferrerCustomerId, CustomerWalletDirection.Credit, referral.RewardAmount, referral.CurrencyCode, WalletPolicy.ReasonGift, $"referral:{referral.CodeUsed}", null, now);
         if (gift.IsFailure) return;
         db.Add(gift.Value);
         await db.SaveChangesAsync();
         referral.Reward(gift.Value.Id, now);
+    }
+
+    // Called from OrderAdministration.CancelAsync inside its transaction: if the cancelled
+    // order was the reward-triggering first purchase (no other valid orders remain), the
+    // referrer's gift is debited back (clawback) and the referral is marked ClawedBack.
+    internal static async Task RevokeRewardIfOrderCancelledInsideTransactionAsync(CoreDbContext db, Guid orderId, Guid referredCustomerId, DateTimeOffset now)
+    {
+        CustomerReferral? referral = await db.CustomerReferrals.SingleOrDefaultAsync(x => x.ReferredCustomerId == referredCustomerId && x.Status == CustomerReferralStatus.Rewarded && x.RewardTransactionId != null);
+        if (referral is null) return;
+        bool otherValidOrders = await db.Orders.AsNoTracking()
+            .AnyAsync(x => x.CustomerId == referredCustomerId && x.Id != orderId && (x.Status == OrderStatus.Submitted || x.Status == OrderStatus.Delivered));
+        if (otherValidOrders) return;
+        decimal balance = await BalanceAsync(db, referral.ReferrerCustomerId);
+        decimal clawback = Math.Min(balance, referral.RewardAmount);
+        if (clawback > 0)
+        {
+            Result<CustomerWalletTransaction> debit = CustomerWalletTransaction.Create(Guid.NewGuid(), referral.CompanyId, referral.ReferrerCustomerId, CustomerWalletDirection.Debit, clawback, referral.CurrencyCode, WalletPolicy.ReasonRefund, $"referral-clawback:{referral.CodeUsed}", orderId, now);
+            if (debit.IsFailure) return;
+            db.Add(debit.Value);
+            await db.SaveChangesAsync();
+        }
+        referral.ClawBack(now);
+    }
+
+    private static async Task<decimal> BalanceAsync(CoreDbContext db, Guid customerId)
+    {
+        decimal credit = await db.CustomerWalletTransactions.AsNoTracking().Where(x => x.CustomerId == customerId && x.Direction == CustomerWalletDirection.Credit).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+        decimal debit = await db.CustomerWalletTransactions.AsNoTracking().Where(x => x.CustomerId == customerId && x.Direction == CustomerWalletDirection.Debit).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+        return credit - debit;
     }
 }

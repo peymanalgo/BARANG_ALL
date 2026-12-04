@@ -27,16 +27,15 @@ public sealed class WorkflowDefinitionRuntime(CoreDbContext db, ITransactionExec
     private DateTimeOffset Now => clock.GetUtcNow();
     private static readonly object[] Empty = [];
     private static readonly string[] Outcomes = ["Approve", "Reject"];
-    private static bool IsFinancialApprovalNode(string nodeKey) =>
-        nodeKey.Contains("FinancialApproval", StringComparison.OrdinalIgnoreCase)
-        || nodeKey.Equals("FINANCE", StringComparison.OrdinalIgnoreCase)
-        || nodeKey.Contains("Finance", StringComparison.OrdinalIgnoreCase);
-    private static bool IsProductionPlanningNode(string nodeKey) => nodeKey.Contains("ProductionPlanning", StringComparison.OrdinalIgnoreCase) || nodeKey.Equals("PRODUCTION", StringComparison.OrdinalIgnoreCase);
-    private static bool IsDesignNode(string nodeKey) => nodeKey.Contains("DesignPreparation", StringComparison.OrdinalIgnoreCase) || nodeKey.Contains("DESIGN", StringComparison.OrdinalIgnoreCase);
-    private static bool IsPrintNode(string nodeKey) => nodeKey.Contains("Printing", StringComparison.OrdinalIgnoreCase) || nodeKey.Contains("PRINT", StringComparison.OrdinalIgnoreCase);
-    private static bool IsHeatPressNode(string nodeKey) => nodeKey.Contains("HeatPress", StringComparison.OrdinalIgnoreCase) || nodeKey.Contains("PRESS", StringComparison.OrdinalIgnoreCase);
-    private static bool IsIronNode(string nodeKey) => nodeKey.Contains("Iron", StringComparison.OrdinalIgnoreCase) || nodeKey.Equals("IRON", StringComparison.OrdinalIgnoreCase);
-    private static bool IsQualityNode(string nodeKey) => nodeKey.Contains("Quality", StringComparison.OrdinalIgnoreCase) || nodeKey.Contains("Inspection", StringComparison.OrdinalIgnoreCase) || nodeKey.Contains("QC", StringComparison.OrdinalIgnoreCase);
+    private static bool HasToken(string nodeKey, string token) => System.Text.RegularExpressions.Regex.IsMatch(nodeKey, "(^|[^A-Za-z])" + token, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // تطبیق گره‌ها با مرز واژه (توکن) — جلوگیری از تطبیق کاذب مثل PRINTPRESS برای چاپ
+    private static bool IsFinancialApprovalNode(string nodeKey) => HasToken(nodeKey, "FinancialApproval") || HasToken(nodeKey, "FINANCE");
+    private static bool IsProductionPlanningNode(string nodeKey) => HasToken(nodeKey, "ProductionPlanning");
+    private static bool IsDesignNode(string nodeKey) => HasToken(nodeKey, "DesignPreparation");
+    private static bool IsPrintNode(string nodeKey) => HasToken(nodeKey, "Printing") || HasToken(nodeKey, "PRINT");
+    private static bool IsHeatPressNode(string nodeKey) => HasToken(nodeKey, "HeatPress") || HasToken(nodeKey, "Heat_Press");
+    private static bool IsIronNode(string nodeKey) => HasToken(nodeKey, "Iron");
+    private static bool IsQualityNode(string nodeKey) => HasToken(nodeKey, "Quality") || HasToken(nodeKey, "Inspection") || HasToken(nodeKey, "QC");
 
     public Task<Result<object>> StartAsync(StartDefinitionWorkflowCommand command, CancellationToken ct) => tx.ExecuteAsync(t => StartInsideTransactionAsync(command.OrderId, t), ct);
     public async Task<Result<object>> StartInsideTransactionAsync(Guid orderId, CancellationToken ct)
@@ -55,19 +54,22 @@ public sealed class WorkflowDefinitionRuntime(CoreDbContext db, ITransactionExec
     public Task<Result<object>> CompleteTaskAsync(Guid id, string? resultJson, IReadOnlyList<DecisionAttachmentCommand>? attachments, long version, CancellationToken ct) => tx.ExecuteAsync(t => CompleteInside(id, resultJson, attachments, version, t), ct);
     private async Task<Result<object>> CompleteInside(Guid id, string? resultJson, IReadOnlyList<DecisionAttachmentCommand>? attachments, long version, CancellationToken ct)
     {
-        DbConnection c = db.Database.GetDbConnection(); if (c.State != ConnectionState.Open) await c.OpenAsync(ct); await SetCompany(c, ct); DbTransaction? tr = db.Database.CurrentTransaction?.GetDbTransaction(); Guid instance; Guid node; Guid orderId; string status; Guid? owner; string nodeKey; await using (DbCommand q = CmdTx(c, "select t.workflow_instance_id,t.definition_node_id,t.node_key,t.status,t.claimed_by_user_id,i.order_id from barang.workflow_runtime_tasks t join barang.workflow_instances i on i.id=t.workflow_instance_id and i.company_id=t.company_id where t.company_id=@company and t.id=@id for update", ("company", Company), ("id", id), tr)) await using (DbDataReader r = await q.ExecuteReaderAsync(ct)) { if (!await r.ReadAsync(ct)) return Result.Failure<object>(Error.NotFound("workflow.task.not_found")); instance = r.GetGuid(0); node = r.GetGuid(1); nodeKey = r.GetString(2); status = r.GetString(3); owner = r.IsDBNull(4) ? null : r.GetGuid(4); orderId = r.GetGuid(5); }
+        DbConnection c = db.Database.GetDbConnection(); if (c.State != ConnectionState.Open) await c.OpenAsync(ct); await SetCompany(c, ct); DbTransaction? tr = db.Database.CurrentTransaction?.GetDbTransaction(); Guid instance; Guid node; Guid orderId; string status; Guid? owner; string nodeKey; await using (DbCommand q = CmdTx(c, "select t.workflow_instance_id,t.definition_node_id,t.node_key,t.status,t.claimed_by_user_id,i.order_id,o.status from barang.workflow_runtime_tasks t join barang.workflow_instances i on i.id=t.workflow_instance_id and i.company_id=t.company_id join barang.orders o on o.company_id=i.company_id and o.id=i.order_id where t.company_id=@company and t.id=@id for update", ("company", Company), ("id", id), tr)) await using (DbDataReader r = await q.ExecuteReaderAsync(ct)) { if (!await r.ReadAsync(ct)) return Result.Failure<object>(Error.NotFound("workflow.task.not_found")); instance = r.GetGuid(0); node = r.GetGuid(1); nodeKey = r.GetString(2); status = r.GetString(3); owner = r.IsDBNull(4) ? null : r.GetGuid(4); orderId = r.GetGuid(5); string orderStatus = r.GetString(6); if (string.Equals(orderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)) return Result.Failure<object>(Error.BusinessRule("workflow.task.order_cancelled")); }
         if (status == "Completed") return Result.Success<object>(new { id, status }); if (owner != Actor) return Result.Failure<object>(Error.BusinessRule("workflow.task.not_owner"));
         if (nodeKey.Contains("InventoryIssue", StringComparison.OrdinalIgnoreCase) && !await WarehouseIssueEligible(c, tr, orderId, ct)) return Result.Failure<object>(Error.BusinessRule("inventory.issue.warehouse_responsible_not_configured"));
         JsonDocument? result = null; try { if (!string.IsNullOrWhiteSpace(resultJson)) result = JsonDocument.Parse(resultJson); } catch (JsonException) { return Result.Failure<object>(Error.Validation("workflow.task.invalid_result")); }
         string? outcome = result?.RootElement.TryGetProperty("outcome", out var outcomeValue) == true && outcomeValue.ValueKind == JsonValueKind.String ? outcomeValue.GetString() : null;
         if (IsFinancialApprovalNode(nodeKey))
         {
-            await using DbCommand finance = CmdTx(c, "select fs.status,fs.approved_price_snapshot_id,p.id from barang.order_financial_states fs left join barang.order_price_snapshots p on p.company_id=fs.company_id and p.order_id=fs.order_id and p.is_current and p.is_finalized where fs.company_id=@company and fs.order_id=@order_id", ("company", Company), ("order_id", orderId), tr);
+            await using DbCommand finance = CmdTx(c, "select fs.status,fs.approved_price_snapshot_id,p.id,p.final_total,(select coalesce(sum(pay.amount) filter (where pay.record_type='Payment'),0)-coalesce(sum(pay.amount) filter (where pay.record_type='Reversal'),0) from barang.payments pay where pay.company_id=fs.company_id and pay.order_id=fs.order_id) from barang.order_financial_states fs left join barang.order_price_snapshots p on p.company_id=fs.company_id and p.order_id=fs.order_id and p.is_current and p.is_finalized where fs.company_id=@company and fs.order_id=@order_id", ("company", Company), ("order_id", orderId), tr);
             await using DbDataReader financial = await finance.ExecuteReaderAsync(ct);
             if (!await financial.ReadAsync(ct)) return Result.Failure<object>(Error.BusinessRule("finance.approval.required"));
-            string statusValue = financial.GetString(0); Guid? approvedSnapshot = financial.IsDBNull(1) ? null : financial.GetGuid(1); Guid? currentSnapshot = financial.IsDBNull(2) ? null : financial.GetGuid(2);
+            string statusValue = financial.GetString(0); Guid? approvedSnapshot = financial.IsDBNull(1) ? null : financial.GetGuid(1); Guid? currentSnapshot = financial.IsDBNull(2) ? null : financial.GetGuid(2); decimal finalTotal = financial.IsDBNull(3) ? 0m : financial.GetDecimal(3); decimal netPaid = financial.IsDBNull(4) ? 0m : financial.GetDecimal(4);
             bool accepted = string.Equals(outcome, "Approve", StringComparison.OrdinalIgnoreCase) && string.Equals(statusValue, "Approved", StringComparison.OrdinalIgnoreCase) && approvedSnapshot is Guid approved && approved == currentSnapshot;
             bool rejected = string.Equals(outcome, "Reject", StringComparison.OrdinalIgnoreCase) && string.Equals(statusValue, "Rejected", StringComparison.OrdinalIgnoreCase);
+            // گیت پرداخت: تأیید مالی تنها با تسویه کامل مبلغ اسنپ‌شات جاری (سفارش صفر-تومانی مستثنا)
+            if (accepted && finalTotal > 0m && netPaid < finalTotal) return Result.Failure<object>(Error.BusinessRule("finance.payment.required"));
+            if (rejected) await notifications.PublishBusinessEventInsideTransactionAsync("workflow.finance.rejected", orderId.ToString("N"), "workflow.finance.rejected", new { orderId, taskId = id }, BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove, ct);
             if (!accepted && !rejected) return Result.Failure<object>(Error.BusinessRule("finance.approval.required"));
         }
         if (IsQualityNode(nodeKey))
@@ -125,6 +127,22 @@ public sealed class WorkflowDefinitionRuntime(CoreDbContext db, ITransactionExec
         }
         await using (DbCommand u = CmdTx(c, "update barang.workflow_runtime_tasks set status='Completed',completed_at_utc=@now,completed_by_user_id=@actor,result_json=@result::jsonb,version=version+1 where company_id=@company and id=@id and version=@version", ("now", Now), ("actor", Actor), ("result", resultJson ?? "{}"), ("company", Company), ("id", id), ("version", version), tr)) if (await u.ExecuteNonQueryAsync(ct) != 1) return Result.Failure<object>(Error.Concurrency("workflow.task.concurrency"));
         Guid historyId = await History(c, tr, instance, id, "TaskCompleted", resultJson, ct); await SaveAttachments(c, tr, historyId, instance, id, resultJson, attachments, ct); await CreateNextTasks(c, tr, instance, await VersionForInstance(c, tr, instance, ct), node, ct, outcome); return Result.Success<object>(new { id, status = "Completed" });
+    }
+
+    // از OrderAdministration.CancelAsync داخل تراکنش لغو: نمونه گردش کار و همه تسک‌های باز سفارش لغوشده بسته می‌شوند
+    public async Task<Result> CancelOrderWorkflowInsideTransactionAsync(Guid orderId, string reason, CancellationToken ct)
+    {
+        DbConnection c = db.Database.GetDbConnection(); if (c.State != ConnectionState.Open) await c.OpenAsync(ct); await SetCompany(c, ct); DbTransaction? tr = db.Database.CurrentTransaction?.GetDbTransaction();
+        await using DbCommand find = CmdTx(c, "select id,status from barang.workflow_instances where company_id=@company and order_id=@order and status='Running' for update", ("company", Company), ("order", orderId), tr);
+        Guid? instanceId = null; await using (DbDataReader r = await find.ExecuteReaderAsync(ct)) { if (await r.ReadAsync(ct)) instanceId = r.GetGuid(0); }
+        if (instanceId is null) return Result.Success();
+        await using DbCommand cancelTasks = CmdTx(c, "update barang.workflow_runtime_tasks set status='Cancelled',completed_at_utc=@now,version=version+1 where company_id=@company and workflow_instance_id=@instance and status in ('Open','Claimed')", ("now", Now), ("company", Company), ("instance", instanceId), tr);
+        int cancelled = await cancelTasks.ExecuteNonQueryAsync(ct);
+        await using DbCommand cancelInstance = CmdTx(c, "update barang.workflow_instances set status='Cancelled',current_stage='Cancelled',completed_at_utc=@now,updated_at_utc=@now,version=version+1 where company_id=@company and id=@id", ("now", Now), ("company", Company), ("id", instanceId), tr);
+        await cancelInstance.ExecuteNonQueryAsync(ct);
+        await History(c, tr, instanceId.Value, null, "InstanceCancelled", reason, ct);
+        if (cancelled > 0) await notifications.PublishBusinessEventInsideTransactionAsync("workflow.order.cancelled", orderId.ToString("N"), "workflow.order.cancelled", new { orderId, cancelledTasks = cancelled, reason }, BARANG.Core.Domain.Security.SecurityPermissions.WorkflowTaskClaim, ct);
+        return Result.Success();
     }
 
     public async Task<Result<object>> EligibleTasksAsync(CartableTaskQuery query, CancellationToken ct) => await TaskPage(query, false, ct);

@@ -85,7 +85,11 @@ public static class ManagementDashboardEndpoints
                 production = productionRead ? await db.ProductionJobs.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Production.ProductionJobStatus.Completed && x.Status != Domain.Production.ProductionJobStatus.Failed, ct) : (int?)null,
                 quality = qualityRead ? await db.QCInspections.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Quality.QCInspectionStatus.Approved && x.Status != Domain.Quality.QCInspectionStatus.Rejected, ct) : (int?)null,
                 purchasing = purchasingRead ? await db.PurchaseRequests.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Inventory.PurchaseRequestStatus.Closed && x.Status != Domain.Inventory.PurchaseRequestStatus.Cancelled, ct) + await db.PurchaseOrders.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Inventory.PurchaseOrderStatus.Closed && x.Status != Domain.Inventory.PurchaseOrderStatus.Cancelled, ct) : (int?)null,
-                logistics = logisticsRead ? await db.Shipments.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Logistics.ShipmentStatus.Delivered && x.Status != Domain.Logistics.ShipmentStatus.Returned, ct) : (int?)null
+                logistics = logisticsRead ? await db.Shipments.CountAsync(x => x.CompanyId == companyId && x.Status != Domain.Logistics.ShipmentStatus.Delivered && x.Status != Domain.Logistics.ShipmentStatus.Returned, ct) : (int?)null,
+                // KPIهای ارزشی (مورد ۳۹): فروش دوره، نرخ ضایعات QC، توان عملی تولید
+                revenue = financeRead ? await RevenueInRangeAsync(db, companyId, from, to, ct) : (decimal?)null,
+                qcDefectRate = qualityRead ? await ComputeQcDefectRateAsync(db, companyId, from, to, ct) : (decimal?)null,
+                productionThroughput = productionRead ? await db.ProductionJobs.CountAsync(x => x.CompanyId == companyId && x.Status == Domain.Production.ProductionJobStatus.Completed && x.CompletedAtUtc >= from && x.CompletedAtUtc < to, ct) : (int?)null
             }
         });
         await securityTransaction.CommitAsync(ct);
@@ -101,6 +105,29 @@ public static class ManagementDashboardEndpoints
         var paid = await db.Payments.AsNoTracking().Where(x => x.CompanyId == companyId).GroupBy(x => new { x.CurrencyCode, x.RecordType })
             .Select(g => new { g.Key.CurrencyCode, g.Key.RecordType, Total = g.Sum(x => x.Amount) }).ToListAsync(ct);
         return issued.Select(x => new DashboardReceivableView(x.Currency, x.Total - paid.Where(p => p.CurrencyCode == x.Currency).Sum(p => p.RecordType == PaymentRecordType.Payment ? p.Total : -p.Total))).ToArray();
+    }
+
+    // فروش دوره: جمع FinalTotal اسنپ‌شات‌های نهایی سفارش‌های ثبت‌شده در بازه (بدون لغوشده‌ها)
+    private static async Task<decimal> RevenueInRangeAsync(CoreDbContext db, Guid companyId, DateTimeOffset rangeFrom, DateTimeOffset rangeTo, CancellationToken ct)
+    {
+        DateTimeOffset f = rangeFrom, t = rangeTo;
+        return await (from ps in db.OrderPriceSnapshots.AsNoTracking()
+            join o in db.Orders.AsNoTracking() on ps.OrderId equals o.Id
+            where ps.CompanyId == companyId && ps.IsCurrent && ps.IsFinalized && o.SubmittedAtUtc >= f && o.SubmittedAtUtc < t && o.Status != Domain.Orders.OrderStatus.Cancelled
+            select (decimal?)ps.FinalTotal).SumAsync(ct) ?? 0m;
+    }
+
+    // نرخ ضایعات QC دوره: (ردشده + نیازمند بازتولید) ÷ بازرسی‌شده
+    private static async Task<decimal> ComputeQcDefectRateAsync(CoreDbContext db, Guid companyId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+    {
+        DateTimeOffset rangeFrom = from, rangeTo = to;
+        var rows = await (from d in db.Set<Domain.Quality.QCInspectionDisposition>().AsNoTracking()
+            join i in db.QCInspections.AsNoTracking() on d.InspectionId equals i.Id
+            where d.CompanyId == companyId && i.CreatedAtUtc >= rangeFrom && i.CreatedAtUtc < rangeTo && d.InspectableQuantity > 0
+            select new { d.InspectableQuantity, d.RejectedQuantity, d.ReproductionRequiredQuantity }).ToListAsync(ct);
+        decimal inspected = rows.Sum(x => x.InspectableQuantity);
+        if (inspected <= 0) return 0m;
+        return Math.Round(rows.Sum(x => x.RejectedQuantity + x.ReproductionRequiredQuantity) * 100m / inspected, 1);
     }
 
     private sealed record DashboardStageView(string Stage, int Count);
