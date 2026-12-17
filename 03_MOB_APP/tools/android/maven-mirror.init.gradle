@@ -1,0 +1,54 @@
+// Gradle init script: routes Google's Maven repository (dl.google.com, unreachable on some networks) through a mirror.
+// Usage: gradlew <task> --init-script tools/android/maven-mirror.init.gradle
+import org.gradle.api.Action
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def originalPrefixes = ["https://dl.google.com/dl/android/maven2", "https://maven.google.com"]
+def mirror = "https://maven.aliyun.com/repository/google"
+
+// Applied to every repository handler: the ones that already exist and the ones filled later.
+def swapGoogle = { RepositoryHandler handler ->
+    handler.all { ArtifactRepository repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def address = repo.url.toString()
+            if (originalPrefixes.any { address.startsWith(it) }) {
+                def label = repo.name + "ViaMirror"
+                handler.remove(repo)
+                handler.maven({ MavenArtifactRepository replacement ->
+                    replacement.setName(label)
+                    replacement.setUrl(mirror)
+                } as Action)
+            }
+        }
+    }
+}
+
+// The settings file resolves its own plugins (com.facebook.react.settings) while it runs, so its repositories
+// have to be swapped before that; `all` above then catches the google() entries the script adds itself.
+gradle.beforeSettings { settings -> swapGoogle(settings.pluginManagement.repositories) }
+gradle.settingsEvaluated { settings -> swapGoogle(settings.pluginManagement.repositories) }
+gradle.allprojects { project ->
+    project.buildscript { it.repositories { swapGoogle(delegate) } }
+    project.repositories { swapGoogle(delegate) }
+}
+
+// Gradle cannot download a missing SDK piece itself on such a network either: some libraries name an older
+// Build Tools (36.0.0) than the installed one, so every module builds with the newest Build Tools present.
+def versionKey = { String text -> text.split(/[._-]/).collect { it.isInteger() ? it as int : 0 } }
+def sdkFolder = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+def installedBuildTools = sdkFolder ? new File(sdkFolder, "build-tools").listFiles()
+        ?.findAll { it.directory }
+        ?.collect { it.name }
+        ?.sort { a, b -> versionKey(a) <=> versionKey(b) }
+        ?.last()
+        : null
+if (installedBuildTools != null) {
+    gradle.allprojects { project ->
+        project.plugins.withId("com.android.base") {
+            def components = project.extensions.findByName("androidComponents")
+            components.finalizeDsl { dsl -> dsl.buildToolsVersion = installedBuildTools }
+        }
+    }
+}

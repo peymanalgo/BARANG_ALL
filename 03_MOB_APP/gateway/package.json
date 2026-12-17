@@ -1,0 +1,22 @@
+{
+  "name": "barang-mobile-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile BFF & API Gateway for Peyrang (BARANG) iOS/Android/Web app connecting to erp-barang.ir (94.184.41.49)",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.5",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

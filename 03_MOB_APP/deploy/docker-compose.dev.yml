@@ -1,0 +1,31 @@
+# Developer machine: Core API runs on the host itself (01_CORE/dev-run.ps1), postgres/minio/redis are
+# the containers of 01_CORE/compose.yaml.
+#
+#   cp .env.example .env                                    # API_TARGET_MODE=local, LOCAL_CORE_API_URL=http://host.docker.internal:8080
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Docker Desktop forwards host.docker.internal to the services of the host, so the API started with
+# `--urls http://localhost:8080` is reachable as it is. Only where that does not work (a setup where the
+# containers reach the host through a virtual adapter only) run tools/dev-core-bridge.mjs and set
+# LOCAL_CORE_API_URL to the address it prints.
+#
+# Images come from the MinIO container of the Core project through its Docker network.
+services:
+  gateway:
+    environment:
+      API_TARGET_MODE: local
+      MEDIA_SOURCE_BASE_URL: ${MEDIA_SOURCE_BASE_URL:-http://minio:9000}
+    networks:
+      - default
+      - core
+
+networks:
+  default:
+    # Docker Desktop otherwise picks 172.23.0.0/16, which covers the WSL adapter of the host
+    # (172.23.240.1 here) and makes the Core bridge unreachable from the containers.
+    ipam:
+      config:
+        - subnet: ${MOBILE_SUBNET:-172.30.240.0/24}
+  core:
+    external: true
+    name: ${CORE_NETWORK:-barang-core_default}

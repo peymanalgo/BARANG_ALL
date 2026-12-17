@@ -1,0 +1,14 @@
+// Gradle init script for Windows. CMake names every object file after the full path of its source file, and the
+// sources of this project lie deep enough for the code-generated React Native targets to pass the 260-character
+// path limit of Windows (the build then stops with: ninja: error: ... Filename longer than 260 characters).
+// CMAKE_OBJECT_PATH_MAX makes CMake replace the leading part of such paths with a hash. The limit is set as high
+// as Windows allows (the NDK's ninja refuses more than 260 characters), so that the hashed paths still fit.
+// tools/build-android.mjs adds this script on Windows.
+gradle.allprojects { project ->
+    project.plugins.withId("com.android.base") {
+        def components = project.extensions.findByName("androidComponents")
+        components.onVariants(components.selector().all()) { variant ->
+            variant.externalNativeBuild?.arguments?.add("-DCMAKE_OBJECT_PATH_MAX=258")
+        }
+    }
+}

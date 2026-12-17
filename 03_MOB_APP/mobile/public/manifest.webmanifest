@@ -1,0 +1,21 @@
+{
+  "name": "پی‌رنگ خان — اپلیکیشن فروشگاه طرح‌های چاپی",
+  "short_name": "پی‌رنگ",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#f97316",
+  "background_color": "#faf7f2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "کاتالوگ طرح‌ها", "url": "/catalog" },
+    { "name": "استودیو طراحی", "url": "/studio" },
+    { "name": "سفارش‌های من", "url": "/account/orders" }
+  ]
+}

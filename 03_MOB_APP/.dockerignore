@@ -1,0 +1,17 @@
+# Build context of deploy/web.Dockerfile is this folder (03_MOB_APP).
+.git
+**/node_modules
+mobile/dist
+mobile/dist-*
+mobile/.expo
+mobile/ios
+mobile/android
+mobile/web-build
+mobile/.claude
+gateway/dist
+gateway/node_modules
+deploy/.env
+keystores
+dist
+*.log
+tools/i18n-missing.json

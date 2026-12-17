@@ -1,0 +1,13 @@
+node_modules/
+gateway/dist/
+.env
+.env.*
+!.env.example
+*.log
+docker-compose.override.y*ml
+mobile/dist-*/
+# built APKs (dist/) and the signing key with its password (keystores/): keep the key in a private backup
+dist/
+keystores/
+# report written by tools/check-i18n-keys.mjs --dump
+tools/i18n-missing.json

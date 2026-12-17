@@ -1,0 +1,269 @@
+{
+  "license": "SIL Open Font License 1.1",
+  "fonts": [
+    {
+      "family": "BarangStore-Arabic",
+      "file": "barangstore-arabic-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/noto-sans-arabic"
+    },
+    {
+      "family": "BarangStore-Arabic",
+      "file": "barangstore-arabic-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/noto-sans-arabic"
+    },
+    {
+      "family": "BarangStore-Latin",
+      "file": "barangstore-latin-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/inter"
+    },
+    {
+      "family": "BarangStore-Latin",
+      "file": "barangstore-latin-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/inter"
+    },
+    {
+      "family": "WD Vazirmatn",
+      "file": "wd-vazirmatn-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/vazirmatn"
+    },
+    {
+      "family": "WD Lalezar",
+      "file": "wd-lalezar-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/lalezar"
+    },
+    {
+      "family": "WD Markazi Text",
+      "file": "wd-markazi-text-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/markazi-text"
+    },
+    {
+      "family": "WD Amiri",
+      "file": "wd-amiri-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/amiri"
+    },
+    {
+      "family": "WD Cairo",
+      "file": "wd-cairo-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/cairo"
+    },
+    {
+      "family": "WD Tajawal",
+      "file": "wd-tajawal-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/tajawal"
+    },
+    {
+      "family": "WD Almarai",
+      "file": "wd-almarai-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/almarai"
+    },
+    {
+      "family": "WD Noto Naskh",
+      "file": "wd-noto-naskh-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/noto-naskh-arabic"
+    },
+    {
+      "family": "WD Noto Kufi",
+      "file": "wd-noto-kufi-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/noto-kufi-arabic"
+    },
+    {
+      "family": "WD Nastaliq",
+      "file": "wd-nastaliq-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/noto-nastaliq-urdu"
+    },
+    {
+      "family": "WD Scheherazade",
+      "file": "wd-scheherazade-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/scheherazade-new"
+    },
+    {
+      "family": "WD Changa",
+      "file": "wd-changa-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/changa"
+    },
+    {
+      "family": "WD El Messiri",
+      "file": "wd-el-messiri-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/el-messiri"
+    },
+    {
+      "family": "WD Reem Kufi",
+      "file": "wd-reem-kufi-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/reem-kufi"
+    },
+    {
+      "family": "WD Mada",
+      "file": "wd-mada-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/mada"
+    },
+    {
+      "family": "WD Aref Ruqaa",
+      "file": "wd-aref-ruqaa-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/aref-ruqaa"
+    },
+    {
+      "family": "WD Katibeh",
+      "file": "wd-katibeh-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/katibeh"
+    },
+    {
+      "family": "WD Gulzar",
+      "file": "wd-gulzar-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/gulzar"
+    },
+    {
+      "family": "WD Mirza",
+      "file": "wd-mirza-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/mirza"
+    },
+    {
+      "family": "WD Kufam",
+      "file": "wd-kufam-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/kufam"
+    },
+    {
+      "family": "WD Inter",
+      "file": "wd-inter-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/inter"
+    },
+    {
+      "family": "WD Oswald",
+      "file": "wd-oswald-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/oswald"
+    },
+    {
+      "family": "WD Playfair Display",
+      "file": "wd-playfair-display-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/playfair-display"
+    },
+    {
+      "family": "WD Roboto",
+      "file": "wd-roboto-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/roboto"
+    },
+    {
+      "family": "WD Open Sans",
+      "file": "wd-open-sans-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/open-sans"
+    },
+    {
+      "family": "WD Lato",
+      "file": "wd-lato-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/lato"
+    },
+    {
+      "family": "WD Montserrat",
+      "file": "wd-montserrat-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/montserrat"
+    },
+    {
+      "family": "WD Poppins",
+      "file": "wd-poppins-600.ttf",
+      "weight": 600,
+      "package": "@expo-google-fonts/poppins"
+    },
+    {
+      "family": "WD Raleway",
+      "file": "wd-raleway-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/raleway"
+    },
+    {
+      "family": "WD Nunito",
+      "file": "wd-nunito-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/nunito"
+    },
+    {
+      "family": "WD Work Sans",
+      "file": "wd-work-sans-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/work-sans"
+    },
+    {
+      "family": "WD Rubik",
+      "file": "wd-rubik-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/rubik"
+    },
+    {
+      "family": "WD Quicksand",
+      "file": "wd-quicksand-700.ttf",
+      "weight": 700,
+      "package": "@expo-google-fonts/quicksand"
+    },
+    {
+      "family": "WD Merriweather",
+      "file": "wd-merriweather-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/merriweather"
+    },
+    {
+      "family": "WD PT Serif",
+      "file": "wd-pt-serif-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/pt-serif"
+    },
+    {
+      "family": "WD EB Garamond",
+      "file": "wd-eb-garamond-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/eb-garamond"
+    },
+    {
+      "family": "WD Bebas Neue",
+      "file": "wd-bebas-neue-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/bebas-neue"
+    },
+    {
+      "family": "WD Anton",
+      "file": "wd-anton-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/anton"
+    },
+    {
+      "family": "WD Archivo Black",
+      "file": "wd-archivo-black-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/archivo-black"
+    },
+    {
+      "family": "WD Pacifico",
+      "file": "wd-pacifico-400.ttf",
+      "weight": 400,
+      "package": "@expo-google-fonts/pacifico"
+    }
+  ]
+}

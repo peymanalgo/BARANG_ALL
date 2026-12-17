@@ -1,0 +1,21 @@
+# VPS override: Core API already runs there with 01_CORE/compose.yaml (project "barang-core").
+#
+#   cd deploy && cp .env.example .env && nano .env
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+#
+# The gateway then talks to the Core container directly (no trip through the public address) and fetches
+# media from the MinIO container.
+services:
+  gateway:
+    environment:
+      API_TARGET_MODE: local
+      LOCAL_CORE_API_URL: ${LOCAL_CORE_API_URL:-http://api:8080}
+      MEDIA_SOURCE_BASE_URL: ${MEDIA_SOURCE_BASE_URL:-http://minio:9000}
+    networks:
+      - default
+      - core
+
+networks:
+  core:
+    external: true
+    name: ${CORE_NETWORK:-barang-core_default}
