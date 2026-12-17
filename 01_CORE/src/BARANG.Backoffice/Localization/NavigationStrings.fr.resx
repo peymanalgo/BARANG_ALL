@@ -57,7 +57,6 @@
   <data name="Nav_Reference_production"><value>Design, Print &amp; Heat Press Reference Data</value></data>
   <data name="Nav_Reference_quality"><value>Quality Control &amp; Reproduction Reference Data</value></data>
   <data name="Nav_Reference_logistics"><value>Packaging, Shipping &amp; Delivery Reference Data</value></data>
-  <data name="Nav_Reference_workflow"><value>Inbox &amp; Workflow Reference Data</value></data>
   <data name="Nav_SystemManagement"><value>System Management</value></data>
   <data name="Nav_Reference_suppliers"><value>Supplier Reference Data</value></data>
   <data name="Nav_Reference_equipment"><value>Equipment Reference Data</value></data>

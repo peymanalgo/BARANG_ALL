@@ -143,7 +143,6 @@
 <data name="Nav_Reference_production" xml:space="preserve"><value>البيانات المرجعية للتصميم والطباعة والكبس الحراري</value></data>
 <data name="Nav_Reference_quality" xml:space="preserve"><value>البيانات المرجعية للجودة وإعادة الإنتاج</value></data>
 <data name="Nav_Reference_logistics" xml:space="preserve"><value>البيانات المرجعية للتغليف والشحن والتسليم</value></data>
-<data name="Nav_Reference_workflow" xml:space="preserve"><value>البيانات المرجعية للمهام وسير العمل</value></data>
 <data name="Nav_SystemManagement" xml:space="preserve"><value>إدارة النظام</value></data>
 <data name="Nav_Reference_suppliers" xml:space="preserve"><value>البيانات المرجعية للموردين</value></data>
 <data name="Nav_Reference_equipment" xml:space="preserve"><value>البيانات المرجعية للمعدات</value></data>

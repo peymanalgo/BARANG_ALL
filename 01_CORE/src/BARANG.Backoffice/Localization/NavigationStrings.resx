@@ -143,7 +143,6 @@
 <data name="Nav_Reference_production" xml:space="preserve"><value>داده‌های پایه طراحی و چاپ و پرس</value></data>
 <data name="Nav_Reference_quality" xml:space="preserve"><value>داده‌های پایه کنترل کیفی و بازتولید</value></data>
 <data name="Nav_Reference_logistics" xml:space="preserve"><value>داده‌های پایه بسته‌بندی و ارسال و تحویل</value></data>
-<data name="Nav_Reference_workflow" xml:space="preserve"><value>داده‌های پایه کارتابل و گردش کار</value></data>
 <data name="Nav_SystemManagement" xml:space="preserve"><value>مدیریت سیستم</value></data>
 <data name="Nav_Reference_suppliers" xml:space="preserve"><value>داده‌های پایه تأمین‌کنندگان</value></data>
 <data name="Nav_Reference_equipment" xml:space="preserve"><value>داده‌های پایه تجهیزات</value></data>

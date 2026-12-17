@@ -45,8 +45,8 @@ public static class ModuleCatalog
             Item("Nav_Reference_equipment","/master/reference-data/equipment","lookup.read"),
             Item("Nav_Reference_production","/master/reference-data/production","lookup.read"),
             Item("Nav_Reference_quality","/master/reference-data/quality","lookup.read"),
-            Item("Nav_Reference_logistics","/master/reference-data/logistics","lookup.read"),
-            Item("Nav_Reference_workflow","/master/reference-data/workflow","lookup.read")),
+            Item("Nav_Reference_logistics","/master/reference-data/logistics","lookup.read")),
+
         Group("Nav_SystemManagement","shield",
                 Item("Nav_OrganizationalChart","/master/organization-chart","organization.unit.manage"),
                 Item("Nav_Persons","/master/persons","organization.unit.manage"),

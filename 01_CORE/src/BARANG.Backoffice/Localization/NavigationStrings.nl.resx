@@ -56,7 +56,6 @@
   <data name="Nav_Reference_production"><value>Referentiegegevens ontwerp, druk &amp;amp; heatpress</value></data>
   <data name="Nav_Reference_quality"><value>Referentiegegevens kwaliteitscontrole &amp;amp; reproductie</value></data>
   <data name="Nav_Reference_logistics"><value>Referentiegegevens verpakking, verzending &amp;amp; levering</value></data>
-  <data name="Nav_Reference_workflow"><value>Referentiegegevens inbox &amp;amp; werkstroom</value></data>
   <data name="Nav_SystemManagement"><value>Systeembeheer</value></data>
   <data name="Nav_Reference_suppliers"><value>Referentiegegevens leveranciers</value></data>
   <data name="Nav_Reference_equipment"><value>Referentiegegevens apparatuur</value></data>

@@ -56,7 +56,6 @@
   <data name="Nav_Reference_production"><value>Dados de referência de design, impressão &amp;amp; prensa térmica</value></data>
   <data name="Nav_Reference_quality"><value>Dados de referência de controle de qualidade &amp;amp; reprodução</value></data>
   <data name="Nav_Reference_logistics"><value>Dados de referência de embalagem, envio &amp;amp; entrega</value></data>
-  <data name="Nav_Reference_workflow"><value>Dados de referência de caixa de entrada &amp;amp; fluxo de trabalho</value></data>
   <data name="Nav_SystemManagement"><value>Gestão do sistema</value></data>
   <data name="Nav_Reference_suppliers"><value>Dados de referência de fornecedores</value></data>
   <data name="Nav_Reference_equipment"><value>Dados de referência de equipamentos</value></data>

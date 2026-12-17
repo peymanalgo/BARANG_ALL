@@ -56,7 +56,6 @@
   <data name="Nav_Reference_production"><value>Design-, Druck- &amp;amp; Thermopress-Referenzdaten</value></data>
   <data name="Nav_Reference_quality"><value>Qualitätskontroll- &amp;amp; Reproduktions-Referenzdaten</value></data>
   <data name="Nav_Reference_logistics"><value>Verpackungs-, Versand- &amp;amp; Liefer-Referenzdaten</value></data>
-  <data name="Nav_Reference_workflow"><value>Posteingangs- &amp;amp; Workflow-Referenzdaten</value></data>
   <data name="Nav_SystemManagement"><value>Systemverwaltung</value></data>
   <data name="Nav_Reference_suppliers"><value>Lieferanten-Referenzdaten</value></data>
   <data name="Nav_Reference_equipment"><value>Ausstattungs-Referenzdaten</value></data>

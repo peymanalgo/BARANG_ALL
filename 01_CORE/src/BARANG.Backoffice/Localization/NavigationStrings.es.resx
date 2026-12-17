@@ -160,9 +160,6 @@
   <data name="Nav_Reference_logistics" xml:space="preserve">
     <value>Datos maestros de embalaje, envío y entrega</value>
   </data>
-  <data name="Nav_Reference_workflow" xml:space="preserve">
-    <value>Datos maestros de bandeja y flujo de trabajo</value>
-  </data>
   <data name="Nav_SystemManagement" xml:space="preserve">
     <value>Gestión del sistema</value>
   </data>
