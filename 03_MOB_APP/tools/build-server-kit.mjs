@@ -32,6 +32,7 @@ const DEPLOY_FILES = [
   "nginx-ip-http.snippet.conf",
   "nginx-vps.snippet.conf",
   "VPS-PROMPT-FA.md",
+  "VPS-UPDATE-GATEWAY-FA.md",
   "web.Dockerfile",
 ];
 

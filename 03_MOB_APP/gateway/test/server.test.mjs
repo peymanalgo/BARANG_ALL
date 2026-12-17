@@ -66,6 +66,11 @@ before(async () => {
 
   // Stands in for the Core API: answers the paths of the tests and reports the request it received.
   core = http.createServer(async (request, response) => {
+    // As Core outside development (CompanyContextMiddleware): a request that names a company (X-Company-ID)
+    // without a session is refused; public endpoints answer for the public company of the deployment instead.
+    if (request.headers["x-company-id"] && !request.headers.authorization) {
+      return json(response, 401, { status: 401, code: "security.authentication.required", title: "Authentication required" });
+    }
     const body = await readBody(request);
     const received = { method: request.method, url: request.url, headers: request.headers, body: body.toString("utf8") };
     const route = request.url.split("?")[0];
@@ -182,19 +187,36 @@ test("fetches media from the configured source and refuses what it is not allowe
   }
 });
 
-test("adds the company of the deployment when the request has none and passes the session on", async () => {
-  const byDefault = await (await fetch(`${base()}/api/v1/echo`)).json();
-  assert.equal(byDefault.headers["x-company-id"], COMPANY_ID);
+test("lets requests without a session through: no company is named for them", async () => {
+  // The app sends X-Company-ID on every request; Core outside development refuses it without a session
+  const withHeader = await fetch(`${base()}/api/v1/public/catalog`, { headers: { "X-Company-ID": COMPANY_ID } });
+  assert.equal(withHeader.status, 200);
+  assert.equal((await withHeader.json()).images.length, Object.keys(IMAGES).length);
 
-  const own = await (
+  const plain = await (await fetch(`${base()}/api/v1/echo`)).json();
+  assert.equal(plain.headers["x-company-id"], undefined);
+});
+
+test("names the company of the client only for a request with a session", async () => {
+  const signedIn = await (
     await fetch(`${base()}/api/v1/echo`, {
-      headers: { "X-Company-ID": "other-company", Authorization: "Bearer token-1", "Idempotency-Key": "key-1", "Accept-Language": "fa" },
+      headers: { "X-Company-ID": COMPANY_ID, Authorization: "Bearer token-1", "Idempotency-Key": "key-1", "Accept-Language": "fa" },
     })
   ).json();
-  assert.equal(own.headers["x-company-id"], "other-company");
-  assert.equal(own.headers.authorization, "Bearer token-1");
-  assert.equal(own.headers["idempotency-key"], "key-1");
-  assert.equal(own.headers["accept-language"], "fa");
+  assert.equal(signedIn.headers["x-company-id"], COMPANY_ID);
+  assert.equal(signedIn.headers.authorization, "Bearer token-1");
+  assert.equal(signedIn.headers["idempotency-key"], "key-1");
+  assert.equal(signedIn.headers["accept-language"], "fa");
+
+  // Nothing is added on behalf of the deployment: Core reads the company of a session from its token
+  const withoutCompany = await (await fetch(`${base()}/api/v1/echo`, { headers: { Authorization: "Bearer token-1" } })).json();
+  assert.equal(withoutCompany.headers["x-company-id"], undefined);
+});
+
+test("probes Core without naming a company", async () => {
+  const status = await (await fetch(`${base()}/gateway/status`)).json();
+  assert.equal(status.probes.localCore.apiReady, true);
+  assert.equal(status.activeUpstream, `http://127.0.0.1:${corePort}`);
 });
 
 test("carries the body byte-for-byte and keeps the path and query", async () => {

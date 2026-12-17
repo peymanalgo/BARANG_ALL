@@ -1,5 +1,7 @@
 # اتصال اپلیکیشن موبایل پی‌رنگ به سرور (erp-barang.ir / 94.184.41.49)
 
+> این سند برای **نصب اولیه** روی یک سرور تازه است. اگر گیت‌وی از قبل روی سرور نصب شده و فقط باید به‌روز شود، به‌جای این سند از `deploy/VPS-UPDATE-GATEWAY-FA.md` استفاده کنید.
+
 شما روی یک **VPS ویندوزی** (Windows Server) کار می‌کنید که روی آن سایت ERP «پی‌رنگ» (BARANG) با Core API بالاست. هدف این است که **اپلیکیشن اندروید/آی‌اواس پی‌رنگ از اینترنت بتواند به Core API برسد.** امروز نمی‌رسد، چون nginx سرور مسیر `/api/` را به هیچ جایی نمی‌فرستد.
 
 هر مرحله را به ترتیب انجام بدهید، در پایان هر مرحله نتیجهٔ بررسی همان مرحله را ذکر کنید، و اگر به موردی رسیدید که با واقعیت سرور نمی‌خواند، مطابق «قواعد» عمل کنید (توقف و گزارش، نه تغییرات خارج از حدود این کار).
@@ -77,9 +79,10 @@ Set-Location C:\BARANG\barang-mobile-server-kit
 # Core API
 curl.exe -s -m 5 http://127.0.0.1:8080/health
 #   انتظار: Healthy     (خالی/خطا یعنی Core جای دیگری است -> جدول تصمیم)
-curl.exe -s -m 10 -H "X-Company-ID: 42f0e459-6095-45bb-aa13-f38126d91d9c" "http://127.0.0.1:8080/api/v1/public/site/settings"
+curl.exe -s -m 10 "http://127.0.0.1:8080/api/v1/public/site/settings"
 #   انتظار: JSON (با siteNameFa)     404 خالی از Kestrel یعنی Core سرور قدیمی‌تر از اپ است -> بخش ۹
-curl.exe -s -m 15 -H "X-Company-ID: 42f0e459-6095-45bb-aa13-f38126d91d9c" "http://127.0.0.1:8080/api/v1/public/catalog?pageSize=1&culture=fa" |
+#   (بدون هدر X-Company-ID بگیرید: Core در Production درخواست بی‌توکن با آن هدر را با 401 رد می‌کند؛ این طبیعی است)
+curl.exe -s -m 15 "http://127.0.0.1:8080/api/v1/public/catalog?pageSize=1&culture=fa" |
   Select-String -Pattern 'https?://[^"]+/barang-public' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -Unique -First 3
 #   میزبانِ آدرس تصاویری که Core برمی‌گرداند را یادداشت کنید (معمولاً 127.0.0.1:9000 یا localhost:9000)
 
@@ -236,7 +239,7 @@ powershell -ExecutionPolicy Bypass -File .\check-public-api.ps1
 
 ### پیوست — نکته‌ها برای عیب‌یابی
 
-- **۴۰۴ صفحهٔ HTML از nginx** = location اضافه نشده یا reload نشده. **۴۰۴ خالی از Kestrel** = درخواست به Core رسیده ولی این مسیر را ندارد (Core قدیمی). **۵۰۲ صفحهٔ HTML** = nginx به 8090 می‌فرستد ولی گیت‌وی بالا نیست (تسک/کانتینر) یا پورت `proxy_pass` فرق دارد. **۵۰۲ JSON با `gateway.upstream_unreachable`** = گیت‌وی بالا است ولی به Core نمی‌رسد (`-CoreApiUrl`/`LOCAL_CORE_API_URL`).
+- **۴۰۴ صفحهٔ HTML از nginx** = location اضافه نشده یا reload نشده. **۴۰۴ خالی از Kestrel** = درخواست به Core رسیده ولی این مسیر را ندارد (Core قدیمی). **۴۰۱ با `security.authentication.required` روی مسیر عمومی** = درخواست بی‌توکن با هدر `X-Company-ID` به Core رسیده (گیت‌وی قدیمی؛ اصلاحش در `VPS-UPDATE-GATEWAY-FA.md`). **۵۰۲ صفحهٔ HTML** = nginx به 8090 می‌فرستد ولی گیت‌وی بالا نیست (تسک/کانتینر) یا پورت `proxy_pass` فرق دارد. **۵۰۲ JSON با `gateway.upstream_unreachable`** = گیت‌وی بالا است ولی به Core نمی‌رسد (`-CoreApiUrl`/`LOCAL_CORE_API_URL`).
 - **۴۲۹** = محدودیت نرخ Core (`RateLimits:*PerMinute` در محیط Core؛ بین همهٔ کاربران مشترک است). اگر دیدید، فقط گزارش بدهید.
 - مسیرهایی که اپ (بدون لاگین) صدا می‌زند و باید روی Core موجود باشند: `/api/v1/public/site/settings`، `/api/v1/public/site/menu`، `/api/v1/public/site/footer`، `/api/v1/public/site/blog`، `/api/v1/public/catalog`، `/api/v1/public/catalog/categories`، `/api/v1/public/wizard/config`، `/api/v1/public/features/store`؛ با لاگین: `/api/v1/auth/*`، `/api/v1/client/*`، `/api/v1/notifications/*`.
 - تصاویر: اگر در پاسخ کاتالوگ آدرس تصویر `/media-proxy?u=` نبود و به جای آن `http://127.0.0.1:9000/...` یا آدرس میزبان دیگری بود، یعنی بازنویسی انجام نشده: `-MediaRewriteHosts` (راه B) یا `MEDIA_REWRITE_HOSTS` در `.env` (راه A) را با میزبان همان آدرس تنظیم کنید و گیت‌وی را دوباره نصب/راه‌اندازی کنید.

@@ -69,6 +69,12 @@ function Describe-Api($Result) {
             if ($Result.Text.TrimStart().StartsWith("{")) { return "answers JSON." }
             return "answers 200 but not with JSON$($servedBy): another site catches /api/ - the location was not added, or nginx was not reloaded."
         }
+        "401" {
+            if ($Result.Text -like "*security.authentication.required*") {
+                return "401 from Core (security.authentication.required): the request names a company (X-Company-ID) without a session. Outside development Core refuses that - the gateway has to pass the header on only next to a session (update the gateway)."
+            }
+            return "401$($servedBy): this route needs a session."
+        }
         "404" {
             if ($Result.Server -like "nginx*") { return "404 from nginx (HTML page): /api/ is not forwarded yet - the locations of deploy/nginx-gateway.snippet.conf are missing in the HTTPS server block." }
             if ($Result.Server -like "Kestrel*") { return "404 from Core itself (empty body): /api/ reaches Core, but the Core on this server does not know the route - it is older than the app; update Core from the repository." }
@@ -149,20 +155,26 @@ if ($api.Code -eq "200") {
     $me = Get-Url ("{0}/api/v1/auth/me" -f $base)
     Report "Sign-in endpoints reach Core" ($me.Code -eq "401") ("{0}/api/v1/auth/me without a token -> HTTP {1} (401 expected)." -f $base, $me.Code)
 
+    # An image of the catalog the way a phone loads it: through /media-proxy, or straight from the storage address
+    # Core writes when that is a public one (a deployment that serves /barang-public/ on its own domain).
     $catalog = Get-Url ("{0}/api/v1/public/catalog?pageSize=3&culture=fa" -f $base)
-    $proxied = [regex]::Match($catalog.Text, 'https?://[^"\s\\]+/media-proxy\?u=[^"\s\\]+')
     $loopback = [regex]::Match($catalog.Text, 'https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/barang-public/[^"\s\\]+')
-    if ($proxied.Success) {
+    $proxied = [regex]::Match($catalog.Text, 'https?://[^"\s\\]+/media-proxy\?u=[^"\s\\]+')
+    $public = [regex]::Match($catalog.Text, 'https?://(?!(?:127\.0\.0\.1|localhost)[:/"\s\\])[^"\s\\]+/barang-public/[^"\s\\]+')
+    if ($loopback.Success) {
+        Report "Images of the catalog" $false ("Core returns a loopback address that was not rewritten ({0}...): no phone can load it - the answer did not come through the gateway." -f $loopback.Value.Substring(0, [Math]::Min(60, $loopback.Value.Length)))
+    } elseif ($proxied.Success) {
         $image = Get-Url $proxied.Value
-        Report "Images through the gateway" ($image.Code -eq "200" -and $image.Type -notlike "text/html*") ("{0}... -> HTTP {1} ({2})." -f $proxied.Value.Substring(0, [Math]::Min(60, $proxied.Value.Length)), $image.Code, $image.Type)
-    } elseif ($loopback.Success) {
-        Report "Images through the gateway" $false ("Core returns a loopback address that was not rewritten ({0}...): the response did not come through the gateway." -f $loopback.Value.Substring(0, [Math]::Min(60, $loopback.Value.Length)))
+        Report "Images of the catalog" ($image.Code -eq "200" -and $image.Type -notlike "text/html*") ("{0}... -> HTTP {1} ({2}), served through /media-proxy." -f $proxied.Value.Substring(0, [Math]::Min(60, $proxied.Value.Length)), $image.Code, $image.Type)
+    } elseif ($public.Success) {
+        $image = Get-Url $public.Value
+        Report "Images of the catalog" ($image.Code -eq "200" -and $image.Type -notlike "text/html*") ("{0}... -> HTTP {1} ({2}), served by the domain itself." -f $public.Value.Substring(0, [Math]::Min(60, $public.Value.Length)), $image.Code, $image.Type)
     } else {
-        Report "Images through the gateway" $false "no image address found in the catalog answer; check /media-proxy by hand." $false
+        Report "Images of the catalog" $false "no image address found in the catalog answer (HTTP $($catalog.Code)); check one by hand." $false
     }
 } else {
     Report "Sign-in endpoints reach Core" $false "skipped: the API does not answer on the domain yet." $false
-    Report "Images through the gateway" $false "skipped: the API does not answer on the domain yet." $false
+    Report "Images of the catalog" $false "skipped: the API does not answer on the domain yet." $false
 }
 
 Write-Host ""

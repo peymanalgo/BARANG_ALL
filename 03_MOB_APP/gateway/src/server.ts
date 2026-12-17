@@ -11,6 +11,8 @@ const HOST = process.env.HOST || "0.0.0.0";
 const ERP_PRIMARY_URL = (process.env.ERP_PRIMARY_URL || "https://erp-barang.ir").replace(/\/+$/, "");
 const ERP_FALLBACK_IP_URL = (process.env.ERP_FALLBACK_IP_URL || "https://94.184.41.49").replace(/\/+$/, "");
 const LOCAL_CORE_API_URL = (process.env.LOCAL_CORE_API_URL || "http://host.docker.internal:8080").replace(/\/+$/, "");
+// The company the deployment serves - reported by /health, and what the web build is built for. It is not sent
+// to Core: a request without a session must not name a company, and a session carries its own.
 const DEFAULT_COMPANY_ID = process.env.DEFAULT_COMPANY_ID || "42f0e459-6095-45bb-aa13-f38126d91d9c";
 const API_TARGET_MODE = (process.env.API_TARGET_MODE || "auto").toLowerCase(); // auto | vps | vps-ip | local
 const PROBE_PATH = "/api/v1/public/features/store";
@@ -132,13 +134,8 @@ export interface ProbeResult {
 async function probeTarget(baseUrl: string): Promise<ProbeResult> {
   const started = Date.now();
   try {
-    const res = await rawHttpRequest(
-      `${baseUrl}${PROBE_PATH}`,
-      "GET",
-      { "x-company-id": DEFAULT_COMPANY_ID, accept: "application/json" },
-      undefined,
-      4000
-    );
+    // No company named: Core would refuse the probe outside development, and the route is public anyway
+    const res = await rawHttpRequest(`${baseUrl}${PROBE_PATH}`, "GET", { accept: "application/json" }, undefined, 4000);
     const contentType = String(res.headers["content-type"] || "");
     return {
       url: baseUrl,
@@ -317,7 +314,11 @@ app.all("/api/*", async (req: Request, res: Response) => {
     const val = req.header(key);
     if (val) forwardHeaders[key] = val;
   }
-  forwardHeaders["x-company-id"] = req.header("x-company-id") || DEFAULT_COMPANY_ID;
+  // Core outside development refuses a request that names a company without a session (401): public endpoints
+  // answer for the public company of the deployment, a customer belongs to the company of the token. The app sends
+  // the header with every request, so it is passed on only next to a session.
+  const companyId = req.header("x-company-id");
+  if (companyId && forwardHeaders.authorization) forwardHeaders["x-company-id"] = companyId;
 
   const rawBody = Buffer.isBuffer(req.body) ? req.body : undefined;
   if (rawBody && rawBody.length > 0) forwardHeaders["content-length"] = String(rawBody.length);
