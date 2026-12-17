@@ -62,7 +62,7 @@ public sealed class SiteContext(CoreApiClient core)
                         _ => null,
                     };
                     widgets.Add(new FooterWidgetLink(
-                        x.TryGetProperty("columnIndex", out JsonElement ci) ? ci.GetInt32() : 1,
+                        x.TryGetProperty("columnIndex", out JsonElement ci) && ci.ValueKind == JsonValueKind.Number ? ci.GetInt32() : 1,
                         type,
                         type == "page" && pageSlug is { Length: > 0 } ? null : PickOrNull(x, "titleFa", "titleEn", "titleAr", "titleEs", c),
                         PickTextOrNull(x, c), TextOrNull(x, "html"), TextOrNull(x, "imageUrl"), href, pageSlug));

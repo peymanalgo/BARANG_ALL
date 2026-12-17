@@ -55,7 +55,7 @@ public sealed class AddressesModel(CoreApiClient core, CustomerContext customers
                     x.TryGetProperty("recipientName", out JsonElement rn) ? rn.GetString() : null,
                     x.TryGetProperty("recipientMobile", out JsonElement rm) ? rm.GetString() : null,
                     x.TryGetProperty("isDefault", out JsonElement df) && df.ValueKind == JsonValueKind.True,
-                    x.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long ver) ? ver : 0)).ToList();
+                    x.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long ver) ? ver : 0)).ToList();
         }
         if (ReauthGuard() is { } r) return r;
         return Page();

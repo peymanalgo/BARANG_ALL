@@ -116,7 +116,7 @@ public sealed class IndexModel(CoreApiClient core, CustomerContext customers, Si
 
             if (ordersTask.Result is JsonElement o)
             {
-                OrderCount = o.TryGetProperty("totalCount", out JsonElement t) && t.TryGetInt64(out long orderTotal) ? orderTotal : 0;
+                OrderCount = o.TryGetProperty("totalCount", out JsonElement t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out long orderTotal) ? orderTotal : 0;
                 if (o.TryGetProperty("items", out JsonElement oi) && oi.ValueKind == JsonValueKind.Array)
                 {
                     List<RecentOrder> recent = [];
@@ -149,7 +149,7 @@ public sealed class IndexModel(CoreApiClient core, CustomerContext customers, Si
             if (walletTask.Result is JsonElement w && w.ValueKind == JsonValueKind.Object)
             {
                 Wallet = new WalletSummary(
-                    w.TryGetProperty("balance", out JsonElement b) && b.TryGetDecimal(out decimal bal) ? bal : 0,
+                    w.TryGetProperty("balance", out JsonElement b) && b.ValueKind == JsonValueKind.Number && b.TryGetDecimal(out decimal bal) ? bal : 0,
                     w.TryGetProperty("currencyCode", out JsonElement cur) ? cur.GetString() ?? "IRR" : "IRR");
             }
 
@@ -163,8 +163,8 @@ public sealed class IndexModel(CoreApiClient core, CustomerContext customers, Si
             if (referralTask.Result is JsonElement rf && rf.ValueKind == JsonValueKind.Object)
             {
                 ReferralCode = rf.TryGetProperty("code", out JsonElement rcode) ? rcode.GetString() : null;
-                InvitedCount = rf.TryGetProperty("invitedCount", out JsonElement ric) && ric.TryGetInt32(out int invited) ? invited : 0;
-                ReferralEarned = rf.TryGetProperty("totalEarned", out JsonElement rte) && rte.TryGetDecimal(out decimal earned) ? earned : 0;
+                InvitedCount = rf.TryGetProperty("invitedCount", out JsonElement ric) && ric.ValueKind == JsonValueKind.Number && ric.TryGetInt32(out int invited) ? invited : 0;
+                ReferralEarned = rf.TryGetProperty("totalEarned", out JsonElement rte) && rte.ValueKind == JsonValueKind.Number && rte.TryGetDecimal(out decimal earned) ? earned : 0;
             }
 
             if (offersTask.Result is JsonElement of && of.TryGetProperty("items", out JsonElement oi2) && oi2.ValueKind == JsonValueKind.Array)
@@ -174,7 +174,7 @@ public sealed class IndexModel(CoreApiClient core, CustomerContext customers, Si
                     x.TryGetProperty("id", out JsonElement oid) && Guid.TryParse(oid.GetString(), out Guid og) ? og : Guid.Empty,
                     x.TryGetProperty("title", out JsonElement ot) ? ot.GetString() ?? "" : "",
                     x.TryGetProperty("categoryName", out JsonElement ocn) ? ocn.GetString() : null,
-                    x.TryGetProperty("fromPrice", out JsonElement ofp) && ofp.TryGetDecimal(out decimal ofpd) ? ofpd : (decimal?)null,
+                    x.TryGetProperty("fromPrice", out JsonElement ofp) && ofp.ValueKind == JsonValueKind.Number && ofp.TryGetDecimal(out decimal ofpd) ? ofpd : (decimal?)null,
                     x.TryGetProperty("thumbnailUrl", out JsonElement oth) ? oth.GetString() : null)).ToList();
                 Offers = pool.OrderBy(_ => rnd.Next()).Take(4).ToList();
             }
@@ -191,7 +191,7 @@ public sealed class IndexModel(CoreApiClient core, CustomerContext customers, Si
                 x.TryGetProperty("id", out JsonElement oid) && Guid.TryParse(oid.GetString(), out Guid og) ? og : Guid.Empty,
                 x.TryGetProperty("title", out JsonElement ot) ? ot.GetString() ?? "" : "",
                 x.TryGetProperty("categoryName", out JsonElement ocn) ? ocn.GetString() : null,
-                x.TryGetProperty("fromPrice", out JsonElement ofp) && ofp.TryGetDecimal(out decimal ofpd) ? ofpd : (decimal?)null,
+                x.TryGetProperty("fromPrice", out JsonElement ofp) && ofp.ValueKind == JsonValueKind.Number && ofp.TryGetDecimal(out decimal ofpd) ? ofpd : (decimal?)null,
                 x.TryGetProperty("thumbnailUrl", out JsonElement oth) ? oth.GetString() : null)).ToList();
             Offers = pool.OrderBy(_ => Random.Shared.Next()).Take(4).ToList();
         }

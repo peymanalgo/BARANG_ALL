@@ -67,7 +67,7 @@ public sealed class CatalogModel(CoreApiClient core, SiteContext site) : PageMod
                 x.TryGetProperty("title", out JsonElement ct) ? ct.GetString() ?? "" : "",
                 x.TryGetProperty("categoryName", out JsonElement cn) ? cn.GetString() : null,
                 x.TryGetProperty("thumbnailUrl", out JsonElement th) ? th.GetString() : null,
-                x.TryGetProperty("score", out JsonElement sc) && sc.TryGetInt32(out int sv) ? sv : 0)).ToList();
+                x.TryGetProperty("score", out JsonElement sc) && sc.ValueKind == JsonValueKind.Number && sc.TryGetInt32(out int sv) ? sv : 0)).ToList();
         }
 
         JsonElement? cats = await core.GetAsync($"api/v1/public/catalog/categories?culture={culture}");
@@ -76,7 +76,7 @@ public sealed class CatalogModel(CoreApiClient core, SiteContext site) : PageMod
             Categories = c.EnumerateArray().Select(x => new CategoryChip(
                 x.TryGetProperty("code", out JsonElement code) ? code.GetString() ?? "" : "",
                 x.TryGetProperty("displayName", out JsonElement dn) ? dn.GetString() ?? "" : "",
-                x.TryGetProperty("count", out JsonElement cnt) && cnt.TryGetInt32(out int n) ? n : 0))
+                x.TryGetProperty("count", out JsonElement cnt) && cnt.ValueKind == JsonValueKind.Number && cnt.TryGetInt32(out int n) ? n : 0))
                 .Where(x => x.Code.Length > 0).ToList();
         }
 

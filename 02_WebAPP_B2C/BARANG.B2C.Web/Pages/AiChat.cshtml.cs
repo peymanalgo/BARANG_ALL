@@ -58,8 +58,8 @@ public sealed class AiChatModel(CoreApiClient core, CustomerContext customers) :
             reply = Text(reply, "reply"),
             error = Text(reply, "error") is { Length: > 0 } e ? e : null,
             notConfigured = reply.TryGetProperty("notConfigured", out JsonElement nc) && nc.ValueKind == JsonValueKind.True,
-            quotaUsed = reply.TryGetProperty("quotaUsed", out JsonElement qu) && qu.TryGetInt32(out int q) ? q : 0,
-            quotaLimit = reply.TryGetProperty("quotaLimit", out JsonElement ql) && ql.TryGetInt32(out int l) ? l : 10,
+            quotaUsed = reply.TryGetProperty("quotaUsed", out JsonElement qu) && qu.ValueKind == JsonValueKind.Number && qu.TryGetInt32(out int q) ? q : 0,
+            quotaLimit = reply.TryGetProperty("quotaLimit", out JsonElement ql) && ql.ValueKind == JsonValueKind.Number && ql.TryGetInt32(out int l) ? l : 10,
         });
     }
 
@@ -91,8 +91,8 @@ public sealed class AiChatModel(CoreApiClient core, CustomerContext customers) :
         {
             ok = true,
             history,
-            quotaUsed = reply.TryGetProperty("quotaUsed", out JsonElement qu) && qu.TryGetInt32(out int q) ? q : 0,
-            quotaLimit = reply.TryGetProperty("quotaLimit", out JsonElement ql) && ql.TryGetInt32(out int l) ? l : 10,
+            quotaUsed = reply.TryGetProperty("quotaUsed", out JsonElement qu) && qu.ValueKind == JsonValueKind.Number && qu.TryGetInt32(out int q) ? q : 0,
+            quotaLimit = reply.TryGetProperty("quotaLimit", out JsonElement ql) && ql.ValueKind == JsonValueKind.Number && ql.TryGetInt32(out int l) ? l : 10,
         });
     }
 

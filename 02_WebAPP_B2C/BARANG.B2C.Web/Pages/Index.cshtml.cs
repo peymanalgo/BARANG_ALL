@@ -30,7 +30,7 @@ public sealed class IndexModel(CoreApiClient core) : PageModel
             Categories = c.EnumerateArray().Select(x => new CategoryRow(
                 x.TryGetProperty("code", out JsonElement code) ? code.GetString() ?? "" : "",
                 x.TryGetProperty("displayName", out JsonElement dn) ? dn.GetString() ?? "" : "",
-                x.TryGetProperty("count", out JsonElement cnt) && cnt.TryGetInt32(out int n) ? n : 0))
+                x.TryGetProperty("count", out JsonElement cnt) && cnt.ValueKind == JsonValueKind.Number && cnt.TryGetInt32(out int n) ? n : 0))
                 .Where(x => x.Code.Length > 0).ToList();
         }
         // تنوع منتخب‌ها: از ۶ دسته اول، ۲ طرح از هر دسته — صفحه اول API همه یک دسته است (مرتب بر اساس کد)

@@ -47,7 +47,7 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
                 .Select(x => new InvoiceItemRow(
                     x.TryGetProperty("productName", out JsonElement pn) ? pn.GetString() ?? "—" : "—",
                     x.TryGetProperty("variantSku", out JsonElement vs) ? vs.GetString() ?? "" : "",
-                    x.TryGetProperty("quantity", out JsonElement q) && q.TryGetDecimal(out decimal qd) ? qd : 0)).ToList();
+                    x.TryGetProperty("quantity", out JsonElement q) && q.ValueKind == JsonValueKind.Number && q.TryGetDecimal(out decimal qd) ? qd : 0)).ToList();
         }
 
         JsonElement? pay = await core.GetAsync($"api/v1/client/orders/{id}/wallet-payment");
@@ -63,10 +63,10 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
                 {
                     InvoiceNumber = fi.TryGetProperty("invoiceNumber", out JsonElement invN) ? invN.GetString() : null;
                     CurrencyCode = fi.TryGetProperty("currencyCode", out JsonElement cur) ? cur.GetString() : null;
-                    Subtotal = fi.TryGetProperty("subtotal", out JsonElement sub) && sub.TryGetDecimal(out decimal sv) ? sv : 0;
-                    DiscountTotal = fi.TryGetProperty("discountTotal", out JsonElement dsc) && dsc.TryGetDecimal(out decimal dv) ? dv : 0;
-                    TaxTotal = fi.TryGetProperty("taxTotal", out JsonElement tx) && tx.TryGetDecimal(out decimal tv) ? tv : 0;
-                    Total = fi.TryGetProperty("finalTotal", out JsonElement ft) && ft.TryGetDecimal(out decimal fv) ? fv : Total;
+                    Subtotal = fi.TryGetProperty("subtotal", out JsonElement sub) && sub.ValueKind == JsonValueKind.Number && sub.TryGetDecimal(out decimal sv) ? sv : 0;
+                    DiscountTotal = fi.TryGetProperty("discountTotal", out JsonElement dsc) && dsc.ValueKind == JsonValueKind.Number && dsc.TryGetDecimal(out decimal dv) ? dv : 0;
+                    TaxTotal = fi.TryGetProperty("taxTotal", out JsonElement tx) && tx.ValueKind == JsonValueKind.Number && tx.TryGetDecimal(out decimal tv) ? tv : 0;
+                    Total = fi.TryGetProperty("finalTotal", out JsonElement ft) && ft.ValueKind == JsonValueKind.Number && ft.TryGetDecimal(out decimal fv) ? fv : Total;
                     HasFiscalInvoice = true;
                     if (fi.TryGetProperty("items", out JsonElement fItems) && fItems.ValueKind == JsonValueKind.Array)
                     {
@@ -76,8 +76,8 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
                             rows.Add(new InvoiceItemRow(
                                 x.TryGetProperty("productName", out JsonElement pn2) ? pn2.GetString() ?? "—" : "—",
                                 x.TryGetProperty("variantSku", out JsonElement vs2) ? vs2.GetString() ?? "" : "",
-                                x.TryGetProperty("quantity", out JsonElement q2) && q2.TryGetDecimal(out decimal qd2) ? qd2 : 0,
-                                x.TryGetProperty("finalTotal", out JsonElement lft) && lft.TryGetDecimal(out decimal lv) ? lv : null));
+                                x.TryGetProperty("quantity", out JsonElement q2) && q2.ValueKind == JsonValueKind.Number && q2.TryGetDecimal(out decimal qd2) ? qd2 : 0,
+                                x.TryGetProperty("finalTotal", out JsonElement lft) && lft.ValueKind == JsonValueKind.Number && lft.TryGetDecimal(out decimal lv) ? lv : null));
                         }
                         Items = rows;
                     }
@@ -86,7 +86,7 @@ public sealed class InvoicePrintModel(CoreApiClient core) : PageModel
         }
         if (pay is JsonElement w && w.ValueKind == JsonValueKind.Object)
         {
-            Total = w.TryGetProperty("total", out JsonElement t) && t.TryGetDecimal(out decimal tt) ? tt : 0;
+            Total = w.TryGetProperty("total", out JsonElement t) && t.ValueKind == JsonValueKind.Number && t.TryGetDecimal(out decimal tt) ? tt : 0;
             FullyPaid = w.TryGetProperty("fullyPaid", out JsonElement fp) && fp.ValueKind == JsonValueKind.True;
         }
         return Page();

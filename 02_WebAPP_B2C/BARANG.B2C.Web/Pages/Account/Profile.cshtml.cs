@@ -40,7 +40,7 @@ public sealed class ProfileModel(CoreApiClient core, CustomerContext customers) 
         HasProfile = true;
         CustomerCode = c.TryGetProperty("customerCode", out JsonElement code) ? code.GetString() : null;
         DisplayName = c.TryGetProperty("displayName", out JsonElement dn) ? dn.GetString() : null;
-        Version = c.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long cv) ? cv : 0;
+        Version = c.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long cv) ? cv : 0;
         Mobile = c.TryGetProperty("primaryMobile", out JsonElement mo) ? mo.GetString() : null;
         PrimaryPhone = c.TryGetProperty("primaryPhone", out JsonElement ph) ? ph.GetString() : null;
         Email = c.TryGetProperty("primaryEmail", out JsonElement em) ? em.GetString() : null;
@@ -51,7 +51,7 @@ public sealed class ProfileModel(CoreApiClient core, CustomerContext customers) 
             NationalId = ip.TryGetProperty("nationalId", out JsonElement ni) ? ni.GetString() : null;
             FatherName = ip.TryGetProperty("fatherName", out JsonElement fa) ? fa.GetString() : null;
             BirthDate = ip.TryGetProperty("birthDate", out JsonElement bd) && bd.ValueKind == JsonValueKind.String ? bd.GetString() : null;
-            ProfileVersion = ip.TryGetProperty("version", out JsonElement pv) && pv.TryGetInt64(out long pvv) ? pvv : 0;
+            ProfileVersion = ip.TryGetProperty("version", out JsonElement pv) && pv.ValueKind == JsonValueKind.Number && pv.TryGetInt64(out long pvv) ? pvv : 0;
         }
         int filled = 0;
         if (!string.IsNullOrWhiteSpace(FirstName)) filled++;
@@ -74,9 +74,9 @@ public sealed class ProfileModel(CoreApiClient core, CustomerContext customers) 
         {
             return RedirectToPage(new { error = "fields" });
         }
-        long version = c.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long cv) ? cv : 0;
+        long version = c.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long cv) ? cv : 0;
         long profileVersion = 0;
-        if (c.TryGetProperty("individualProfile", out JsonElement ip) && ip.ValueKind == JsonValueKind.Object && ip.TryGetProperty("version", out JsonElement pv) && pv.TryGetInt64(out long pvv)) profileVersion = pvv;
+        if (c.TryGetProperty("individualProfile", out JsonElement ip) && ip.ValueKind == JsonValueKind.Object && ip.TryGetProperty("version", out JsonElement pv) && pv.ValueKind == JsonValueKind.Number && pv.TryGetInt64(out long pvv)) profileVersion = pvv;
         string display = string.IsNullOrWhiteSpace(DisplayNameInput) ? $"{FirstName.Trim()} {LastName.Trim()}" : DisplayNameInput.Trim();
         // کد ملی ماسک‌شده نمایش داده می‌شود؛ اگر کاربر آن را دست‌نخورده گذاشته (دارای •)، مقدار فعلی حفظ می‌شود
         string existingNationalId = ip.ValueKind == JsonValueKind.Object && ip.TryGetProperty("nationalId", out JsonElement ni0) ? ni0.GetString() ?? "" : "";

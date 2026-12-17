@@ -91,7 +91,7 @@ public sealed class CartModel(CoreApiClient core, CustomerContext customers) : P
             JsonElement? detail = await core.GetAsync($"api/v1/client/orders/{orderId}");
             if (!HasActiveItem(detail))
             {
-                long cv = detail is JsonElement dv && dv.TryGetProperty("version", out JsonElement vvv) && vvv.TryGetInt64(out long vn) ? vn : 0;
+                long cv = detail is JsonElement dv && dv.TryGetProperty("version", out JsonElement vvv) && vvv.ValueKind == JsonValueKind.Number && vvv.TryGetInt64(out long vn) ? vn : 0;
                 (bool cok, _, _) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/cancel",
                     new { reasonCode = "customer-change", reasonText = "پاک‌سازی پیش‌نویس خالی", version = cv });
                 if (cok) cleaned.Add(new { orderId });
@@ -155,7 +155,7 @@ public sealed class CartModel(CoreApiClient core, CustomerContext customers) : P
         string variant = string.Join(" · ", new[] { Text(snap, "sizeCode"), Text(snap, "colorCode") }.Where(s => s.Length > 0));
         if (variant.Length == 0) variant = variantDisplay;
         Guid? variantId = first.ValueKind == JsonValueKind.Object && first.TryGetProperty("productVariantId", out JsonElement pv) && Guid.TryParse(pv.GetString(), out Guid pvid) ? pvid : null;
-        int quantity = first.ValueKind == JsonValueKind.Object && first.TryGetProperty("quantity", out JsonElement q) && q.TryGetInt32(out int n) && n > 0 ? n : 1;
+        int quantity = first.ValueKind == JsonValueKind.Object && first.TryGetProperty("quantity", out JsonElement q) && q.ValueKind == JsonValueKind.Number && q.TryGetInt32(out int n) && n > 0 ? n : 1;
         string printSize = "";
         if (first.ValueKind == JsonValueKind.Object && first.TryGetProperty("printOperations", out JsonElement ops) && ops.ValueKind == JsonValueKind.Array)
         {
@@ -220,13 +220,13 @@ public sealed class CartModel(CoreApiClient core, CustomerContext customers) : P
     {
         long version = await VersionAsync(orderId);
         (bool ok, JsonElement? value, _) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/pricing/preview", new { version });
-        return ok && value is JsonElement v && v.TryGetProperty("finalTotal", out JsonElement f) && f.TryGetDecimal(out decimal d) ? d : 0m;
+        return ok && value is JsonElement v && v.TryGetProperty("finalTotal", out JsonElement f) && f.ValueKind == JsonValueKind.Number && f.TryGetDecimal(out decimal d) ? d : 0m;
     }
 
     private async Task<long> VersionAsync(Guid orderId)
     {
         JsonElement? order = await core.GetAsync($"api/v1/client/orders/{orderId}");
-        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n) ? n : 0;
+        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : 0;
     }
 
     private static string Text(JsonElement x, string name) => x.ValueKind == JsonValueKind.Object && x.TryGetProperty(name, out JsonElement p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";

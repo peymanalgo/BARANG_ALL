@@ -44,13 +44,13 @@ public sealed class WalletModel(CoreApiClient core, CustomerContext customers) :
         JsonElement? wallet = await walletTask;
         if (!core.SawUnauthorized && wallet is JsonElement w && w.ValueKind == JsonValueKind.Object)
         {
-            Balance = w.TryGetProperty("balance", out JsonElement b) && b.TryGetDecimal(out decimal bal) ? bal : 0;
+            Balance = w.TryGetProperty("balance", out JsonElement b) && b.ValueKind == JsonValueKind.Number && b.TryGetDecimal(out decimal bal) ? bal : 0;
             if (w.TryGetProperty("transactions", out JsonElement txs) && txs.ValueKind == JsonValueKind.Array)
             {
                 Items = txs.EnumerateArray().Select(x => new WalletEntry(
                     x.TryGetProperty("id", out JsonElement wid) && Guid.TryParse(wid.GetString(), out Guid wg) ? wg : Guid.Empty,
                     x.TryGetProperty("direction", out JsonElement dir) ? dir.GetString() ?? "" : "",
-                    x.TryGetProperty("amount", out JsonElement am) && am.TryGetDecimal(out decimal amt) ? amt : 0,
+                    x.TryGetProperty("amount", out JsonElement am) && am.ValueKind == JsonValueKind.Number && am.TryGetDecimal(out decimal amt) ? amt : 0,
                     x.TryGetProperty("reasonCode", out JsonElement rc) ? rc.GetString() : null,
                     x.TryGetProperty("referenceNote", out JsonElement rn) ? rn.GetString() : null,
                     x.TryGetProperty("createdAtUtc", out JsonElement ca) && ca.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(ca.GetString(), out DateTimeOffset d) ? d : default)).ToList();
@@ -61,10 +61,10 @@ public sealed class WalletModel(CoreApiClient core, CustomerContext customers) :
             TopUps = tp.EnumerateArray().Select(x => new TopUpRow(
                 x.TryGetProperty("id", out JsonElement tid) && Guid.TryParse(tid.GetString(), out Guid tg) ? tg : Guid.Empty,
                 x.TryGetProperty("number", out JsonElement tn) ? tn.GetString() ?? "" : "",
-                x.TryGetProperty("amount", out JsonElement ta) && ta.TryGetDecimal(out decimal tam) ? tam : 0,
+                x.TryGetProperty("amount", out JsonElement ta) && ta.ValueKind == JsonValueKind.Number && ta.TryGetDecimal(out decimal tam) ? tam : 0,
                 x.TryGetProperty("status", out JsonElement ts) ? ts.GetString() ?? "" : "",
                 x.TryGetProperty("createdAtUtc", out JsonElement tca) && tca.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(tca.GetString(), out DateTimeOffset td) ? td : default,
-                x.TryGetProperty("version", out JsonElement tv) && tv.TryGetInt64(out long tver) ? tver : 0)).ToList();
+                x.TryGetProperty("version", out JsonElement tv) && tv.ValueKind == JsonValueKind.Number && tv.TryGetInt64(out long tver) ? tver : 0)).ToList();
         }
         if (core.SawUnauthorized) return RedirectToPage("/Account/Login", new { returnUrl = "/account/wallet" });
         return Page();

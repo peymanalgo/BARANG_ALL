@@ -113,7 +113,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         return new JsonResult(new
         {
             ok = wallet is JsonElement w && w.ValueKind == JsonValueKind.Object,
-            balance = wallet is JsonElement wb && wb.TryGetProperty("balance", out JsonElement b) && b.TryGetDecimal(out decimal amount) ? amount : 0m,
+            balance = wallet is JsonElement wb && wb.TryGetProperty("balance", out JsonElement b) && b.ValueKind == JsonValueKind.Number && b.TryGetDecimal(out decimal amount) ? amount : 0m,
         });
     }
 
@@ -151,7 +151,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         Guid variantId = Guid.TryParse(Text(state, "productVariantId"), out Guid v) ? v : Guid.Empty;
         string printSize = Text(state, "printSizeCode");
         string position = Text(state, "printPosition");
-        int quantity = state.TryGetProperty("quantity", out JsonElement q) && q.TryGetInt32(out int n) && n > 0 ? Math.Min(n, 9999) : 1;
+        int quantity = state.TryGetProperty("quantity", out JsonElement q) && q.ValueKind == JsonValueKind.Number && q.TryGetInt32(out int n) && n > 0 ? Math.Min(n, 9999) : 1;
         if (variantId == Guid.Empty || printSize.Length == 0) return new JsonResult(new { ok = false, problem = "invalid" });
 
         // Û±) ÙØ§ÛŒÙ„ Ø·Ø±Ø­ Ø´Ø®ØµÛŒ (Ø§Ú¯Ø± Ù…Ø³ÛŒØ± Ø¢Ù¾Ù„ÙˆØ¯ Ø§Ø³Øª) â€” Ù¾ÛŒØ´ Ø§Ø² Ù‡Ø± Ú†ÛŒØ² Ø¢Ù¾Ù„ÙˆØ¯ Ù…ÛŒâ€ŒØ´ÙˆØ¯
@@ -505,7 +505,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
     private async Task<long> VersionAsync(Guid orderId)
     {
         JsonElement? order = await core.GetAsync($"api/v1/client/orders/{orderId}");
-        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n) ? n : 0;
+        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : 0;
     }
 
     // Ø§Ø¨Ø¹Ø§Ø¯ Ø³Ø§Ù†ØªÛŒâ€ŒÙ…ØªØ±ÛŒ Ø§Ø³ØªØ§Ù†Ø¯Ø§Ø±Ø¯ Ú©Ø§ØºØ° A-series Ø¨Ø±Ø§ÛŒ Ø¹Ù…Ù„ÛŒØ§Øª Ú†Ø§Ù¾ (Ù‚ÛŒÙ…Øª Ø§Ø² ØªØ¹Ø±ÙÙ‡ Ø³Ø±ÙˆØ± Ù…ÛŒâ€ŒØ¢ÛŒØ¯ØŒ Ø§ÛŒÙ† ÙÙ‚Ø· Ø§Ø¨Ø¹Ø§Ø¯ ÙÛŒØ²ÛŒÚ©ÛŒ Ø§Ø³Øª)

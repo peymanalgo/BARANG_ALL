@@ -40,7 +40,7 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
     {
         long version = 0;
         JsonElement? order = await core.GetAsync($"api/v1/client/orders/{id}");
-        if (order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n)) version = n;
+        if (order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n)) version = n;
         (bool ok, string? problem) = await core.PostRawAsync($"api/v1/client/orders/{id}/pay-with-wallet", new { version });
         return RedirectToPage(new { id, paid = ok ? "1" : null, payerror = ok ? null : (problem ?? "wallet-failed") });
     }
@@ -86,10 +86,10 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
                 w.TryGetProperty("orderNumber", out JsonElement won) ? won.GetString() : null,
                 w.TryGetProperty("orderStatus", out JsonElement wst) ? wst.GetString() ?? "" : "",
                 w.TryGetProperty("currencyCode", out JsonElement wcu) ? wcu.GetString() ?? "IRR" : "IRR",
-                w.TryGetProperty("total", out JsonElement wto) && wto.TryGetDecimal(out decimal wtot) ? wtot : 0,
-                w.TryGetProperty("paid", out JsonElement wpa) && wpa.TryGetDecimal(out decimal wpd) ? wpd : 0,
-                w.TryGetProperty("remaining", out JsonElement wre) && wre.TryGetDecimal(out decimal wre2) ? wre2 : 0,
-                w.TryGetProperty("walletBalance", out JsonElement wba) && wba.TryGetDecimal(out decimal wbal) ? wbal : 0,
+                w.TryGetProperty("total", out JsonElement wto) && wto.ValueKind == JsonValueKind.Number && wto.TryGetDecimal(out decimal wtot) ? wtot : 0,
+                w.TryGetProperty("paid", out JsonElement wpa) && wpa.ValueKind == JsonValueKind.Number && wpa.TryGetDecimal(out decimal wpd) ? wpd : 0,
+                w.TryGetProperty("remaining", out JsonElement wre) && wre.ValueKind == JsonValueKind.Number && wre.TryGetDecimal(out decimal wre2) ? wre2 : 0,
+                w.TryGetProperty("walletBalance", out JsonElement wba) && wba.ValueKind == JsonValueKind.Number && wba.TryGetDecimal(out decimal wbal) ? wbal : 0,
                 w.TryGetProperty("fullyPaid", out JsonElement wfu) && wfu.ValueKind == JsonValueKind.True);
         }
         string brand = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant() switch { "en" => "Peyrang", "ar" => "بي‌رنگ", "es" => "Peyrang", _ => "پی‌رنگ" };
@@ -116,7 +116,7 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
             "Draft" => 1,
             _ => 1
         };
-        Version = o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n) ? n : 0;
+        Version = o.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : 0;
         OrderDate = ParseDateOnly(o.TryGetProperty("orderDate", out JsonElement od) ? od.GetString() : null);
         RequestedDelivery = ParseDateOnly(o.TryGetProperty("requestedDeliveryDate", out JsonElement rd) ? rd.GetString() : null);
         SubmittedAt = ParseDateTime(o.TryGetProperty("submittedAtUtc", out JsonElement sa) ? sa.GetString() : null);
@@ -148,7 +148,7 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
                     }
                     return new ItemRow(
                         x.TryGetProperty("id", out JsonElement iid) ? iid.GetString() ?? "" : "",
-                        x.TryGetProperty("lineNumber", out JsonElement ln) && ln.TryGetInt32(out int line) ? line : 0,
+                        x.TryGetProperty("lineNumber", out JsonElement ln) && ln.ValueKind == JsonValueKind.Number && ln.TryGetInt32(out int line) ? line : 0,
                         Prop(snap, "productName").Length > 0 ? Prop(snap, "productName") : Prop(snap, "productCode"),
                         Prop(snap, "variantDisplayName").Length > 0 ? Prop(snap, "variantDisplayName") : Prop(snap, "variantSku"),
                         Prop(snap, "sizeCode"), Prop(snap, "colorCode"), Prop(snap, "uomCode"),
@@ -196,7 +196,7 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
     private async Task<long> CurrentVersionAsync(Guid orderId)
     {
         JsonElement? order = await core.GetAsync($"api/v1/client/orders/{orderId}");
-        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long n) ? n : 0;
+        return order is JsonElement o && o.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : 0;
     }
 
     private static string Prop(JsonElement x, string name) => x.ValueKind == JsonValueKind.Object && x.TryGetProperty(name, out JsonElement p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";

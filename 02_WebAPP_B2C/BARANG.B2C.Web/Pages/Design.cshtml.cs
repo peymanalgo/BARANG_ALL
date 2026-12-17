@@ -42,7 +42,7 @@ public sealed class DesignModel(CoreApiClient core) : PageModel
                         x.TryGetProperty("id", out JsonElement sid) && Guid.TryParse(sid.GetString(), out Guid sg) ? sg : Guid.Empty,
                         x.TryGetProperty("title", out JsonElement sti) ? sti.GetString() ?? "" : "",
                         x.TryGetProperty("thumbnailUrl", out JsonElement sth) ? sth.GetString() : null,
-                        x.TryGetProperty("score", out JsonElement ssc) && ssc.TryGetInt32(out int sv) ? sv : 0))
+                        x.TryGetProperty("score", out JsonElement ssc) && ssc.ValueKind == JsonValueKind.Number && ssc.TryGetInt32(out int sv) ? sv : 0))
                     .Where(x => x.Id != id).ToList();
             }
         }

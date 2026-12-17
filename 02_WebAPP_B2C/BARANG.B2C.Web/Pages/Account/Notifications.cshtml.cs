@@ -30,7 +30,7 @@ public sealed class NotificationsModel(CoreApiClient core, SiteContext site) : P
         JsonElement? result = await core.GetAsync(path);
         if (result is JsonElement el && el.ValueKind == JsonValueKind.Object)
         {
-            Total = el.TryGetProperty("total", out JsonElement t) && t.TryGetInt64(out long n) ? n : 0;
+            Total = el.TryGetProperty("total", out JsonElement t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out long n) ? n : 0;
             if (el.TryGetProperty("items", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
             {
                 Notifications = items.EnumerateArray().Select(x => new NotifRow(
@@ -40,7 +40,7 @@ public sealed class NotificationsModel(CoreApiClient core, SiteContext site) : P
                         x.TryGetProperty("payload", out JsonElement pl) ? pl.GetString() : null),
                     x.TryGetProperty("category", out JsonElement c) ? c.GetString() ?? "" : "",
                     x.TryGetProperty("status", out JsonElement st) ? st.GetString() ?? "" : "",
-                    x.TryGetProperty("version", out JsonElement v) && v.TryGetInt64(out long ver) ? ver : 0,
+                    x.TryGetProperty("version", out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long ver) ? ver : 0,
                     x.TryGetProperty("createdAtUtc", out JsonElement ca) && ca.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(ca.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset d) ? d : default)).ToList();
                 UnreadCount = Notifications.Count(x => x.Unread);
             }
@@ -48,7 +48,7 @@ public sealed class NotificationsModel(CoreApiClient core, SiteContext site) : P
         if (Page == 1 && !unreadOnly)
         {
             JsonElement? all = await core.GetAsync("api/v1/notifications/mine?unread=true&page=1&pageSize=1");
-            UnreadCount = all is JsonElement u && u.TryGetProperty("total", out JsonElement ut) && ut.TryGetInt64(out long un) ? un : 0;
+            UnreadCount = all is JsonElement u && u.TryGetProperty("total", out JsonElement ut) && ut.ValueKind == JsonValueKind.Number && ut.TryGetInt64(out long un) ? un : 0;
         }
         return Page();
     }

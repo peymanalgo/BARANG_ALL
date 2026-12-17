@@ -20,7 +20,7 @@ public sealed class BlogModel(SiteContext site) : PageModel
         Page = Math.Max(1, page ?? 1);
         JsonElement? result = await site.BlogListAsync(Page, 12);
         if (result is not JsonElement r || r.ValueKind != JsonValueKind.Object) return Page();
-        Total = r.TryGetProperty("totalCount", out JsonElement t) && t.TryGetInt64(out long n) ? n : 0;
+        Total = r.TryGetProperty("totalCount", out JsonElement t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out long n) ? n : 0;
         string culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
         List<PostCard> posts = [];
         if (r.TryGetProperty("items", out JsonElement items) && items.ValueKind == JsonValueKind.Array)

@@ -49,7 +49,7 @@ public sealed class MockModel(CoreApiClient core) : PageModel
         }
         Info = new GatewayInfo(
             i.TryGetProperty("number", out JsonElement n) ? n.GetString() ?? "" : "",
-            i.TryGetProperty("amount", out JsonElement a) && a.TryGetDecimal(out decimal amt) ? amt : 0,
+            i.TryGetProperty("amount", out JsonElement a) && a.ValueKind == JsonValueKind.Number && a.TryGetDecimal(out decimal amt) ? amt : 0,
             i.TryGetProperty("currencyCode", out JsonElement c) ? c.GetString() ?? "IRR" : "IRR",
             i.TryGetProperty("status", out JsonElement s) ? s.GetString() ?? "" : "");
     }
