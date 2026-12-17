@@ -1,9 +1,9 @@
 /* ─── دستیار هوشمند مشتری (B2C) — همان زبان طراحی دستیار ERP با پالت فروشگاه ───
    پایین-چپ برای RTL (fa/ar)، پایین-راست برای LTR (en/es)؛ رنگ‌ها از متغیرهای store.css */
 
-.ai-assistant { position: fixed; bottom: 22px; z-index: 1400; font-size: .9rem; font-family: var(--font, inherit); }
-.ai-assistant.ai-pos-right { right: 22px; }
-.ai-assistant.ai-pos-left { left: 22px; }
+.ai-assistant { position: fixed; top: calc(50% - 28px); bottom: auto; z-index: 1400; font-size: .9rem; font-family: var(--font, inherit); }
+.ai-assistant.ai-pos-right { right: 16px; }
+.ai-assistant.ai-pos-left { left: 16px; }
 .ai-assistant *, .ai-assistant *::before, .ai-assistant *::after { box-sizing: border-box; }
 
 /* FAB */
@@ -22,20 +22,19 @@
 
 /* PANEL — شیشه‌ای روشن هم‌خانواده با کارت‌های فروشگاه */
 .ai-panel {
-  position: absolute; bottom: 72px; width: min(386px, calc(100vw - 32px)); height: min(560px, calc(100vh - 130px));
+  position: fixed; top: 50%; transform: translateY(-50%); width: min(386px, calc(100vw - 32px)); height: min(560px, calc(100vh - 130px));
   display: flex; flex-direction: column; overflow: hidden;
   border-radius: var(--radius, 16px); border: 1px solid var(--border, #eae2d6);
   background: rgba(255, 253, 250, .92); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: var(--shadow-lg, 0 12px 40px rgba(25, 21, 18, .18)), 0 4px 14px rgba(25, 21, 18, .1);
-  animation: ai-pop .32s cubic-bezier(.2, .9, .3, 1.2);
+  animation: ai-pop .28s cubic-bezier(.2, .9, .3, 1.2);
 }
-.ai-pos-right .ai-panel { right: 0; }
-.ai-pos-left .ai-panel { left: 0; }
-@keyframes ai-pop { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+.ai-pos-right .ai-panel { right: 80px; }
+.ai-pos-left .ai-panel { left: 80px; }
+@keyframes ai-pop { from { opacity: 0; transform: translateY(calc(-50% + 14px)) scale(.96); } to { opacity: 1; transform: translateY(-50%); } }
 
 .ai-panel.ai-max {
   width: min(980px, calc(100vw - 44px)); height: calc(100vh - 120px);
-  bottom: 82px;
 }
 
 /* HEADER */
@@ -132,11 +131,15 @@
 .ai-send:hover { transform: translateY(-1px); }
 .ai-send:disabled { opacity: .55; cursor: default; transform: none; }
 
-/* موبایل: بالای نوار تب پایین بنشیند */
+/* موبایل: وسط عمودی صفحه و کنار لبه، پنل پاپ‌آپ تمام‌عرض بدون تداخل با تب‌بار پایین */
 @media (max-width: 720px) {
-  .ai-assistant { bottom: calc(74px + 12px); }
-  .ai-panel { bottom: calc(74px + 68px); height: min(520px, calc(100vh - 220px)); }
-  .ai-panel.ai-max { width: calc(100vw - 20px); height: calc(100vh - 210px); bottom: calc(74px + 68px); }
+  .ai-assistant { top: calc(50% - 25px); bottom: auto; }
+  .ai-assistant.ai-pos-right { right: 10px; }
+  .ai-assistant.ai-pos-left { left: 10px; }
+  .ai-fab { width: 50px; height: 50px; }
+  .ai-fab svg { width: 24px; height: 24px; }
+  .ai-pos-right .ai-panel, .ai-pos-left .ai-panel { left: 12px; right: 12px; width: calc(100vw - 24px); height: min(560px, calc(100vh - 140px)); }
+  .ai-panel.ai-max { left: 8px; right: 8px; width: calc(100vw - 16px); height: calc(100vh - 120px); }
 }
 
 /* اتریبیوت hidden باید بر قواعد display غلبه کند — بدون این، پنل همیشه باز رندر می‌شد */
