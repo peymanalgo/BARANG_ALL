@@ -5,6 +5,9 @@ import https from "node:https";
 import { URL } from "node:url";
 
 const PORT = Number(process.env.PORT || 8090);
+// Containers need 0.0.0.0 to be reached through their published port; started directly on a server the gateway binds
+// to the loopback only (HOST=127.0.0.1), so the port is not open to the network
+const HOST = process.env.HOST || "0.0.0.0";
 const ERP_PRIMARY_URL = (process.env.ERP_PRIMARY_URL || "https://erp-barang.ir").replace(/\/+$/, "");
 const ERP_FALLBACK_IP_URL = (process.env.ERP_FALLBACK_IP_URL || "https://94.184.41.49").replace(/\/+$/, "");
 const LOCAL_CORE_API_URL = (process.env.LOCAL_CORE_API_URL || "http://host.docker.internal:8080").replace(/\/+$/, "");
@@ -17,24 +20,46 @@ const MEDIA_SOURCE_BASE_URL = (process.env.MEDIA_SOURCE_BASE_URL || "").replace(
 
 const primaryHostname = new URL(ERP_PRIMARY_URL).hostname;
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** "minio.example.ir", "minio.example.ir:9000" or "http://minio.example.ir:9000" -> "minio.example.ir"; anything else -> "" */
+function parseHostName(entry: string): string {
+  const withoutScheme = entry.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const host = withoutScheme.replace(/:\d+$/, "");
+  return /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ? host : "";
+}
+
+function hostListFromEnv(name: string): string[] {
+  const hosts: string[] = [];
+  for (const entry of (process.env[name] || "").split(",")) {
+    if (!entry.trim()) continue;
+    const host = parseHostName(entry);
+    if (host) hosts.push(host);
+    else console.warn(`[barang-mobile-gateway] ${name}: "${entry.trim()}" is not a host name and is ignored`);
+  }
+  return hosts;
+}
+
 /**
- * Hosts the media proxy may fetch from (GET, /barang-public/ only). Loopback MinIO is not reachable
- * from devices, and same-origin delivery keeps canvas compositing in the web app untainted.
- * Add further hosts through MEDIA_ALLOWED_HOSTS.
+ * Hosts whose /barang-public/ addresses in the answers of Core are served through /media-proxy instead. Core writes
+ * the address of its object storage as configured (FileStorage:PublicEndpoint), by default its own loopback, which
+ * no device can reach. A deployment that publishes MinIO under another address names it in MEDIA_REWRITE_HOSTS.
  */
-const MEDIA_ALLOWED_HOSTS = new Set(
-  [
-    "127.0.0.1",
-    "localhost",
-    "host.docker.internal",
-    primaryHostname,
-    new URL(ERP_FALLBACK_IP_URL).hostname,
-    ...(process.env.MEDIA_ALLOWED_HOSTS || "")
-      .split(",")
-      .map((h) => h.trim().toLowerCase())
-      .filter(Boolean),
-  ]
-);
+const MEDIA_REWRITE_HOSTS = new Set(["127.0.0.1", "localhost", "host.docker.internal", ...hostListFromEnv("MEDIA_REWRITE_HOSTS")]);
+
+/**
+ * Hosts the media proxy may fetch from (GET, /barang-public/ only). Same-origin delivery keeps canvas compositing
+ * in the web app untainted. Add further hosts through MEDIA_ALLOWED_HOSTS.
+ */
+const MEDIA_ALLOWED_HOSTS = new Set([
+  ...MEDIA_REWRITE_HOSTS,
+  primaryHostname,
+  new URL(ERP_FALLBACK_IP_URL).hostname,
+  ...hostListFromEnv("MEDIA_ALLOWED_HOSTS"),
+]);
+
 
 const httpAgent = new http.Agent({ keepAlive: true });
 const httpsAgent = new https.Agent({ keepAlive: true });
@@ -155,8 +180,10 @@ async function resolveUpstream(overrideMode?: string): Promise<{ url: string; so
   return remember(ERP_PRIMARY_URL, "vps-primary-unconfirmed");
 }
 
-const LOOPBACK_MEDIA_PATTERN =
-  /https?:\/\/(?:127\.0\.0\.1|localhost|host\.docker\.internal)(?::\d{1,5})?\/barang-public\/[^"\\\s)]+/g;
+const MEDIA_URL_PATTERN = new RegExp(
+  `https?://(?:${[...MEDIA_REWRITE_HOSTS].map(escapeRegExp).join("|")})(?::\\d{1,5})?/barang-public/[^"\\\\\\s)]+`,
+  "g"
+);
 
 const app = express();
 app.set("trust proxy", 1);
@@ -186,9 +213,9 @@ function publicBaseFor(req: Request): string {
   return `${req.protocol}://${req.get("host")}`;
 }
 
-/** Rewrites MinIO loopback URLs (unreachable from devices) to this gateway's same-origin media proxy. */
+/** Rewrites object-storage addresses (unreachable from devices) to this gateway's same-origin media proxy. */
 function rewriteLoopbackMedia(raw: string, publicBase: string): string {
-  return raw.replace(LOOPBACK_MEDIA_PATTERN, (match) => {
+  return raw.replace(MEDIA_URL_PATTERN, (match) => {
     const proxied = `${publicBase}/media-proxy?u=${encodeURIComponent(match)}`;
     return JSON.stringify(proxied).slice(1, -1);
   });
@@ -231,8 +258,8 @@ app.get("/media-proxy", async (req: Request, res: Response) => {
     res.status(400).json({ code: "media.invalid_url", title: "Malformed media URL" });
     return;
   }
-  const isLoopback = MEDIA_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase());
-  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !isLoopback || !parsed.pathname.startsWith("/barang-public/")) {
+  const isAllowed = MEDIA_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase());
+  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !isAllowed || !parsed.pathname.startsWith("/barang-public/")) {
     res.status(400).json({ code: "media.invalid_url", title: "Media URL host or path is not allowed" });
     return;
   }
@@ -260,11 +287,18 @@ app.get("/media-proxy", async (req: Request, res: Response) => {
   }
 });
 
+/** Response headers of Core that matter to the app beside the content type (a file download's name, a 429's retry time). */
+const FORWARDED_RESPONSE_HEADERS = ["content-disposition", "content-language", "etag", "last-modified", "retry-after"];
+
 function sendUpstream(res: Response, upstream: UpstreamResponse, source: string, publicBase: string) {
   const contentType = String(upstream.headers["content-type"] || "");
   res.status(upstream.statusCode);
   if (contentType) res.setHeader("Content-Type", contentType);
   res.setHeader("X-Gateway-Upstream", source);
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstream.headers[name];
+    if (value) res.setHeader(name, Array.isArray(value) ? value.join(", ") : String(value));
+  }
   const correlationId = upstream.headers["x-correlation-id"];
   if (correlationId) res.setHeader("X-Correlation-ID", String(correlationId));
   if (contentType.includes("application/json")) {
@@ -325,8 +359,8 @@ function isBadGateway(status: number): boolean {
   return status === 502 || status === 503 || status === 504;
 }
 
-app.listen(PORT, "0.0.0.0", () => {
+app.listen(PORT, HOST, () => {
   console.log(
-    `[barang-mobile-gateway] listening on :${PORT} | mode=${API_TARGET_MODE} | primary=${ERP_PRIMARY_URL} | ip=${ERP_FALLBACK_IP_URL} | local=${LOCAL_CORE_API_URL}`
+    `[barang-mobile-gateway] listening on ${HOST}:${PORT} | mode=${API_TARGET_MODE} | primary=${ERP_PRIMARY_URL} | ip=${ERP_FALLBACK_IP_URL} | local=${LOCAL_CORE_API_URL}`
   );
 });

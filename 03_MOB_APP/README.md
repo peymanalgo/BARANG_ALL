@@ -55,12 +55,14 @@ Docker Desktop در این ماشین `host.docker.internal` را به سروی�
 ```bash
 cd 03_MOB_APP
 cd mobile && npx tsc --noEmit && cd ..          # تایپ‌ها
-node tools/check-i18n-keys.mjs                   # همهٔ متن‌ها در ۹ زبان (خروجی ۱ = کمبود دارد)
-node tools/check-raw-text.mjs                    # متنِ بدون ترجمه داخل کد
-node tools/test-utils.mjs                        # توابع کمکی (تاریخ، پول، …)
-node tools/e2e-api.mjs                           # سناریوی API از بیرون، به ترتیب صفحه‌ها (پیش‌فرض: پشت Docker)
-node tools/e2e-api.mjs --full                    # + سفارش‌های واقعی و بازخورد (داده باقی می‌گذارد)
-node tools/e2e-api.mjs --keep-draft              # یک پیش‌نویس در سبد می‌گذارد تا در اپ ببینید
+cd gateway && npm test && cd ..                # گیت‌وی: بازنویسی آدرس تصاویر، media-proxy، هدرها (۷ تست)
+node tools/check-i18n-keys.mjs                 # همهٔ متن‌ها در ۹ زبان (خروجی ۱ = کمبود دارد)
+node tools/check-raw-text.mjs                   # متنِ بدون ترجمه داخل کد
+node tools/test-utils.mjs                      # توابع کمکی (تاریخ، پول، …)
+node tools/e2e-api.mjs                         # سناریوی API از بیرون، به ترتیب صفحه‌ها (پیش‌فرض: پشت Docker)
+node tools/e2e-api.mjs --full                  # + سفارش‌های واقعی و بازخورد (داده باقی می‌گذارد)
+node tools/e2e-api.mjs --keep-draft             # یک پیش‌نویس در سبد می‌گذارد تا در اپ ببینید
+powershell -File deploy/check-public-api.ps1    # آیا اپ از اینترنت به سرور می‌رسد (پروداکشن؛ خروجی ۱ = نه)
 ```
 
 `--base http://localhost:8080` یعنی مستقیم روی Core، `--base https://erp-barang.ir` یعنی روی VPS.
@@ -72,62 +74,69 @@ node tools/e2e-api.mjs --keep-draft              # یک پیش‌نویس در �
 cd 03_MOB_APP/deploy
 cp .env.example .env
 #   PUBLIC_GATEWAY_BASE_URL=https://erp-barang.ir
-#   WEB_BASE_PATH=/mobile          (یا / اگر می‌خواهید اپ روی ریشهٔ دامنه باشد)
 docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+curl http://127.0.0.1:8090/health             # {"status":"healthy",...}
 ```
 
-در این حالت گیت‌وی مستقیم با کانتینر Core (`http://api:8080`) و MinIO (`http://minio:9000`) حرف می‌زند و
-تصاویر را از `/media-proxy` برای گوشی‌ها بازنشر می‌کند.
+در این حالت فقط گیت‌وی بالا می‌آید (اپ اندروید/iOS چیز دیگری نمی‌خواهد) و روی `127.0.0.1:8090` می‌نشیند. گیت‌وی مستقیم با
+کانتینر Core (`http://api:8080`) و MinIO (`http://minio:9000`) حرف می‌زند و آدرس تصاویر را به `/media-proxy` بازنویسی
+می‌کند. نسخهٔ وب اپ اختیاری است: `up -d --build --profile web` (روی `127.0.0.1:8088`).
 
-بعد سه `location` فایل `deploy/nginx-vps.snippet.conf` را داخل بلوک `server` (HTTPS) همین دامنه در nginx خود VPS
+بعد دو `location` فایل `deploy/nginx-gateway.snippet.conf` را داخل بلوک `server` (HTTPS) همین دامنه در nginx خود VPS
 بگذارید و `nginx -t && systemctl reload nginx`. نتیجه:
 
 | آدرس | چیست |
 |---|---|
-| `https://erp-barang.ir/mobile/` | نسخهٔ وب اپ |
 | `https://erp-barang.ir/api/...` | Core API از طریق گیت‌وی — همان که اندروید/iOS استفاده می‌کند |
 | `https://erp-barang.ir/media-proxy` | تصاویر Core |
+| `https://erp-barang.ir/mobile/` | نسخهٔ وب اپ — فقط با `--profile web` و دو location دیگرِ `deploy/nginx-vps.snippet.conf` (پورت 8088) |
 
 که باید بدانید:
 
 - با این کار `/api/` از اینترنت قابل دسترسی می‌شود (هر اپ موبایلی این را لازم دارد). endpointهای مشتری توکن
   می‌خواهند و عمومی‌ها فقط هدر `X-Company-ID`.
-- سرویس وب روی `127.0.0.1:8088` publish می‌شود؛ برای دیدن از گوشی در شبکهٔ محلی `MOBILE_WEB_BIND=0.0.0.0`.
+- اگر Core آدرس تصاویر را روی میزبانی غیر از `127.0.0.1`/`localhost` می‌نویسد (`FileStorage:PublicEndpoint`)، آن میزبان
+  را در `.env` بدهید: `MEDIA_REWRITE_HOSTS=<میزبان>`.
 - برای ساختن نسخهٔ زیرپیشوند و نسخهٔ ریشه با هم روی یک ماشین، تگ ایمیج وب را جدا کنید
   (`WEB_IMAGE_TAG=mobile`)، وگرنه یکی جای دیگری می‌نشیند.
 
 ### VPS ویندوزی (پروداکشن فعلی)
 
-روی این سرور (ویندوز، nginx 1.27، RDP) سایت ERP روی `/` نشسته است و `/api/` به هیچ‌جا نمی‌رود (پاسخ ۴۰۴)؛ پس تا
-این مرحله انجام نشود اپ موبایل به آن وصل نمی‌شود. Core API روی پورت 8080 همان سرور است، پس همان تنظیماتِ ماشین توسعه
-(فایل `dev`) درست است:
+روی این سرور (ویندوز، nginx 1.27، RDP) سایت ERP روی `/` نشسته است و `/api/` به هیچ‌جا نمی‌رود (۴۰۴ از nginx)؛ تا این
+مرحله انجام نشود اپ موبایل به آن وصل نمی‌شود. همه‌چیز در یک «کیت سرور» آماده شده است:
 
-```powershell
-# روی سرور، داخل مخزن (بعد از git pull)
-cd 03_MOB_APP\deploy
-copy .env.example .env
-#   در .env:  PUBLIC_GATEWAY_BASE_URL=https://erp-barang.ir
-#             WEB_BASE_PATH=/mobile          (اختیاری؛ / یعنی ریشهٔ دامنه)
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
-curl http://127.0.0.1:8088/health            # {"status":"ok",...}
+```bash
+node tools/build-server-kit.mjs       # خروجی: dist/barang-mobile-server-kit.zip (حدود ۳۴ مگابایت)
 ```
 
-اگر Core API و MinIO روی سرور با Dockerِ `01_CORE/compose.yaml` بالا نمی‌آیند و سرویس ویندوزی هستند، به‌جای فایل `dev`
-فایل `host` را بدهید (`docker-compose.host.yml`).
+داخل کیت: گیت‌ویِ از پیش ساخته‌شده با وابستگی‌هایش، `node.exe` قابل حمل (روی سرور چیزی نباید نصب شود)، فایل‌های compose و
+nginx، اسکریپت‌ها و پرامپت. فایل zip را روی سرور ببرید و متن `deploy/VPS-PROMPT-FA.md` را به عامل هوشمندِ روی سرور بدهید.
+پرامپت این کارها را مرحله‌به‌مرحله انجام می‌دهد:
 
-بعد در nginx سرور:
+1. **گیت‌وی روی `127.0.0.1:8090`** — بدون Docker: `deploy\install-gateway-service.ps1 -SkipBuild` (PowerShell دسترسی‌دار؛ یک
+   تسک استارتاپ با SYSTEM می‌سازد؛ یک سوپروایزور کوچک گیت‌وی را چند ثانیه بعد از هر پایان دوباره بالا می‌آورد، چون
+   Task Scheduler تسکی را که برنامه‌اش تمام شده دوباره اجرا نمی‌کند؛ لاگ در `gateway\gateway-service.log`). یا با Docker:
+   `docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --build` (وقتی Core و MinIO روی پورت‌های میزبان
+   هستند) یا `docker-compose.vps.yml` (وقتی Core داخل شبکهٔ Dockerِ `01_CORE/compose.yaml` است).
+2. **nginx:** دو `location` از `deploy/nginx-gateway.snippet.conf` داخل بلوک ۴۴۳؛ اختیاری همان دو تا از
+   `deploy/nginx-ip-http.snippet.conf` داخل بلوک ۸۰ — با ریدایرکت داخل `location / { … }` و نه تنها در سطح `server`
+   (در حالت دوم nginx همه‌چیز، حتی `/api/`، را ریدایرکت می‌کند).
+3. **بررسی:** `check-public-api.ps1` روی سرور و از هر ماشین دیگری؛ برای هر خطا دلیلش را می‌نویسد (۴۰۴ صفحهٔ HTML از nginx =
+   location اضافه نشده؛ ۴۰۴ خالی از Kestrel = Core سرور قدیمی‌تر از اپ؛ ۵۰۲ = گیت‌وی پایین یا به Core نمی‌رسد).
 
-1. داخل بلوک `server` پورت 443 (سروری که `erp-barang.ir` را سرو می‌کند) دو `location` اولِ `deploy/nginx-vps.snippet.conf`
-   (`/api/` و `/media-proxy`) را اضافه کنید؛ `/mobile/` فقط اگر نسخهٔ وب اپ را هم می‌خواهید.
-2. اگر می‌خواهید اپ وقتی دامنه در دسترس نیست از IP با HTTP برسد، همان دو مسیر را از `deploy/nginx-ip-http.snippet.conf`
-   داخل بلوک `server` پورت 80 بگذارید. نکتهٔ مهم: ریدایرکت `return 301 https://…` باید داخل `location / { … }` باشد، نه
-   تنها در سطح `server`؛ در حالت دوم nginx همه‌چیز (حتی `/api/`) را ریدایرکت می‌کند و این دو مسیر هرگز به کار نمی‌افتند.
-3. در پوشهٔ nginx: `nginx -t` و بعد `nginx -s reload`.
+که باید بدانید:
+
+- گیت‌وی فقط روی loopback گوش می‌دهد (`HOST=127.0.0.1`) و پورت جدیدی در فایروال باز نمی‌شود؛ فقط nginx به آن می‌رسد.
+- اگر Core آدرس تصاویر را روی میزبان دیگری می‌نویسد: `-MediaRewriteHosts <میزبان>` (اسکریپت) یا `MEDIA_REWRITE_HOSTS`
+  در `.env` (Docker). اسکریپت نصب، خودش یک تصویر را از میان `/media-proxy` می‌خواند و اگر نشد هشدار می‌دهد.
+- تمرین کل زنجیره روی همین ماشین (nginx با همان snippetها → کانتینر گیت‌وی → Core و MinIO همین ماشین):
+  `tools/rehearsal-vps-chain/compose.yml`؛ بعد `check-public-api.ps1 -PlainHttp -Domain 127.0.0.1:8484 -IpAddress 127.0.0.1:8481`
+  باید همهٔ بررسی‌های لازم را PASS بدهد.
 
 بررسی از بیرون (روی هر ماشین دیگری):
 
-```bash
-curl -H "X-Company-ID: 42f0e459-6095-45bb-aa13-f38126d91d9c" https://erp-barang.ir/api/v1/public/site/settings
+```powershell
+powershell -File deploy\check-public-api.ps1
 ```
 
 **دربارهٔ IP ثابت:** سرت سرور (Let's Encrypt) فقط برای `erp-barang.ir` و `www.erp-barang.ir` است، پس هیچ گوشی‌ای نمی‌تواند

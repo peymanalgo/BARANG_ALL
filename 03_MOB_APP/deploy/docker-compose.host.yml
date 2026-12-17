@@ -1,15 +1,27 @@
-# VPS override for a server where Core API and MinIO run on the host itself (Windows services, not the
-# 01_CORE/compose.yaml containers) and publish their ports on it:
+# VPS override for a server where the Core API and MinIO answer on the ports of the host itself - published there by
+# the containers of 01_CORE/compose.yaml, or started as services of the host:
 #
-#   cd deploy && cp .env.example .env
+#   cd deploy && copy .env.example .env        (Linux: cp)
 #   docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --build
 #
+# Only the gateway starts: the native app needs nothing else, and the nginx of the server proxies /api/ and
+# /media-proxy to it on 127.0.0.1:8090 (deploy/nginx-gateway.snippet.conf). The web build of the app is opt-in:
+#   docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --build --profile web
+#
 # Docker Desktop forwards host.docker.internal to the host, so the API of this machine is reached as it is
-# (http://localhost:8080), and the loopback addresses Core puts in its responses are fetched from the MinIO
-# of the host.
+# (http://localhost:8080), and the storage addresses in the answers of Core are fetched from the MinIO of the host.
+# When Core is configured with another public storage address than its loopback, name its host in .env:
+#   MEDIA_REWRITE_HOSTS=minio.example.ir
 services:
   gateway:
     environment:
       API_TARGET_MODE: local
       LOCAL_CORE_API_URL: ${LOCAL_CORE_API_URL:-http://host.docker.internal:8080}
       MEDIA_SOURCE_BASE_URL: ${MEDIA_SOURCE_BASE_URL:-http://host.docker.internal:9000}
+      MEDIA_REWRITE_HOSTS: ${MEDIA_REWRITE_HOSTS:-}
+    ports:
+      # This machine only: the Internet reaches the gateway through the nginx of the server
+      - "127.0.0.1:8090:8090"
+
+  web:
+    profiles: ["web"]

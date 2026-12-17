@@ -1,0 +1,34 @@
+# Local rehearsal of the production chain: nginx (the snippets as shipped) -> gateway container -> Core API and
+# MinIO of this machine. The test nginx shares the network namespace of the gateway, so 127.0.0.1:8090 in the
+# snippets is the gateway itself, as on the server.
+#
+# Needs the image barang-mobile-gateway:1.0.0 (docker compose -f deploy/docker-compose.yml build gateway), the
+# Core API on 127.0.0.1:8080 and MinIO on 127.0.0.1:9000 of this machine. From the project folder:
+#   docker compose -p mobile-e2e -f tools/rehearsal-vps-chain/compose.yml up -d
+#   powershell -File deploy/check-public-api.ps1 -PlainHttp -Domain 127.0.0.1:8484 -IpAddress 127.0.0.1:8481
+#   docker compose -p mobile-e2e -f tools/rehearsal-vps-chain/compose.yml down
+#
+# 8484 stands for the HTTPS server block of the domain, 8481 for the port-80 server block (plain HTTP to the IP).
+# Expected: every required check passes, and the plain-HTTP block answers /api/ while it redirects /login.
+name: mobile-e2e
+services:
+  gateway:
+    image: barang-mobile-gateway:1.0.0
+    environment:
+      API_TARGET_MODE: local
+      LOCAL_CORE_API_URL: http://host.docker.internal:8080
+      MEDIA_SOURCE_BASE_URL: http://host.docker.internal:9000
+      PUBLIC_GATEWAY_BASE_URL: http://127.0.0.1:8484
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8484:80"
+      - "127.0.0.1:8481:8081"
+
+  nginx:
+    image: docker.arvancloud.ir/nginx:alpine
+    network_mode: service:gateway
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../deploy/nginx-gateway.snippet.conf:/snip/nginx-gateway.snippet.conf:ro
+      - ../../deploy/nginx-ip-http.snippet.conf:/snip/nginx-ip-http.snippet.conf:ro

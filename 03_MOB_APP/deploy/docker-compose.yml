@@ -6,6 +6,8 @@
 #
 # Settings come from .env (copy .env.example). Everything in ${VAR:-default} can be overridden there.
 # On the VPS add the second file:  docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+# (or docker-compose.host.yml there; both start the gateway alone, published on 127.0.0.1:8090 for the nginx
+# of the server - deploy/VPS-PROMPT-FA.md walks through the production server).
 name: barang-mobile
 
 services:
@@ -26,8 +28,10 @@ services:
       DEFAULT_COMPANY_ID: ${COMPANY_ID:-42f0e459-6095-45bb-aa13-f38126d91d9c}
       # Where devices reach this gateway, when it is not the host of the incoming request
       PUBLIC_GATEWAY_BASE_URL: ${PUBLIC_GATEWAY_BASE_URL:-}
-      # Base URL to fetch loopback media from, when the gateway cannot reach 127.0.0.1 itself (e.g. http://minio:9000)
+      # Base URL to fetch storage media from, when the gateway cannot reach the address Core writes (e.g. http://minio:9000)
       MEDIA_SOURCE_BASE_URL: ${MEDIA_SOURCE_BASE_URL:-}
+      # Hosts whose storage addresses are served through /media-proxy besides the loopback ones
+      MEDIA_REWRITE_HOSTS: ${MEDIA_REWRITE_HOSTS:-}
       MEDIA_ALLOWED_HOSTS: ${MEDIA_ALLOWED_HOSTS:-}
     extra_hosts:
       # Docker Desktop / Linux: name of the host machine as seen from the container
