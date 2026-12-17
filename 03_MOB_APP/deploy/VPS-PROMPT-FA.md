@@ -81,7 +81,7 @@ curl.exe -s -m 10 -H "X-Company-ID: 42f0e459-6095-45bb-aa13-f38126d91d9c" "http:
 #   انتظار: JSON (با siteNameFa)     404 خالی از Kestrel یعنی Core سرور قدیمی‌تر از اپ است -> بخش ۹
 curl.exe -s -m 15 -H "X-Company-ID: 42f0e459-6095-45bb-aa13-f38126d91d9c" "http://127.0.0.1:8080/api/v1/public/catalog?pageSize=1&culture=fa" |
   Select-String -Pattern 'https?://[^"]+/barang-public' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -Unique -First 3
-#   میزبانِ آدرس تصاویری که Core برمی‌گرداند را یادداپ کنید (معمولاً 127.0.0.1:9000 یا localhost:9000)
+#   میزبانِ آدرس تصاویری که Core برمی‌گرداند را یادداشت کنید (معمولاً 127.0.0.1:9000 یا localhost:9000)
 
 # Docker
 docker version --format "{{.Server.Version}}"
