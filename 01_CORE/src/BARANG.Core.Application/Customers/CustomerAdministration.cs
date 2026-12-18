@@ -11,6 +11,18 @@ public sealed partial class CustomerAdministration(ICustomerStore store,ITransac
 {
     private Guid Company=>company.RequireCompanyId(); private DateTimeOffset Now=>time.GetUtcNow();
 
+    
+    public Task<Result<CustomerView>> AssignBranchAsync(Guid customerId, Guid? branchId, long version, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    {
+        Customer? customer = await store.FindAsync(customerId, token);
+        if (customer is null) return Result.Failure<CustomerView>(CustomerErrors.NotFound);
+        if (customer.Version != version) return Result.Failure<CustomerView>(Error.Concurrency("customer.concurrency"));
+        customer.AssignBranch(branchId, time.GetUtcNow());
+        await store.FlushAsync(token);
+        Result<CustomerView> view = await Read(async t => { Customer? cx = await store.FindAsync(customerId, t); return cx is null ? Result.Failure<CustomerView>(CustomerErrors.NotFound) : Result.Success(await View(cx, null, null, t)); }, token);
+        return view;
+    }, ct);
+
     public Task<Result<CustomerView>>CreateAsync(CustomerDataCommand c,CancellationToken ct)=>transactions.ExecuteAsync(async t=>
     {
         Guid companyId=Company; var resolved=await ResolveRoot(c,null,null,t);if(resolved.IsFailure)return Result.Failure<CustomerView>(resolved.Error);c=resolved.Value; Result shape=ValidateProfileShape(c.CustomerType,c.FirstName,c.LastName,c.FatherName,c.BirthDate,c.GenderCode,c.PlaceOfIssue,c.Occupation,c.LegalName,c.TradeName,c.RegistrationNumber,c.EstablishmentDate,c.LegalEntityTypeCode,c.BusinessActivity,c.Website,c.ManagingDirector);if(shape.IsFailure)return Result.Failure<CustomerView>(shape.Error);Result valid=await ValidateReferences(c.CustomerGroupCode,c.PriceGroupCode,c.SalesRepresentativePersonId,t);if(valid.IsFailure)return Result.Failure<CustomerView>(valid.Error);
@@ -22,6 +34,7 @@ public sealed partial class CustomerAdministration(ICustomerStore store,ITransac
         else {Result<LegalCustomerProfile> profile=LegalCustomerProfile.Create(Guid.NewGuid(),made.Value.Id,companyId,c.LegalName??"",c.TradeName,c.NationalId,c.RegistrationNumber,c.EstablishmentDate,c.LegalEntityTypeCode,c.BusinessActivity,c.Website,c.ManagingDirector,Now);if(profile.IsFailure)return Result.Failure<CustomerView>(profile.Error);legal=profile.Value;legal.AssignReference(c.LegalEntityTypeId);store.Add(legal);}
         made.Value.AssignReferences(c.CustomerGroupId,c.PriceGroupId);store.Add(made.Value);Write("customer.created","customer",made.Value.Id,AuditChangeKind.Added,new Dictionary<string,object?>{{"customerCode",made.Value.CustomerCode},{"customerType",made.Value.CustomerType.ToString()}});return Result.Success(await View(made.Value,individual,legal,t));
     },ct);
+
 
     public Task<Result<CustomerView>>GetAsync(Guid id,CancellationToken ct)=>Read(async t=>{Customer? x=await store.FindAsync(id,t);return x is null?Result.Failure<CustomerView>(CustomerErrors.NotFound):Result.Success(await View(x,null,null,t));},ct);
     public Task<Result<CustomerDetailsView>>GetDetailsAsync(Guid id,bool includeFinancial,CancellationToken ct)=>Read(async t=>{Customer? x=await store.FindAsync(id,t);if(x is null)return Result.Failure<CustomerDetailsView>(CustomerErrors.NotFound);CustomerView customer=await View(x,null,null,t);IReadOnlyList<CustomerAddressView> addresses=(await store.ListAddressesAsync(id,false,t)).Select(AddressView).ToArray();IReadOnlyList<CustomerContactView> contacts=x.CustomerType==CustomerType.LegalEntity?(await store.ListContactsAsync(id,false,t)).Select(ContactView).ToArray():[];CustomerFinancialView? financial=includeFinancial?FinancialView(await store.FindFinancialAsync(id,false,t),x):null;IReadOnlyList<CustomerBankAccountView> banks=includeFinancial?(await store.ListBankAccountsAsync(id,false,t)).Select(BankView).ToArray():[];return Result.Success(new CustomerDetailsView(customer,addresses,contacts,financial,banks));},ct);
