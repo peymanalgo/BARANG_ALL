@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
+#pragma warning disable CA1861 // migration builder arrays are one-shot
 
 namespace BARANG.Core.Infrastructure.Persistence.Migrations
 {
