@@ -164,4 +164,4 @@
   <data name="Nav_WarehouseResponsibility" xml:space="preserve">
     <value>Warehouse Responsibilities</value>
   </data>
-</root>
+<data name="Nav_ChangeRequests"><value>Order change requests</value></data></root>
