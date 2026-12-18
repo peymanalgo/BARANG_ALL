@@ -5,6 +5,8 @@ using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Organization;
 using Microsoft.AspNetCore.Mvc;
 using BARANG.Core.Domain.Security;
+using BARANG.Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace BARANG.Core.Api.Organization;
 
@@ -14,10 +16,11 @@ public static class OrganizationEndpoints
     {
         RouteGroupBuilder group = endpoints.MapGroup("/api/v1/organization");
         RouteGroupBuilder companies = group.MapGroup("/companies").RequireAuthorization(SecurityPermissions.OrganizationCompanyManage);
-        companies.MapPost("/", async (CreateCompanyRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateCompanyAsync(new(r.Code, r.DisplayName), ct), true));
+        companies.MapPost("/", async (CreateCompanyRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateCompanyAsync(new(r.Code, r.DisplayName, r.PrimaryPhone, r.PrimaryEmail, r.Website, r.AddressLine, r.City, r.EconomicCode), ct), true));
         companies.MapGet("/", async (IOrganizationAdministration s, CancellationToken ct) => Map(await s.ListCompaniesAsync(ct)));
         companies.MapGet("/{companyId:guid}", async (Guid companyId, IOrganizationAdministration s, CancellationToken ct) => Map(await s.GetCompanyAsync(companyId, ct)));
         companies.MapPut("/{companyId:guid}", async (Guid companyId, UpdateNameRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.UpdateCompanyAsync(companyId, r.Name, r.Version, ct)));
+        companies.MapPut("/{companyId:guid}/profile", async (Guid companyId, UpdateCompanyProfileRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.UpdateCompanyProfileAsync(companyId, r.DisplayName, r.PrimaryPhone, r.PrimaryEmail, r.Website, r.AddressLine, r.City, r.EconomicCode, r.Version, ct))).RequireAuthorization(SecurityPermissions.OrganizationCompanyManage);
         companies.MapPut("/{companyId:guid}/activation", async (Guid companyId, ActivationRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.SetCompanyActiveAsync(companyId, r.IsActive, r.Version, ct)));
         RouteGroupBuilder settings = group.MapGroup("/settings").RequireAuthorization(SecurityPermissions.OrganizationSettingsManage);
         settings.MapPost("/", async (CreateSettingRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateSettingAsync(new(r.Key, r.Value, r.ValueType), ct), true));
@@ -26,10 +29,19 @@ public static class OrganizationEndpoints
         settings.MapPut("/{settingId:guid}", async (Guid settingId, UpdateSettingRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.UpdateSettingAsync(settingId, r.Value, r.ValueType, r.Version, ct)));
         settings.MapPut("/{settingId:guid}/deactivation", async (Guid settingId, VersionRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.DeactivateSettingAsync(settingId, r.Version, ct)));
         RouteGroupBuilder branches = group.MapGroup("/branches").RequireAuthorization(SecurityPermissions.OrganizationBranchManage);
-        branches.MapPost("/", async (CreateBranchRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateBranchAsync(new(r.Code, r.DisplayName), ct), true));
+        branches.MapPost("/", async (CreateBranchRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateBranchAsync(new(r.Code, r.DisplayName, r.Phone, r.City, r.AddressLine, r.ManagerPersonId), ct), true));
         branches.MapGet("/", async (IOrganizationAdministration s, CancellationToken ct) => Map(await s.ListBranchesAsync(ct)));
         branches.MapGet("/{branchId:guid}", async (Guid branchId, IOrganizationAdministration s, CancellationToken ct) => Map(await s.GetBranchAsync(branchId, ct)));
         branches.MapPut("/{branchId:guid}", async (Guid branchId, UpdateNameRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.UpdateBranchAsync(branchId, r.Name, r.Version, ct)));
+        branches.MapPut("/{branchId:guid}/profile", async (Guid branchId, UpdateBranchRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.UpdateBranchProfileAsync(branchId, r.DisplayName, r.Phone, r.City, r.AddressLine, r.ManagerPersonId, r.Version, ct))).RequireAuthorization(SecurityPermissions.OrganizationBranchManage);
+        branches.MapGet("/{branchId:guid}/usage", async (Guid branchId, CoreDbContext db, CancellationToken ct) =>
+        {
+            int equipment = await db.Equipment.AsNoTracking().CountAsync(x => x.BranchId == branchId, ct);
+            int warehouses = await db.Warehouses.AsNoTracking().CountAsync(x => x.BranchId == branchId, ct);
+            int units = await db.OrganizationalUnits.AsNoTracking().CountAsync(x => x.BranchId == branchId, ct);
+            int orders = await db.Orders.AsNoTracking().CountAsync(x => x.BranchId == branchId, ct);
+            return Results.Ok(new { equipment, warehouses, units, orders });
+        }).RequireAuthorization(SecurityPermissions.OrganizationBranchManage);
         branches.MapPut("/{branchId:guid}/activation", async (Guid branchId, ActivationRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.SetBranchActiveAsync(branchId, r.IsActive, r.Version, ct)));
         RouteGroupBuilder units = group.MapGroup("/organizational-units").RequireAuthorization(SecurityPermissions.OrganizationUnitManage);
         units.MapPost("/", async (CreateUnitRequest r, IOrganizationAdministration s, CancellationToken ct) => Map(await s.CreateUnitAsync(new(r.Code, r.DisplayName, r.BranchId, r.ParentId), ct), true));
@@ -92,13 +104,13 @@ public static class OrganizationEndpoints
     }
 }
 
-public sealed record CreateCompanyRequest(string Code, string DisplayName);
+public sealed record CreateCompanyRequest(string Code, string DisplayName, string? PrimaryPhone = null, string? PrimaryEmail = null, string? Website = null, string? AddressLine = null, string? City = null, string? EconomicCode = null);
 public sealed record UpdateNameRequest(string Name, long Version);
 public sealed record ActivationRequest(bool IsActive, long Version);
 public sealed record VersionRequest(long Version);
 public sealed record CreateSettingRequest(string Key, string Value, CompanySettingValueType ValueType);
 public sealed record UpdateSettingRequest(string Value, CompanySettingValueType ValueType, long Version);
-public sealed record CreateBranchRequest(string Code, string DisplayName);
+public sealed record CreateBranchRequest(string Code, string DisplayName, string? Phone = null, string? City = null, string? AddressLine = null, Guid? ManagerPersonId = null);
 public sealed record CreateUnitRequest(string Code, string DisplayName, Guid? BranchId, Guid? ParentId);
 public sealed record UpdateUnitRequest(string DisplayName, Guid? BranchId, Guid? ParentId, long Version);
 public sealed record CreateWarehouseRequest(string Code, string Name, WarehouseType Type, Guid? BranchId);

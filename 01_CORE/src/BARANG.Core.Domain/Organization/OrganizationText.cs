@@ -15,6 +15,13 @@ internal static class OrganizationText
         return code;
     }
 
+    public static string? NormalizeOptional(string? value, int maximumLength = 200)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string trimmed = value.Trim();
+        return trimmed.Length == 0 ? null : (trimmed.Length <= maximumLength ? trimmed : trimmed[..maximumLength]);
+    }
+
     public static string? NormalizeName(string? value, int maximumLength = 200)
     {
         string name = value?.Trim() ?? string.Empty;
