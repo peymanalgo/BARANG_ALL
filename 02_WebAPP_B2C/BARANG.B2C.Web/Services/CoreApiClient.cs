@@ -113,6 +113,23 @@ public sealed class CoreApiClient(IHttpClientFactory factory, IHttpContextAccess
         }
     }
 
+    public async Task<(bool Ok, JsonElement? Value, string? ProblemCode)> PutRawWithBodyAsync(string path, object? body)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Put, path) { Content = Body(body) };
+        AttachToken(request);
+        using HttpResponseMessage response = await Create().SendAsync(request);
+        MarkStatus((int)response.StatusCode);
+        if (response.IsSuccessStatusCode) return (true, await ReadJsonAsync(response), null);
+        try
+        {
+            JsonElement? problem = await ReadJsonAsync(response);
+            return (false, null, problem is JsonElement p && p.TryGetProperty("code", out JsonElement code) ? code.GetString() : null);
+        }
+        catch (JsonException)
+        {
+            return (false, null, null);
+        }
+    }
     public async Task<(bool Ok, string? ProblemCode)> PostRawAsync(string path, object? body)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = Body(body) };

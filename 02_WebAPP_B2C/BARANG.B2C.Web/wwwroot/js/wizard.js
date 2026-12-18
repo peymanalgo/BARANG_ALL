@@ -1296,6 +1296,7 @@
     // ── فاز ۴ ──
     async function renderPay() {
         $("w-payarea").hidden = false;
+        loadServices();
         $("w-success").hidden = true;
         try {
             const r = await fetch("/order/wizard?handler=Wallet", { headers: { "Accept": "application/json" } });
@@ -1303,11 +1304,25 @@
             $("w-walletbal").textContent = data.ok ? T("balance") + ": " + money(data.balance) + " " + T("toman") : "—";
         } catch { $("w-walletbal").textContent = "—"; }
     }
+    async function loadServices() {
+        try {
+            const r = await fetch("/order/wizard?handler=Services", { headers: { "Accept": "application/json" } });
+            const data = await r.json();
+            W.services = data.ok && Array.isArray(data.services) ? data.services : [];
+        } catch { W.services = []; }
+        const box = $("w-services");
+        if (!box) return;
+        if (!W.services.length) { box.hidden = true; return; }
+        box.hidden = false;
+        box.innerHTML = '<div class="w-label">' + (T("servicesTitle") !== "servicesTitle" ? T("servicesTitle") : 'خدمات جانبی (اختیاری)') + '</div>' + W.services.map(s =>
+            '<label class="w-svc"><input type="checkbox" value="' + s.serviceCode + '" data-amount="' + s.amount + '" /> <span>' + s.serviceCode + '</span> <b>' + money(s.amount) + ' ' + T("toman") + '</b></label>').join('');
+    }
+
     async function pay(method) {
         if (!W.orderId) return;
         $("w-payarea").hidden = true;
         try {
-            const r = await postJson("/order/wizard?handler=Pay", { orderId: W.orderId, method });
+            const r = await postJson("/order/wizard?handler=Pay", { orderId: W.orderId, method, services: (W.services||[]).map(x=>x.serviceCode) });
             const data = await r.json();
             if (!data.ok) { alert(problemText(data.problem)); $("w-payarea").hidden = false; return; }
             if (data.redirect) { sessionStorage.removeItem("wz.state"); location.href = data.redirect; return; }

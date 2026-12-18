@@ -104,6 +104,26 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
     }
 
     // â”€â”€ Ù…ÙˆØ¬ÙˆØ¯ÛŒ Ú©ÛŒÙ Ù¾ÙˆÙ„ Ø¨Ø±Ø§ÛŒ ÙØ§Ø² Û´ â”€â”€
+    // کاتالوگ خدمات جانبی فعال (تاریف‌های AdditionalService شرکت عمومی)
+    public async Task<IActionResult> OnGetServicesAsync()
+    {
+        if (await customers.CurrentAsync() is not JsonElement cust)
+            return new JsonResult(new { ok = false, problem = "auth" });
+        JsonElement? catalog = await core.GetAsync("api/v1/client/service-catalog");
+        return new JsonResult(new
+        {
+            ok = catalog is JsonElement w && w.ValueKind == JsonValueKind.Array,
+            services = catalog is JsonElement arr && arr.ValueKind == JsonValueKind.Array
+                ? arr.EnumerateArray().Select(x => new
+                {
+                    serviceCode = x.TryGetProperty("serviceCode", out JsonElement sc) ? sc.GetString() : null,
+                    amount = x.TryGetProperty("amount", out JsonElement am) && am.ValueKind == JsonValueKind.Number ? am.GetDecimal() : 0m,
+                    currencyCode = x.TryGetProperty("currencyCode", out JsonElement cc) ? cc.GetString() : null,
+                }).ToList()
+                : null,
+        });
+    }
+
     public async Task<IActionResult> OnGetWalletAsync()
     {
         JsonElement? customer = await customers.CurrentAsync();
@@ -477,6 +497,21 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             }
         }
         long version = await VersionAsync(orderId);
+
+        // انتخاب خدمات جانبی مشتری (PUT کامل = جایگزینی) پیش از محاسبهٔ نهایی پرداخت
+        if (body.TryGetProperty("services", out JsonElement svcEl) && svcEl.ValueKind == JsonValueKind.Array)
+        {
+            var selections = svcEl.EnumerateArray().Select(s => new
+            {
+                orderItemId = (Guid?)null,
+                serviceCode = s.ValueKind == JsonValueKind.String ? s.GetString() : (s.TryGetProperty("serviceCode", out JsonElement sc) ? sc.GetString() : null),
+                quantity = 1m,
+                notes = (string?)null,
+            }).ToList();
+            (bool svcOk, _, string? svcProblem) = await core.PutRawWithBodyAsync($"api/v1/client/orders/{orderId}/service-selections", new { selections, version });
+            if (!svcOk) return new JsonResult(new { ok = false, problem = svcProblem ?? "service-selection-failed" });
+            version = await VersionAsync(orderId);
+        }
 
         if (method == "wallet")
         {
