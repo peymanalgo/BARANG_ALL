@@ -39,6 +39,7 @@ public sealed class ApplicationUser
     public DateTimeOffset? LockoutEndUtc { get; private set; }
     public int AccessFailedCount { get; private set; }
     public DateTimeOffset? LastLoginAtUtc { get; private set; }
+    public bool TotpEnabled { get; private set; } public string? TotpSecret { get; private set; } public string? TotpPendingSecret { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public long Version { get; private set; }
@@ -69,6 +70,9 @@ public sealed class ApplicationUser
     public int IncrementAccessFailed(DateTimeOffset now) { AccessFailedCount++; Touch(now); return AccessFailedCount; }
     public void ResetAccessFailed(DateTimeOffset now) { if (AccessFailedCount != 0) { AccessFailedCount = 0; Touch(now); } }
     public void RecordLogin(DateTimeOffset now) { LastLoginAtUtc = now; Touch(now); }
+    public void SetTotpPending(string secret) { TotpPendingSecret = secret; UpdatedAtUtc = DateTime.UtcNow; Version++; }
+    public void EnableTotp() { if (string.IsNullOrWhiteSpace(TotpPendingSecret)) throw new InvalidOperationException("totp not pending"); TotpSecret = TotpPendingSecret; TotpPendingSecret = null; TotpEnabled = true; UpdatedAtUtc = DateTime.UtcNow; Version++; }
+    public void DisableTotp() { TotpEnabled = false; TotpSecret = null; TotpPendingSecret = null; UpdatedAtUtc = DateTime.UtcNow; Version++; }
     public void TouchSecurity(DateTimeOffset now) => Touch(now);
     public Result LinkPerson(Guid personId, DateTimeOffset now) { if (personId == Guid.Empty || PersonId is not null && PersonId != personId) return Result.Failure(SecurityErrors.Conflict); PersonId = personId; Touch(now); return Result.Success(); }
     private void Touch(DateTimeOffset now) { UpdatedAtUtc = now; Version++; }

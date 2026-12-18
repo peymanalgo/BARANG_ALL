@@ -424,7 +424,39 @@ public sealed class SecurityAdministration(
         return Result.Success<IReadOnlyList<UserRoleView>>((await store.ListUserRolesAsync(userId, token)).Where(x => x.CompanyId == company.RequireCompanyId()).Select(View).ToArray());
     }, ct);
 
-    public async Task<Result<LoginResult>> LoginAsync(string username, string password, CancellationToken ct)
+        // TOTP دو-فاکتوری: گام ۱ سِکرِت موقت می‌سازد؛ گام ۲ با تأیید کد فعال می‌شود
+    public async Task<Result<TotpSetupView>> StartTotpSetupAsync(Guid userId, CancellationToken ct)
+    {
+        ApplicationUser? user = await store.FindUserAsync(userId, ct);
+        if (user is null) return Result.Failure<TotpSetupView>(Error.NotFound("security.user_not_found"));
+        string secret = TotpService.GenerateSecret();
+        user.SetTotpPending(secret);
+        await transactions.ExecuteAsync(async _ => Result.Success(), ct);
+        return Result.Success(new TotpSetupView(secret, TotpService.OtpAuthUri(secret, user.Username), false));
+    }
+
+    public async Task<Result<TotpSetupView>> ConfirmTotpAsync(Guid userId, string code, CancellationToken ct)
+    {
+        ApplicationUser? user = await store.FindUserAsync(userId, ct);
+        if (user is null || string.IsNullOrWhiteSpace(user.TotpPendingSecret)) return Result.Failure<TotpSetupView>(Error.BusinessRule("security.totp_not_started"));
+        if (!TotpService.Verify(user.TotpPendingSecret, code, time.GetUtcNow())) return Result.Failure<TotpSetupView>(Error.Validation("security.totp_invalid"));
+        user.EnableTotp();
+        await transactions.ExecuteAsync(async _ => Result.Success(), ct);
+        Audit("security.totp.enabled", "user", userId, actorUserId: userId);
+        return Result.Success(new TotpSetupView(user.TotpSecret ?? string.Empty, TotpService.OtpAuthUri(user.TotpSecret ?? string.Empty, user.Username), true));
+    }
+
+    public async Task<Result> DisableTotpAsync(Guid userId, CancellationToken ct)
+    {
+        ApplicationUser? user = await store.FindUserAsync(userId, ct);
+        if (user is null) return Result.Failure(Error.NotFound("security.user_not_found"));
+        user.DisableTotp();
+        await transactions.ExecuteAsync(async _ => Result.Success(), ct);
+        Audit("security.totp.disabled", "user", userId, actorUserId: userId);
+        return Result.Success();
+    }
+
+public async Task<Result<LoginResult>> LoginAsync(string username, string password, string? totpCode = null, CancellationToken ct = default)
     {
         string normalized = username.Trim().ToUpperInvariant();
         ApplicationUser? user = await store.FindUserByUsernameAsync(normalized, ct);
@@ -437,6 +469,12 @@ public sealed class SecurityAdministration(
         Result<LoginAttempt> attempt = await transactions.ExecuteAsync(async token =>
         {
             Result<PasswordAuthenticationOutcome> checkedPassword = await identity.CheckPasswordAsync(user, password, token);
+            if (user.TotpEnabled)
+            {
+                if (string.IsNullOrWhiteSpace(totpCode)) { Audit(AuditActions.LoginFailed, "authentication", user.Id, outcome: AuditOutcome.Failure, failureCode: "security.totp_required", actorUsername: normalized); return Result.Success(new LoginAttempt(null)); }
+                if (!TotpService.Verify(user.TotpSecret ?? string.Empty, totpCode, time.GetUtcNow()))
+                { Audit(AuditActions.LoginFailed, "authentication", user.Id, outcome: AuditOutcome.Failure, failureCode: "security.totp_invalid", actorUsername: normalized); return Result.Success(new LoginAttempt(null)); }
+            }
             if (checkedPassword.IsFailure || checkedPassword.Value != PasswordAuthenticationOutcome.Success)
             {
                 Audit(AuditActions.LoginFailed, "authentication", user.Id, outcome: AuditOutcome.Failure, failureCode: SecurityErrors.InvalidCredentials.Code, actorUsername: normalized);

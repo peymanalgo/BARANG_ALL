@@ -155,12 +155,12 @@ public sealed class ExtendedModulesAdministration(
     private static JournalEntryView View(JournalEntry x) => new(x.Id, x.EntryNumber, x.EntryDateUtc, x.Description, x.SourceType, x.SourceId, x.TotalDebit, x.TotalCredit, x.LinesJson);
 
     // ثبت خودکار سند دوسویه (هوک مالی) — از FinanceAdministration صدا زده می‌شود
-    public async Task PostSystemEntryInsideTransactionAsync(string sourceType, Guid sourceId, string description, IReadOnlyList<JournalLineInput> lines, CancellationToken t)
+    public async Task PostSystemEntryInsideTransactionAsync(string sourceType, Guid sourceId, string description, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
     {
         decimal debit = lines.Sum(x => x.Debit), credit = lines.Sum(x => x.Credit);
         if (Math.Round(debit, 2) != Math.Round(credit, 2) || debit <= 0) return;
-        if (await db.Set<JournalEntry>().AnyAsync(x => x.SourceType == sourceType && x.SourceId == sourceId, t)) return; // idempotent
-        long number = await NextJournalNumberAsync(t);
+        if (await db.Set<JournalEntry>().AnyAsync(x => x.SourceType == sourceType && x.SourceId == sourceId, ct)) return; // idempotent
+        long number = await NextJournalNumberAsync(ct);
         Result<JournalEntry> made = JournalEntry.CreateSystem(Company, number, sourceType, sourceId, description, JsonSerializer.Serialize(lines), debit, credit, Actor, Now);
         if (made.IsFailure) return;
         db.Add(made.Value);

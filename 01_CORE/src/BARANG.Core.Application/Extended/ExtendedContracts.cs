@@ -46,6 +46,7 @@ public interface IJournalAdministration
 {
     Task<Result<JournalEntryView>> PostManualEntryAsync(PostJournalEntryCommand c, CancellationToken ct);
     Task<Result<IReadOnlyList<JournalEntryView>>> ListJournalAsync(int page, int pageSize, CancellationToken ct);
+    Task PostSystemEntryInsideTransactionAsync(string sourceType, Guid sourceId, string description, IReadOnlyList<JournalLineInput> lines, CancellationToken ct);
 }
 
 public sealed record EmployeeView(Guid Id, Guid PersonId, string EmployeeCode, DateOnly HireDate, DateOnly? TerminationDate, bool IsActive, long Version);
