@@ -358,6 +358,7 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
         version = await VersionAsync(orderId);
 
         decimal width = PrintSizeCm(printSize, out decimal height);
+        if (string.Equals(Text(state, "printOrientation"), "landscape", StringComparison.OrdinalIgnoreCase)) (width, height) = (height, width);
         (bool printOk, JsonElement? _, string? printProblem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/items/{itemId}/print-operations", new
         {
             sequence = 1,
@@ -484,16 +485,24 @@ public sealed class WizardModel(CoreApiClient core, CustomerContext customers, S
             if (problem is not null && problem.Contains("insufficient", StringComparison.OrdinalIgnoreCase))
             {
                 // Ù…ÙˆØ¬ÙˆØ¯ÛŒ Ú©Ø§ÙÛŒ Ù†ÛŒØ³Øª â†’ Ù‡Ù…Ø§Ù† Ù…Ø³ÛŒØ± Ø¯Ø±Ú¯Ø§Ù‡ Ù…Ø§Ú© Ø§Ø¯Ø§Ù…Ù‡ Ù…ÛŒâ€ŒØ¯Ù‡Ø¯ (Ø¯Ø± Ø§ÛŒÙ† Ù†Ø³Ø®Ù‡ Ù‡Ù…ÛŒØ´Ù‡ Ù…ÙˆÙÙ‚)
+                (bool reqOk2, JsonElement? reqValue2, string? _) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-request", new { version = await VersionAsync(orderId), gateway = "zarinpal" }, $"gwr-{orderId:N}");
+                if (reqOk2 && reqValue2 is JsonElement rv2 && rv2.TryGetProperty("redirectUrl", out JsonElement ru2) && ru2.ValueKind == JsonValueKind.String)
+                    return new JsonResult(new { ok = true, redirect = ru2.GetString(), paidWith = "gateway-redirect" });
                 (bool mockOk, JsonElement? mockValue, string? _) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-mock", new { version = await VersionAsync(orderId) }, $"gw-{orderId:N}");
                 if (mockOk) return new JsonResult(new { ok = true, paidWith = "gateway", order = mockValue });
             }
             return new JsonResult(new { ok = false, problem = problem ?? "payment-failed" });
         }
 
-        (bool gwOk, JsonElement? gwValue, string? gwProblem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-mock", new { version }, $"gw-{orderId:N}");
+        // درگاه واقعی: ابتدا رکورد Pending و URL درگاه می‌گیریم؛ کاربر به درگاه می‌رود و
+        // پس از کال‌بک Core API به صفحهٔ نتیجه برمی‌گردد. در dev با MockGateway فعال، ماک جواب می‌دهد.
+        (bool reqOk, JsonElement? reqValue, string? reqProblem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-request", new { version, gateway = "zarinpal" }, $"gwr-{orderId:N}");
+        if (reqOk && reqValue is JsonElement rv && rv.TryGetProperty("redirectUrl", out JsonElement ru) && ru.ValueKind == JsonValueKind.String)
+            return new JsonResult(new { ok = true, redirect = ru.GetString(), paidWith = "gateway-redirect" });
+        (bool gwOk, JsonElement? gwValue, string? gwProblem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{orderId}/checkout-gateway-mock", new { version = await VersionAsync(orderId) }, $"gw-{orderId:N}");
         return gwOk
             ? new JsonResult(new { ok = true, paidWith = "gateway", order = gwValue })
-            : new JsonResult(new { ok = false, problem = gwProblem ?? "payment-failed" });
+            : new JsonResult(new { ok = false, problem = reqProblem ?? gwProblem ?? "payment-failed" });
     }
 
     private async Task CancelAsync(Guid orderId)

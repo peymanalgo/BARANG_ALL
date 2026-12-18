@@ -634,5 +634,10 @@
   "About Peyrang": "Sobre o Peyrang",
   "Choose shirt": "Escolher camiseta",
   "Print settings": "Configurações de impressão",
-  "Submit & pay": "Enviar e pagar"
+  "Submit & pay": "Enviar e pagar",
+  "Print area orientation": "Orientação da área de impressão",
+  "Portrait": "Vertical",
+  "Landscape": "Horizontal",
+  "Portrait or landscape: the print area turns, the text stays upright.": "Vertical ou horizontal: a área de impressão gira, o texto fica direito.",
+  "Remove design": "Remover design"
 }

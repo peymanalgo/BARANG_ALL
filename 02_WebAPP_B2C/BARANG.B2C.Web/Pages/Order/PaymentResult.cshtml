@@ -1,0 +1,34 @@
+@page "/order/payment-result"
+@model BARANG.B2C.Web.Pages.Order.PaymentResultModel
+@{
+    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+    string T(string fa, string en, string ar, string? es = null)
+    {
+        var baseResult = culture switch { "en" => en, "ar" => ar, "es" => es ?? en, _ => fa };
+        if (culture is "de" or "nl" or "it" or "fr" or "pt")
+        {
+            var overlay = BARANG.B2C.Web.Services.CultureTexts.Get(culture, en);
+            if (overlay is not null) return overlay;
+        }
+        return baseResult;
+    }
+    bool ok = Model.Status == "ok";
+    ViewData["Title"] = ok ? T("پرداخت موفق", "Payment successful", "تم الدفع بنجاح", "Pago realizado") : T("پرداخت ناموفق", "Payment failed", "فشل الدفع", "Pago fallido");
+}
+<section class="py-5 text-center" style="max-width:560px;margin-inline:auto;">
+    <div style="font-size:56px;line-height:1;">@(ok ? "✅" : "❌")</div>
+    <h1 style="font-size:22px;margin:14px 0 8px;">
+        @(ok
+            ? T("پرداخت شما با موفقیت انجام شد", "Your payment was completed successfully", "تم إتمام الدفع بنجاح", "Tu pago se completó correctamente")
+            : T("پرداخت انجام نشد یا لغو شد", "The payment failed or was cancelled", "فشل الدفع أو أُلغي", "El pago falló o fue cancelado"))
+    </h1>
+    <p style="opacity:.75;line-height:1.9;">
+        @(ok
+            ? T("سفارش شما ثبت شد و می‌توانید وضعیت آن را در پنل کاربری پیگیری کنید.", "Your order has been placed; you can track it from your account panel.", "تم تسجيل طلبك ويمكنك تتبعه من لوحة حسابك.", "Tu pedido se registró; puedes seguirlo desde tu panel de cuenta.")
+            : T("مبلغی از حساب شما کسر نشده است. می‌توانید دوباره پرداخت را آغاز کنید.", "No amount was charged. You can start the payment again.", "لم يُخصم أي مبلغ. يمكنك بدء الدفع مرة أخرى.", "No se cobró ningún importe. Puedes iniciar el pago de nuevo."))
+    </p>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap;">
+        <a href="/account/orders" style="padding:10px 22px;border-radius:10px;background:#2f38ff;color:#fff;text-decoration:none;">@T("سفارش‌های من", "My orders", "طلباتي", "Mis pedidos")</a>
+        <a href="/order/wizard?new=1" style="padding:10px 22px;border-radius:10px;border:1px solid #ccc;color:inherit;text-decoration:none;">@T("سفارش جدید", "New order", "طلب جديد", "Nuevo pedido")</a>
+    </div>
+</section>

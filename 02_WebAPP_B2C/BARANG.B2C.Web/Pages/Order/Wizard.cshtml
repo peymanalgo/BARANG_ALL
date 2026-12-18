@@ -170,6 +170,11 @@
         ["textPosTop"] = T("بالا", "Top", "أعلى", "Arriba"),
         ["textPosMid"] = T("وسط", "Middle", "وسط", "Medio"),
         ["textPosBot"] = T("پایین", "Bottom", "أسفل", "Abajo"),
+        ["orientationLabel"] = T("جهت ناحیه چاپ", "Print area orientation", "اتجاه منطقة الطباعة", "Orientación del área de impresión"),
+        ["orientationPortrait"] = T("عمودی", "Portrait", "طولي", "Vertical"),
+        ["orientationLandscape"] = T("افقی", "Landscape", "عرضي", "Horizontal"),
+        ["orientationHint"] = T("عمودی یا افقی: ناحیه چاپ می‌چرخد، ولی متن همیشه سرراست می‌ماند.", "Portrait or landscape: the print area turns, the text stays upright.", "طولي أو عرضي: تدور منطقة الطباعة، ويبقى النص في وضع مستقيم.", "Vertical u horizontal: el área de impresión gira, el texto sigue derecho."),
+        ["removeDesign"] = T("حذف طرح", "Remove design", "إزالة التصميم", "Quitar diseño"),
         ["auditRun"] = T("بررسی طراحی", "Run audit", "تشغيل التدقيق", "Ejecutar"),
         ["auditPending"] = T("بررسی نشده", "Not checked", "لم يُفحص", "Sin revisar"),
         ["auditPendingHint"] = T("با دکمه ممیزی یا «ادامه»، قوانین چاپ بررسی می‌شوند.", "Run the audit or press continue — print rules will be checked.", "مع زر التدقيق أو «متابعة» تُفحص قواعد الطباعة.", "Con el botón de auditoría o «continuar» se revisan las reglas."),
@@ -234,6 +239,10 @@
         </div>
         <div class="v3view">
           <div class="seg" id="w-code" aria-label="@i18n["printArea"]"></div>
+          <div class="seg v3ori" id="w-ori" aria-label="@i18n["orientationLabel"]">
+            <button type="button" class="on" data-ori="portrait"><i class="pg p" aria-hidden="true"></i>@i18n["orientationPortrait"]</button>
+            <button type="button" data-ori="landscape"><i class="pg l" aria-hidden="true"></i>@i18n["orientationLandscape"]</button>
+          </div>
           <div class="seg v3zoom" id="w-zoom" aria-label="@i18n["zoomLabel"]">
             <button type="button" class="on" data-zoom="1">1×</button>
             <button type="button" data-zoom="1.4">1.4×</button>
@@ -313,6 +322,12 @@
               <button type="button" class="on" data-pos="mid">@i18n["textPosMid"]</button>
               <button type="button" data-pos="bot">@i18n["textPosBot"]</button>
             </div>
+            <div class="lbl">@i18n["orientationLabel"]</div>
+            <div class="seg v3txpos" id="w-txori" aria-label="@i18n["orientationLabel"]">
+              <button type="button" class="on" data-ori="portrait"><i class="pg p" aria-hidden="true"></i>@i18n["orientationPortrait"]</button>
+              <button type="button" data-ori="landscape"><i class="pg l" aria-hidden="true"></i>@i18n["orientationLandscape"]</button>
+            </div>
+            <p class="v3hint">@i18n["orientationHint"]</p>
             <div class="lbl">@i18n["textSize"] <output id="w-tsout">@BARANG.B2C.Web.Services.AppDate.Digits("100", culture)</output></div>
             <input class="rng" id="w-tsz" type="range" min="55" max="150" value="100">
           </div>

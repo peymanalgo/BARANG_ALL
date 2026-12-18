@@ -634,5 +634,10 @@
   "About Peyrang": "Over Peyrang",
   "Choose shirt": "Shirt kiezen",
   "Print settings": "Drukinstellingen",
-  "Submit & pay": "Indienen & betalen"
+  "Submit & pay": "Indienen & betalen",
+  "Print area orientation": "Stand van het afdrukgebied",
+  "Portrait": "Staand",
+  "Landscape": "Liggend",
+  "Portrait or landscape: the print area turns, the text stays upright.": "Staand of liggend: het afdrukgebied draait, de tekst blijft rechtop.",
+  "Remove design": "Ontwerp verwijderen"
 }

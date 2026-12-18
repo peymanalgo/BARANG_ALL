@@ -634,5 +634,10 @@
   "About Peyrang": "À propos de Peyrang",
   "Choose shirt": "Choisir le t-shirt",
   "Print settings": "Réglages d'impression",
-  "Submit & pay": "Soumettre et payer"
+  "Submit & pay": "Soumettre et payer",
+  "Print area orientation": "Orientation de la zone d'impression",
+  "Portrait": "Portrait",
+  "Landscape": "Paysage",
+  "Portrait or landscape: the print area turns, the text stays upright.": "Portrait ou paysage : la zone d'impression pivote, le texte reste droit.",
+  "Remove design": "Retirer le design"
 }

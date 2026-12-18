@@ -27,9 +27,11 @@
 
     // ابعاد فیزیکی/نمایشی ناحیه چاپ؛ قیمت‌ها از سرور
     const SZ = { A3: { w: 30, h: 42 }, A4: { w: 21, h: 29.7 }, A5: { w: 14, h: 21 } };
-    const szCm = (code) => SZ[(code || "").toUpperCase()] || SZ.A4;
     const SZPX = { A3: { w: 116, h: 164 }, A4: { w: 82, h: 116 }, A5: { w: 56, h: 79 } };
-    const szPx = (code) => SZPX[(code || "").toUpperCase()] || SZPX.A4;
+    // جهت افقی: عرض و ارتفاع ناحیه چاپ جابه‌جا می‌شوند؛ متن همیشه سرراست می‌ماند و اندازه‌اش (مبنا: ضلع کوتاه) عوض نمی‌شود
+    const turned = (s) => (W.orientation === "landscape" ? { w: s.h, h: s.w } : s);
+    const szCm = (code) => turned(SZ[(code || "").toUpperCase()] || SZ.A4);
+    const szPx = (code) => turned(SZPX[(code || "").toUpperCase()] || SZPX.A4);
     // لبه بالایی ناحیه چاپ: حدود ۴ انگشت (۸ سانت) زیر یقه — یکسان در جلو و پشت
     const COLLAR_TOP = 108;
     const HEX = [
@@ -69,7 +71,7 @@
         text: "", font: "WD Vazirmatn", textColor: "#1c1917", textSize: 100,
         textX: 0.5, textY: 0.5, textPos: "mid",
         audit: null,            // null=بررسی‌نشده | {passed,results} | {running:true} | {empty:true}
-        position: "FRONT", printSize: null,
+        position: "FRONT", printSize: null, orientation: "portrait",
         product: null, variant: null, colorCode: null, sizeCode: null,
         packaging: null, addressId: null, newAddress: false, gift: false,
         orderId: null, paidWith: null,
@@ -81,6 +83,7 @@
     } catch { /* شروع تازه */ }
     // سازگاری وضعیت‌های قدیمی که فونت را عدد ذخیره می‌کردند
     if (typeof W.font === "number" || W.font === "1" || W.font === "2" || W.font === "3" || W.font === "4") W.font = "WD Vazirmatn";
+    W.orientation = W.orientation === "landscape" ? "landscape" : "portrait";
     if (BOOT.flags) {
         if (BOOT.flags.upload === false && W.mode === "upload") W.mode = null;
         if (BOOT.flags.gift === false) W.gift = false;
@@ -117,6 +120,8 @@
         return '<svg viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="' + collar + ' L236 36 L294 94 L256 130 L228 108 L228 318 Q150 342 72 318 L72 108 L44 130 L6 94 L64 36 Z" fill="var(--teeC)" stroke="' + col + '" stroke-width="2.4"/>' + band + seams + seam + '</svg>';
     }
     const EMPTY_HTML = '<div class="empty"><span class="eic"></span><br>' + T("emptyStage") + '</div>';
+    const I_TRASH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+    const RTL = getComputedStyle(document.documentElement).direction === "rtl";
 
     function buildFace(el, side) {
         // لایه‌های ناحیه چاپ داخل scalebox — اندازهٔ کارت (کادر) ثابت می‌ماند و فقط محتوای آن با سایز تیشرت مقیاس می‌شود
@@ -124,8 +129,11 @@
             '<div class="prect" data-lbl=""></div>' +
             '<div class="laywrap lay-design" data-lay="design"></div>' +
             '<div class="laywrap lay-text" data-lay="text"></div>' +
+            '<button type="button" class="laydel" hidden aria-label="' + T("removeDesign") + '" title="' + T("removeDesign") + '">' + I_TRASH + "</button>" +
             '<div class="selbox" data-sel hidden><span class="tag"></span></div></div>';
-        return { el, side, rect: el.querySelector(".prect"), dWrap: el.querySelector(".lay-design"), tWrap: el.querySelector(".lay-text"), sel: el.querySelector(".selbox"), box: el.querySelector(".scalebox") };
+        const del = el.querySelector(".laydel");
+        if (del) del.addEventListener("click", (e) => { e.stopPropagation(); removeDesign(); });
+        return { el, side, rect: el.querySelector(".prect"), dWrap: el.querySelector(".lay-design"), tWrap: el.querySelector(".lay-text"), del, sel: el.querySelector(".selbox"), box: el.querySelector(".scalebox") };
     }
     const fF = buildFace($("w-ff"), "FRONT"), fB = buildFace($("w-fb"), "BACK");
     const setTeeColor = (hex) => { $("w-ff").style.setProperty("--teeC", hex); $("w-fb").style.setProperty("--teeC", hex); };
@@ -184,7 +192,7 @@
             f.rect.style.top = (COLLAR_TOP * ky) + "px";
             f.rect.style.width = (S.w * kx) + "px";
             f.rect.style.height = (S.h * ky) + "px";
-            f.rect.setAttribute("data-lbl", (W.printSize || "") + " · " + short + " " + T("cm"));
+            f.rect.setAttribute("data-lbl", (W.printSize || "").toUpperCase() + " · " + short + " " + T("cm"));
             // لایه طرح — همیشه وسط ناحیه چاپ
             const d = f.dWrap;
             if (hasDesign()) {
@@ -193,11 +201,22 @@
                 d.style.left = f.rect.style.left; d.style.top = f.rect.style.top;
                 d.style.width = f.rect.style.width; d.style.height = f.rect.style.height;
                 d.innerHTML = '<div class="artbox bare"><img src="' + src + '" alt="" draggable="false"></div>';
-            } else { d.style.display = "none"; d.innerHTML = ""; }
+                // سطل حذف: کنار گوشهٔ بالای ناحیه چاپ و بیرون از آن، در سمت پایان خط — نه روی طرح، نه روی متن بالا/پایین
+                if (f.del) {
+                    const size = 30, gap = 8, faceW = f.el.clientWidth || 300;
+                    const rl = (150 - S.w / 2) * kx, rw = S.w * kx;
+                    f.del.hidden = false;
+                    f.del.style.top = f.rect.style.top;
+                    f.del.style.left = Math.max(4, Math.min(faceW - size - 4, RTL ? rl - gap - size : rl + rw + gap)) + "px";
+                }
+            } else {
+                d.style.display = "none"; d.innerHTML = "";
+                if (f.del) f.del.hidden = true;
+            }
             // لایه متن
             const t = f.tWrap;
             if (overlayText()) {
-                const sizePx = Math.max(12, Math.round(W.textSize / 100 * S.w * 0.30 * kx));
+                const sizePx = Math.max(12, Math.round(W.textSize / 100 * Math.min(S.w, S.h) * 0.30 * kx));
                 const style = "color:" + W.textColor + ";font-size:" + sizePx + "px;font-family:'" + W.font + "',Vazirmatn,Tahoma,sans-serif;font-weight:700;";
                 t.style.display = "";
                 t.style.left = ((150 - S.w / 2 + W.textX * S.w) * kx) + "px";
@@ -458,7 +477,7 @@
         // فاصلهٔ لبهٔ بلوک متن تا لبهٔ طرح دقیقاً ۲ سانتی‌متر چاپی — در A3/A4/A5 با مقیاس سانتی‌متر به پیکسل صحنه حفظ می‌شود
         const gap2cm = 2 * (S.h / C.h);
         // نیم‌ارتفاع بلوک متن (line-box فونت فارسی ~۱٫۷ برابر اندازه فونت) تا فاصله از «لبهٔ متن» سنجیده شود نه مرکز آن
-        const halfBlock = (W.textSize / 100 * S.w * 0.30) * 1.7 / 2;
+        const halfBlock = (W.textSize / 100 * Math.min(S.w, S.h) * 0.30) * 1.7 / 2;
         const designTop = dy, designBottom = dy + dh;
         if (pos === "top") {
             // ترجیح: ۲ سانت بالاتر از طرح؛ اگر جا نبود، بدون هم‌پوشانی تا جای ممکن
@@ -485,6 +504,24 @@
             invalidateAudit(); save(); renderPreview(); renderBar(); quote();
         });
     });
+    // ── جهت ناحیه چاپ (عمودی/افقی) — دو کنترل برای یک مقدار: نوار صحنه و پاپ‌اور متن ──
+    const ORI_SEGS = ["w-ori", "w-txori"];
+    function renderOrientation() {
+        for (const id of ORI_SEGS) {
+            const box = $(id);
+            if (box) box.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.ori === W.orientation));
+        }
+    }
+    for (const id of ORI_SEGS) {
+        const box = $(id);
+        if (!box) continue;
+        box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+            W.orientation = b.dataset.ori === "landscape" ? "landscape" : "portrait";
+            // موقعیت متن نسبت به ناحیه چرخیده دوباره حساب می‌شود؛ خود متن سرراست و هم‌اندازه می‌ماند
+            W.textY = textYFor(W.textPos || "mid");
+            invalidateAudit(); save(); renderOrientation(); renderPreview(); renderBar(); quote();
+        }));
+    }
     function renderBar() {
         const sum = $("w-sum");
         if (!sum) return;
@@ -925,10 +962,21 @@
         list.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
             const kind = b.closest(".ps3layer").getAttribute("data-kind");
             if (kind === "text") { W.text = ""; $("w-textin").value = ""; }
-            else { W.bank = null; W.file = null; W.fileMeta = null; if (W.mode !== "text") W.mode = null; }
+            else { removeDesign(); return; }
             window.__psSel = null;
             invalidateAudit(); save(); renderPreview(); renderBar(); renderLayers(); quote();
         }));
+    }
+
+    // حذف طرح از روی تیشرت — از بانک، فایل خودم یا هوش مصنوعی؛ متن می‌ماند (سطل کنار طرح و سطل پنل لایه‌ها هر دو این‌جا می‌رسند)
+    function removeDesign() {
+        W.bank = null; W.file = null; W.fileMeta = null;
+        if (W.mode !== "text") W.mode = null;
+        window.__psSel = null;
+        const file = $("w-file"); if (file) file.value = "";
+        const check = $("w-check"); if (check) check.hidden = true;
+        document.querySelectorAll("#w-grid .cardart.on").forEach((x) => x.classList.remove("on"));
+        invalidateAudit(); save(); renderPreview(); renderBar(); renderLayers(); quote();
     }
 
     // ── ناوبری فازها ──
@@ -1001,6 +1049,7 @@
             productVariantId: W.variant ? W.variant.id : null,
             quantity: W.qty || 1,
             printSizeCode: W.printSize, printSizeName: size ? size.name : W.printSize,
+            printOrientation: W.orientation,
             printPosition: W.position,
             shirtColorCode: W.colorCode, shirtColorName: W.colorCode ? colorName(W.colorCode) : null,
             productName: p ? p.name : null,
@@ -1016,7 +1065,9 @@
         try { await document.fonts.load(fontWeight() + " 48px \"" + W.font + "\""); } catch { /* فونت در دسترس نبود */ }
         return new Promise(function (resolve) {
             const c = document.createElement("canvas");
-            c.width = 1240; c.height = 1754;
+            // کاغذ A4 در ۱۵۰dpi؛ افقی یعنی عرض و ارتفاعش جابه‌جا می‌شود (قواعد نسبی ۷۸٪/۵۲٪/۶٪ همان می‌ماند)
+            const sheet = turned({ w: 1240, h: 1754 });
+            c.width = sheet.w; c.height = sheet.h;
             const ctx = c.getContext("2d");
             ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
             const img = new Image();
@@ -1091,7 +1142,8 @@
             } catch { /* طرح بی‌صدا حذف می‌شود */ }
         }
         if (overlayText()) {
-            const sizePx = Math.max(12, Math.round(W.textSize / 100 * px * 0.30));
+            // اندازهٔ متن با ضلع کوتاه ناحیه سنجیده می‌شود — مثل صحنه — تا با چرخاندن ناحیه عوض نشود
+            const sizePx = Math.max(12, Math.round(W.textSize / 100 * Math.min(px, py) * 0.30));
             ctx.fillStyle = W.textColor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.font = fontWeight() + " " + sizePx + "px \"" + W.font + "\", Vazirmatn, Tahoma, sans-serif";
             const cx = px0 + px * W.textX, cy = py0 + py * W.textY;
@@ -1119,10 +1171,11 @@
         try { await document.fonts.load(fontWeight() + " 48px \"" + W.font + "\""); } catch { /* فونت در دسترس نبود */ }
         return new Promise(function (resolve) {
             const c = document.createElement("canvas");
-            c.width = 1240; c.height = 1754;
+            const sheet = turned({ w: 1240, h: 1754 });
+            c.width = sheet.w; c.height = sheet.h;
             const ctx = c.getContext("2d");
             ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
-            const sizePx = Math.max(48, Math.round(W.textSize / 100 * c.width * 0.14));
+            const sizePx = Math.max(48, Math.round(W.textSize / 100 * Math.min(c.width, c.height) * 0.14));
             ctx.fillStyle = W.textColor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.font = fontWeight() + " " + sizePx + "px \"" + W.font + "\", Vazirmatn, Tahoma, sans-serif";
             const words = String(W.text).split(/\s+/); const lines = []; let line = "";
@@ -1169,6 +1222,11 @@
         const p = (CONFIG.products || []).find((x) => x.id === W.product);
         const size = (CONFIG.printSizes || []).find((s) => s.code === W.printSize);
         const pack = (CONFIG.packaging || []).find((x) => x.code === W.packaging);
+        // ناحیهٔ افقی توضیح کاغذ عمودیِ تنظیمات را ندارد؛ ابعاد و جهتِ خودش را می‌گوید
+        const turnedCm = szCm(W.printSize);
+        const sizeLine = W.orientation === "landscape"
+            ? (size ? size.name : W.printSize) + " · " + (FA ? fa(turnedCm.w) + "×" + fa(turnedCm.h) : turnedCm.w + "×" + turnedCm.h) + " " + T("cm") + " · " + T("orientationLandscape")
+            : (size ? size.name : W.printSize) + (size && size.description ? " · " + size.description : "");
         const rw = Math.round(230 * sizeScale());
         $("w-revtee").innerHTML = (W.position === "BACK"
             ? '<div class="garm back" style="width:' + rw + 'px;margin:0 auto"><div class="face">' + tee("BACK") + '</div><div class="face bk">' + tee("FRONT") + "</div></div>"
@@ -1188,7 +1246,7 @@
         const kv = [
             [T("noDesign"), designLine],
             [T("printSide"), W.position === "FRONT" ? T("front") : T("back")],
-            [T("printSize"), (size ? size.name : W.printSize) + (size && size.description ? " · " + size.description : "")],
+            [T("printSize"), sizeLine],
             [T("product"), p ? p.name : "—"],
             [T("shirtSize"), (W.variant && W.variant.sizeCode) || "—"],
             [T("color"), W.colorCode ? colorName(W.colorCode) : "—"],
@@ -1252,6 +1310,7 @@
             const r = await postJson("/order/wizard?handler=Pay", { orderId: W.orderId, method });
             const data = await r.json();
             if (!data.ok) { alert(problemText(data.problem)); $("w-payarea").hidden = false; return; }
+            if (data.redirect) { sessionStorage.removeItem("wz.state"); location.href = data.redirect; return; }
             W.paidWith = data.paidWith;
             const order = data.order && data.order.order ? data.order.order : data.order;
             const number = (order && (order.orderNumber || (order.order && order.orderNumber))) || "";
@@ -1324,6 +1383,7 @@
     applyGarmTransform();
     document.querySelectorAll("#w-side button").forEach((b) => b.classList.toggle("on", b.dataset.side === W.position));
     document.querySelectorAll("#w-zoom button").forEach((b) => b.classList.toggle("on", parseFloat(b.dataset.zoom) === zoomLevel));
+    renderOrientation();
     if (W.gift && $("w-gift") && $("w-giftbox")) { $("w-gift").checked = true; $("w-giftbox").hidden = false; }
 
     (async () => {
