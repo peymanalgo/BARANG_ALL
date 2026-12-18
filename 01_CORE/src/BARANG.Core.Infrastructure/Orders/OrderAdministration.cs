@@ -25,7 +25,7 @@ using AddressCommand = BARANG.Core.Application.Orders.AddressCommand;
 namespace BARANG.Core.Infrastructure.Orders;
 #pragma warning disable CA1725
 
-public sealed class OrderAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, IAuditWriter audit, TimeProvider time, IOrderPricingEngine pricing, IWorkflowDefinitionRuntime workflow, InventoryAdministration inventory, BARANG.Core.Application.Background.INotificationAdministration notifications, Microsoft.Extensions.Configuration.IConfiguration configuration) : IOrderAdministration
+public sealed class OrderAdministration(CoreDbContext db, ITransactionExecutor tx, ICompanyContext company, ICurrentActor actor, IAuditWriter audit, TimeProvider time, IOrderPricingEngine pricing, IWorkflowDefinitionRuntime workflow, InventoryAdministration inventory, BARANG.Core.Application.Background.INotificationAdministration notifications, Microsoft.Extensions.Configuration.IConfiguration configuration, System.Collections.Generic.IEnumerable<BARANG.Core.Application.Finance.IOnlinePaymentGateway> paymentGateways) : IOrderAdministration
 {
     private readonly int? referralRewardCap = configuration.GetValue<int?>("Wallet:ReferralRewardMaxPerReferrer");
     private Guid Company => company.RequireCompanyId(); private Guid Actor => Guid.TryParse(actor.Actor.UserId, out Guid id) ? id : throw new InvalidOperationException("Authenticated user required."); private DateTimeOffset Now => time.GetUtcNow();
@@ -65,7 +65,89 @@ public sealed class OrderAdministration(CoreDbContext db, ITransactionExecutor t
     }, ct);
 
     public Task<Result<OrderCheckoutView>> CheckoutWithWalletAsync(Guid id, long version, CancellationToken ct) => tx.ExecuteAsync(t => CheckoutCoreAsync(id, wallet: true, version, t), ct);
-    public Task<Result<OrderCheckoutView>> CheckoutWithGatewayMockAsync(Guid id, long version, CancellationToken ct) => tx.ExecuteAsync(t => CheckoutCoreAsync(id, wallet: false, version, t), ct);
+    public Task<Result<OrderCheckoutView>> CheckoutWithGatewayMockAsync(Guid id, long version, CancellationToken ct) => tx.ExecuteAsync(async t => { // درگاه ماک فقط با کانفیگ صریح فعال می‌شود؛ در تولید بدون درگاه واقعی، پرداخت بی‌پول ممکن نیست
+ if (!configuration.GetValue<bool>("Payments:MockGateway:Enabled", false)) return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.MockDisabled); return await CheckoutCoreAsync(id, wallet: false, version, t); }, ct);
+
+    // پرداخت درگاه آنلاین واقعی: (۱) آغاز → رکورد Pending با authority و URL بازگشت؛
+    // (۲) پس از verify سمت درگاه (خارج از تراکنش DB)، تسویه و ثبت نهایی سفارش.
+    public Task<Result<BARANG.Core.Application.Finance.GatewayPaymentRequest>> StartGatewayCheckoutAsync(Guid id, long version, string gateway, CancellationToken ct) => tx.ExecuteAsync(async t =>
+    {
+        BARANG.Core.Application.Finance.IOnlinePaymentGateway? gw = paymentGateways.FirstOrDefault(x => x.Name == (string.IsNullOrWhiteSpace(gateway) ? "zarinpal" : gateway.Trim().ToLowerInvariant()));
+        if (gw is null) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(BARANG.Core.Application.Finance.GatewayPaymentErrors.Disabled);
+        Order? o = await db.Orders.SingleOrDefaultAsync(x => x.Id == id, t); if (o is null) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(OrderErrors.NotFound);
+        if (version >= 0 && o.Version != version) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(OrderErrors.Concurrency);
+        if (o.Status != OrderStatus.Draft) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(OrderErrors.InvalidTransition);
+        if (await Issues(o, t) is { Count: > 0 }) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(OrderErrors.Incomplete);
+        // رقابت چند-درخواست همزمان: پرداخت Pending بازِ همین سفارش مانع شروع دوباره است
+        bool pendingOpen = await db.Payments.AsNoTracking().AnyAsync(x => x.OrderId == id && x.RecordType == PaymentRecordType.Payment && x.Status == PaymentStatus.Pending && x.PaymentMethodCode.StartsWith("gateway-"), t);
+        if (pendingOpen) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(WalletErrors.AlreadyPaid);
+        Result<OrderPricingView> priced = await pricing.CalculateInsideTransactionAsync(o, true, null, t);
+        if (priced.IsFailure) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(priced.Error);
+        if (!priced.Value.IsFinalized) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(WalletErrors.PricingRequired);
+        decimal netPaid = await NetPaidAsync(id, t);
+        decimal remaining = priced.Value.FinalTotal - netPaid;
+        if (remaining <= 0) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(BARANG.Core.Application.Finance.GatewayPaymentErrors.NotRequired);
+        string callback = configuration.GetValue<string>("Payments:GatewayCallbackUrl", string.Empty);
+        if (string.IsNullOrWhiteSpace(callback)) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(BARANG.Core.Application.Finance.GatewayPaymentErrors.Disabled);
+        Result<BARANG.Core.Application.Finance.GatewayPaymentRequest> request = await gw.CreatePaymentAsync(new BARANG.Core.Application.Finance.GatewayPaymentInput(id, remaining, priced.Value.CurrencyCode, callback, $"پرداخت سفارش {o.OrderNumber}"), t);
+        if (request.IsFailure) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(request.Error);
+        Result<Payment> pendingPayment = Payment.RegisterPending(Company, id, "gateway-" + gw.Name, remaining, priced.Value.CurrencyCode, request.Value.Authority, Actor, Now);
+        if (pendingPayment.IsFailure) return Result.Failure<BARANG.Core.Application.Finance.GatewayPaymentRequest>(pendingPayment.Error);
+        db.Add(pendingPayment.Value); Log("order.gateway.started", id);
+        await db.SaveChangesAsync(t);
+        return Result.Success(request.Value);
+    }, ct);
+
+    public async Task<Result<OrderCheckoutView>> CompleteGatewayPaymentAsync(string gateway, string authority, string? referenceId, CancellationToken ct)
+    {
+        string name = string.IsNullOrWhiteSpace(gateway) ? "zarinpal" : gateway.Trim().ToLowerInvariant();
+        BARANG.Core.Application.Finance.IOnlinePaymentGateway? gw = paymentGateways.FirstOrDefault(x => x.Name == name);
+        if (gw is null) return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.Disabled);
+        Payment? pending = await db.Payments.AsNoTracking().SingleOrDefaultAsync(x => x.ReferenceNumber == authority && x.PaymentMethodCode == "gateway-" + name && x.Status == PaymentStatus.Pending, ct);
+        if (pending is null)
+        {
+            // idempotency: تکمیل تکراری کال‌بک فقط نتیجهٔ موفق برمی‌گرداند
+            Payment? done = await db.Payments.AsNoTracking().FirstOrDefaultAsync(x => x.ReferenceNumber != null && x.ReferenceNumber.StartsWith(authority) && x.PaymentMethodCode == "gateway-" + name && x.Status == PaymentStatus.Completed, ct);
+            if (done is null) return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.PaymentNotFound);
+            Order? settled = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == done.OrderId, ct);
+            return settled is null ? Result.Failure<OrderCheckoutView>(OrderErrors.NotFound) : Result.Success(new OrderCheckoutView(await View(settled, ct), done.Amount, done.CurrencyCode, 0m, done.Id));
+        }
+        Result<BARANG.Core.Application.Finance.GatewayVerification> verification = await gw.VerifyAsync(authority, pending.Amount, ct);
+        if (verification.IsFailure) return Result.Failure<OrderCheckoutView>(verification.Error);
+        if (!verification.Value.Success) return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.VerifyFailed);
+        return await tx.ExecuteAsync(async t =>
+        {
+            Order? o = await db.Orders.SingleOrDefaultAsync(x => x.Id == pending.OrderId, t);
+            if (o is null) return Result.Failure<OrderCheckoutView>(OrderErrors.NotFound);
+            if (o.Status != OrderStatus.Draft) return Result.Failure<OrderCheckoutView>(OrderErrors.InvalidTransition);
+            if (await Issues(o, t) is { Count: > 0 }) return Result.Failure<OrderCheckoutView>(OrderErrors.Incomplete);
+            Payment tracked = await db.Payments.SingleAsync(x => x.Id == pending.Id, t);
+            Result<OrderPricingView> priced = await pricing.CalculateInsideTransactionAsync(o, true, null, t);
+            if (priced.IsFailure) return Result.Failure<OrderCheckoutView>(priced.Error);
+            Guid? currentSnapshot = await CurrentFinalizedSnapshotIdAsync(pending.OrderId, t);
+            if (priced.Value.Id != currentSnapshot || priced.Value.FinalTotal - await NetPaidAsync(pending.OrderId, t, tracked.Id) != pending.Amount)
+                return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.OrderChanged);
+            if (tracked.MarkCompleted(referenceId, Now).IsFailure) return Result.Failure<OrderCheckoutView>(BARANG.Core.Application.Finance.GatewayPaymentErrors.VerifyFailed);
+            List<OrderItem> items = await db.OrderItems.Where(x => x.OrderId == pending.OrderId && x.IsActive).ToListAsync(t);
+            foreach (OrderItem item in items)
+            {
+                Product p = await db.Products.SingleAsync(x => x.Id == item.ProductId, t);
+                ProductVariant v = await db.ProductVariants.SingleAsync(x => x.Id == item.ProductVariantId, t);
+                item.Freeze(p.ProductCode, p.Name, v.Sku, v.DisplayName, v.SizeCode, v.ColorCode, p.UnitOfMeasureCode, Now);
+                ProductTechnicalProfile? pp = await db.ProductTechnicalProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.ProductId == p.Id && x.ProductVariantId == null, t);
+                ProductTechnicalProfile? vp = await db.ProductTechnicalProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.ProductId == p.Id && x.ProductVariantId == v.Id, t);
+                db.OrderItemTechnicalSnapshots.Add(OrderItemTechnicalSnapshot.Create(Company, item.Id, pp, vp, Now));
+            }
+            OrderFinancialState? state = await db.OrderFinancialStates.SingleOrDefaultAsync(x => x.OrderId == pending.OrderId, t);
+            if (state is null) { state = OrderFinancialState.Create(Company, pending.OrderId, Now); db.Add(state); }
+            Result approved = state.Transition(FinancialStatus.Approved, $"درگاه {name} تأیید شد (ref {referenceId})", Actor, state.Version, Now, priced.Value.Id);
+            if (approved.IsFailure) return Result.Failure<OrderCheckoutView>(approved.Error);
+            Log("order.gateway.completed", pending.OrderId);
+            return await SubmitAndFinalizeAsync(o, priced.Value, items, t);
+        }, ct);
+    }
+    private async Task<decimal> NetPaidAsync(Guid orderId, CancellationToken t, Guid? excludePaymentId = null) { decimal paid = await db.Payments.AsNoTracking().Where(x => x.OrderId == orderId && x.RecordType == PaymentRecordType.Payment && (excludePaymentId == null || x.Id != excludePaymentId)).SumAsync(x => (decimal?)x.Amount, t) ?? 0m; decimal reversed = await db.Payments.AsNoTracking().Where(x => x.OrderId == orderId && x.RecordType == PaymentRecordType.Reversal).SumAsync(x => (decimal?)x.Amount, t) ?? 0m; return paid - reversed; }
+    private async Task<Guid?> CurrentFinalizedSnapshotIdAsync(Guid orderId, CancellationToken t) => await db.OrderPriceSnapshots.AsNoTracking().Where(x => x.OrderId == orderId && x.IsCurrent && x.IsFinalized).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(t);
 
     public Task<Result<OrderView>> AssignBranchAsync(Guid id, Guid branchId, CancellationToken ct) => tx.ExecuteAsync(async t => { Order? x = await db.Orders.SingleOrDefaultAsync(o => o.Id == id, t); if (x is null) return Result.Failure<OrderView>(OrderErrors.NotFound); if (!await db.Branches.AnyAsync(b => b.Id == branchId && b.IsActive, t)) return Result.Failure<OrderView>(OrderErrors.InvalidData); Result r = x.AssignBranch(branchId, Actor, Now); if (r.IsFailure) return Result.Failure<OrderView>(r.Error); Timeline(x, "BranchChanged"); Log("order.branch.changed", id); return Result.Success(await View(x, t)); }, ct);
     public Task<Result<OrderView>> CancelAsync(Guid id, CancelOrderCommand c, CancellationToken ct) => tx.ExecuteAsync(async t => { Order? o = await db.Orders.SingleOrDefaultAsync(x => x.Id == id, t); if (o is null) return Result.Failure<OrderView>(OrderErrors.NotFound); if (o.Version != c.Version) return Result.Failure<OrderView>(OrderErrors.Concurrency); // سیاست لغو مرحله‌ای: پس از شروع تولید یا ارسال مرسوله، لغو فقط با کد دلیل FORCE_CANCEL مجاز است
@@ -92,7 +174,7 @@ if (q.CustomerId is not null) query = query.Where(x => x.CustomerId == q.Custome
     private async Task<bool> ValidPrintMethod(string? code, CancellationToken t) { if (string.IsNullOrWhiteSpace(code)) return true; string normalized = code.Trim().ToLowerInvariant(); return await db.LookupTypes.AnyAsync(type => type.Code == "print.method" && type.IsActive && (type.CompanyId == null || type.CompanyId == Company) && db.LookupValues.Any(value => value.LookupTypeId == type.Id && value.Code == normalized && value.IsActive && (value.CompanyId == null || value.CompanyId == Company)), t); }
     private async Task<Result> ValidReferences(Guid? a, Guid? f, CancellationToken t) { if (a is not null && !await db.ArtworkVersions.AnyAsync(x => x.Id == a, t)) return Result.Failure(OrderErrors.InvalidArtworkVersion); if (f is not null && !await db.FileVersions.AnyAsync(x => x.Id == f && !x.IsArchived, t)) return Result.Failure(OrderErrors.InvalidFileVersion); return Result.Success(); }
     private async Task<Result<OrderAddressSnapshot>> BuildAddress(Order o, AddressCommand c, CancellationToken t) { if (c.SourceCustomerAddressId is not null && !await db.CustomerAddresses.AnyAsync(x => x.Id == c.SourceCustomerAddressId && x.CustomerId == o.CustomerId && x.IsActive, t)) return Result.Failure<OrderAddressSnapshot>(OrderErrors.InvalidShippingAddress); return OrderAddressSnapshot.Create(Guid.NewGuid(), Company, o.Id, c.SourceCustomerAddressId, c.RecipientName, c.RecipientPhone, c.CountryCode, c.Province, c.City, c.District, c.AddressLine1, c.AddressLine2, c.PostalCode, Now); }
-    private async Task<IReadOnlyList<OrderValidationIssue>> Issues(Order o, CancellationToken t) { List<OrderValidationIssue> x = []; if (o.Status != OrderStatus.Draft) x.Add(new("order.not_draft")); if (!await ValidHeader(o.BranchId, o.CustomerId, t)) x.Add(new("order.invalid_customer", "customerId")); List<OrderItem> items = await db.OrderItems.AsNoTracking().Where(i => i.OrderId == o.Id && i.IsActive).ToListAsync(t); if (items.Count == 0) x.Add(new("order.item_required", "items")); foreach (OrderItem i in items) if (!await ValidProduct(i.ProductId, i.ProductVariantId, t)) x.Add(new("order.invalid_product", $"items[{i.LineNumber}]")); return x; }
+    private async Task<IReadOnlyList<OrderValidationIssue>> Issues(Order o, CancellationToken t) { List<OrderValidationIssue> x = []; if (o.Status != OrderStatus.Draft) x.Add(new("order.not_draft")); if (!await ValidHeader(o.BranchId, o.CustomerId, t)) x.Add(new("order.invalid_customer", "customerId")); List<OrderItem> items = await db.OrderItems.AsNoTracking().Where(i => i.OrderId == o.Id && i.IsActive).ToListAsync(t); if (items.Count == 0) x.Add(new("order.item_required", "items")); if (!await db.OrderAddressSnapshots.AsNoTracking().AnyAsync(a => a.OrderId == o.Id, t)) x.Add(new("order.address_required", "shippingAddress")); foreach (OrderItem i in items) if (!await ValidProduct(i.ProductId, i.ProductVariantId, t)) x.Add(new("order.invalid_product", $"items[{i.LineNumber}]")); return x; }
     private void Timeline(Order o, string type, Guid? related = null) => db.OrderTimelineEvents.Add(OrderTimelineEvent.Create(Company, o.Id, type, Actor, Now, null, related)); private void Log(string action, Guid id) => audit.Write(new(action, "order", id.ToString(), ChangeKind: AuditChangeKind.Modified));
     private async Task<OrderView> View(Order o, CancellationToken t, bool noTrack = false) { IQueryable<OrderItem> iq = db.OrderItems.Where(x => x.OrderId == o.Id); IQueryable<OrderPrintOperation> pq = db.OrderPrintOperations.Where(x => x.OrderId == o.Id); if (noTrack) { iq = iq.AsNoTracking(); pq = pq.AsNoTracking(); } List<OrderPrintOperation> prints = await pq.OrderBy(x => x.Sequence).ToListAsync(t); List<OrderItemView> items = []; foreach (OrderItem i in await iq.OrderBy(x => x.LineNumber).ToListAsync(t)) items.Add(ToItem(i, prints.Where(p => p.OrderItemId == i.Id).Select(PrintView).ToArray())); OrderAddressSnapshot? a = await db.OrderAddressSnapshots.AsNoTracking().SingleOrDefaultAsync(x => x.OrderId == o.Id, t); return new(o.Id, o.BranchId, o.CustomerId, o.OrderNumber, o.Source, o.ExternalReference, o.Status, o.OrderDate, o.RequestedDeliveryDate, o.SubmittedAtUtc, o.CancelledAtUtc, o.CancellationReasonCode, o.CancellationReasonText, o.Version, a is null ? null : AddressView(a), items); }
     private async Task<OrderItemView> ItemView(OrderItem i, CancellationToken t) => ToItem(i, (await db.OrderPrintOperations.AsNoTracking().Where(x => x.OrderItemId == i.Id).OrderBy(x => x.Sequence).ToListAsync(t)).Select(PrintView).ToArray()); private static OrderItemView ToItem(OrderItem x, IReadOnlyList<OrderPrintOperationView> p) => new(x.Id, x.LineNumber, x.ProductId, x.ProductVariantId, x.Quantity, x.Notes, x.IsActive, new(x.SnapshotProductCode, x.SnapshotProductName, x.SnapshotVariantSku, x.SnapshotVariantDisplayName, x.SnapshotSizeCode, x.SnapshotColorCode, x.SnapshotUomCode), x.Version, p); private static OrderPrintOperationView PrintView(OrderPrintOperation x) => new(x.Id, x.OrderItemId, x.Sequence, x.PrintPositionCode, x.PrintMethodCode, x.Width, x.Height, x.ArtworkVersionId, x.FileVersionId, x.Notes, x.IsActive, x.Version); private static OrderAddressView AddressView(OrderAddressSnapshot x) => new(x.Id, x.SourceCustomerAddressId, x.RecipientName, x.RecipientPhone, x.CountryCode, x.Province, x.City, x.District, x.AddressLine1, x.AddressLine2, x.PostalCode, x.Version); private static OrderTimelineView TimelineView(OrderTimelineEvent x) => new(x.Id, x.EventType, x.OccurredAtUtc, x.ActorUserId, x.Summary, x.RelatedEntityId); private static OrderChangeRequestView ChangeView(OrderChangeRequest x) => new(x.Id, x.OrderId, x.ChangeType, x.Reason, x.RequestedChangesJson, x.Status, x.Version);

@@ -22,14 +22,14 @@ public sealed class LogisticsAdministration(CoreDbContext db,ITransactionExecuto
  // بازپرداخت تناسبی مبلغ قلم مرجوع‌شده از کیف پول (سهم مالی از اسنپ‌شات قیمت قلم)
  private async Task<decimal>RefundReturnShareInsideTransactionAsync(Guid orderId,Guid orderItemId,decimal quantity,Guid returnId,CancellationToken t)
  {
-  var itemPrice=await db.OrderItemPriceSnapshots.AsNoTracking().Where(x=>x.OrderItemId==orderItemId).OrderByDescending(x=>x.OrderPriceSnapshotId).Select(x=>(decimal?)x.FinalTotal).FirstOrDefaultAsync(t);
+  var itemPrice=await (from its in db.OrderItemPriceSnapshots.AsNoTracking() join os in db.OrderPriceSnapshots.AsNoTracking() on new{its.CompanyId,s=its.OrderPriceSnapshotId} equals new{os.CompanyId,s=os.Id} where its.OrderItemId==orderItemId&&os.IsCurrent&&os.IsFinalized select (decimal?)its.FinalTotal).FirstOrDefaultAsync(t);
   var itemQty=await db.OrderItems.AsNoTracking().Where(x=>x.Id==orderItemId).Select(x=>(decimal?)x.Quantity).FirstOrDefaultAsync(t);
   if(itemPrice is null||itemQty is null||itemQty<=0)return 0m;
   decimal share=System.Math.Round(itemPrice.Value*quantity/itemQty.Value,0);
   if(share<=0)return 0m;
   var order=await db.Orders.AsNoTracking().SingleAsync(x=>x.Id==orderId,t);
-  Result<Domain.Customers.CustomerWalletTransaction> credit=Domain.Customers.CustomerWalletTransaction.Create(System.Guid.NewGuid(),Company,order.CustomerId,Domain.Customers.CustomerWalletDirection.Credit,share,BARANG.Core.Application.Customers.WalletPolicy.CurrencyCode,BARANG.Core.Application.Customers.WalletPolicy.ReasonRefund,$"rma:{returnId:N}",orderId,Now);
-  if(credit.IsFailure)return 0m;
+  Result<Domain.Customers.CustomerWalletTransaction> credit=Domain.Customers.CustomerWalletTransaction.Create(System.Guid.NewGuid(),Company,order.CustomerId,Domain.Customers.CustomerWalletDirection.Credit,share,BARANG.Core.Application.Customers.WalletPolicy.CurrencyCode,BARANG.Core.Application.Customers.WalletPolicy.ReasonRmaRefund,$"rma:{returnId:N}",orderId,Now);
+  if(credit.IsFailure){Log("logistics.return.refund_failed",returnId);await notifications.PublishBusinessEventInsideTransactionAsync("logistics.return.refund_failed",returnId.ToString("N"),"logistics.return.refund_failed",new{returnId,orderId,error=credit.Error.Code},BARANG.Core.Domain.Security.SecurityPermissions.FinanceApprove,t);return 0m;}
   db.Add(credit.Value);
   Log("logistics.return.refunded",returnId);
   return share;

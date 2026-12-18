@@ -31,7 +31,10 @@ public static class WizardEndpoints
         pub.MapPost("/quote", async (WizardQuoteRequest request, IConfiguration configuration, CompanyContext companies, ITransactionExecutor tx, CoreDbContext db, CancellationToken ct)
             => Map(await QuoteAsync(ResolvePublicCompany(configuration), request, companies, tx, db, ct)));
 
-        endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-mock", async (Guid id, ClientVersionRequest request, IOrderAdministration orders, CancellationToken ct)
+        
+        endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-request", async (Guid id, GatewayCheckoutRequest request, IOrderAdministration orders, CancellationToken ct)
+            => Map(await orders.StartGatewayCheckoutAsync(id, request.Version, request.Gateway ?? "zarinpal", ct), true))
+            .RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-mock", async (Guid id, ClientVersionRequest request, IOrderAdministration orders, CancellationToken ct)
             => Map(await orders.CheckoutWithGatewayMockAsync(id, request.Version, ct), true))
             .RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");
         return endpoints;

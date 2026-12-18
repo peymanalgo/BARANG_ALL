@@ -34,6 +34,7 @@ public static class WalletPolicy
     public const string ReasonTopUp = "topup";
     public const string ReasonPurchase = "purchase";
     public const string ReasonRefund = "order_refund";
+    public const string ReasonRmaRefund = "rma_refund";
     public const string ReasonManual = "manual_adjustment";
     public const string ReasonGift = "gift";
     public const string PaymentMethodWallet = "wallet";

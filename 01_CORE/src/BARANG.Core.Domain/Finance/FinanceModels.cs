@@ -4,7 +4,7 @@ using BARANG.Core.Domain.Pricing;
 namespace BARANG.Core.Domain.Finance;
 
 public enum PaymentRecordType { Payment, Reversal }
-public enum PaymentStatus { Completed }
+public enum PaymentStatus { Pending, Completed }
 public enum FinancialStatus { Pending, Approved, Rejected, Suspended }
 public enum InvoiceType { Proforma, Invoice, CreditNote }
 public enum InvoiceStatus { Issued }
@@ -34,6 +34,12 @@ public sealed class Payment
     {
         string m=Normalize(method);string c=(currency??string.Empty).Trim().ToUpperInvariant();string? r=Text(reference,150);if(company==Guid.Empty||order==Guid.Empty||actor==Guid.Empty||m.Length is < 2 or > 100||amount<=0||c.Length!=3||!c.All(char.IsAsciiLetter)||(!string.IsNullOrWhiteSpace(reference)&&r is null))return Result.Failure<Payment>(FinanceErrors.InvalidData);return Result.Success(new Payment{Id=Guid.NewGuid(),CompanyId=company,OrderId=order,RecordType=PaymentRecordType.Payment,PaymentMethodCode=m,Amount=Money.Round(amount),CurrencyCode=c,ReferenceNumber=r,PaidAtUtc=paidAt,RegisteredByUserId=actor,Status=PaymentStatus.Completed,CreatedAtUtc=now,Version=1});
     }
+    // پرداخت درگاه آنلاین: ابتدا Pending با authority ثبت و پس از verify سمت درگاه Completed می‌شود.
+    public static Result<Payment> RegisterPending(Guid company,Guid order,string method,decimal amount,string currency,string reference,Guid actor,DateTimeOffset now)
+    {
+        string m=Normalize(method);string? r=Text(reference,150);if(company==Guid.Empty||order==Guid.Empty||actor==Guid.Empty||m.Length is < 2 or > 100||amount<=0||r is null)return Result.Failure<Payment>(FinanceErrors.InvalidData);return Result.Success(new Payment{Id=Guid.NewGuid(),CompanyId=company,OrderId=order,RecordType=PaymentRecordType.Payment,PaymentMethodCode=m,Amount=Money.Round(amount),CurrencyCode=currency.Trim().ToUpperInvariant(),ReferenceNumber=r,PaidAtUtc=now,RegisteredByUserId=actor,Status=PaymentStatus.Pending,CreatedAtUtc=now,Version=1});
+    }
+    public Result MarkCompleted(string? providerReference,DateTimeOffset now){if(Status!=PaymentStatus.Pending)return Result.Failure(FinanceErrors.InvalidData);ReferenceNumber=providerReference is null?ReferenceNumber:Text(ReferenceNumber+"|ref:"+providerReference,150);PaidAtUtc=now;Status=PaymentStatus.Completed;Version++;return Result.Success();}
     public static Result<Payment> Reverse(Payment original,decimal amount,string reason,string? reference,Guid actor,DateTimeOffset now)
     {
         string? why=Text(reason,500);string? r=Text(reference,150);if(original.RecordType!=PaymentRecordType.Payment||amount<=0||amount>original.Amount||why is null||actor==Guid.Empty)return Result.Failure<Payment>(FinanceErrors.InvalidData);return Result.Success(new Payment{Id=Guid.NewGuid(),CompanyId=original.CompanyId,OrderId=original.OrderId,RecordType=PaymentRecordType.Reversal,PaymentMethodCode=original.PaymentMethodCode,Amount=Money.Round(amount),CurrencyCode=original.CurrencyCode,ReferenceNumber=r,PaidAtUtc=now,RegisteredByUserId=actor,Status=PaymentStatus.Completed,OriginalPaymentId=original.Id,ReversalReason=why,CreatedAtUtc=now,Version=1});
