@@ -23,7 +23,7 @@
     [Parameter, EditorRequired] public JsonNode? Spec { get; set; }
     [Parameter] public bool Rtl { get; set; }
 
-    private static readonly string[] Palette = ["#6366f1", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#84cc16", "#f97316"];
+    private static readonly string[] Palette = ["#4349ff", "#8bb900", "#f59e0b", "#ef4444", "#2f36ff", "#555af7", "#9fcc16", "#f97316"];
 
     private string Title { get; set; } = "";
     private string Svg { get; set; } = "";
@@ -61,7 +61,7 @@
         {
             double y = padT + plotH * g / 4;
             double val = niceMax * (1 - (double)g / 4);
-            svg.Append(CultureInfo.InvariantCulture, $"<line x1=\"{padL}\" y1=\"{y}\" x2=\"{width - 12}\" y2=\"{y}\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line x1=\"{padL}\" y1=\"{y}\" x2=\"{width - 12}\" y2=\"{y}\" stroke=\"#e2e2f0\" stroke-width=\"1\"/>");
             svg.Append(CultureInfo.InvariantCulture, $"<text x=\"{padL - 6}\" y=\"{y + 3}\" text-anchor=\"end\" class=\"ai-chart-tick\">{FormatShort(val)}</text>");
         }
         int groups = Math.Max(1, labels.Count);
@@ -111,7 +111,7 @@
         {
             double y = padT + plotH * g / 4;
             double val = niceMax * (1 - (double)g / 4);
-            svg.Append(CultureInfo.InvariantCulture, $"<line x1=\"{padL}\" y1=\"{y}\" x2=\"{width - 12}\" y2=\"{y}\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line x1=\"{padL}\" y1=\"{y}\" x2=\"{width - 12}\" y2=\"{y}\" stroke=\"#e2e2f0\" stroke-width=\"1\"/>");
             svg.Append(CultureInfo.InvariantCulture, $"<text x=\"{padL - 6}\" y=\"{y + 3}\" text-anchor=\"end\" class=\"ai-chart-tick\">{FormatShort(val)}</text>");
         }
         for (int s = 0; s < series; s++)
@@ -151,7 +151,7 @@
         svg.Append(CultureInfo.InvariantCulture, $"<svg viewBox=\"0 0 {size} {size}\" class=\"ai-chart-svg ai-chart-pie\" role=\"img\" aria-label=\"{Escape(Title)}\">");
         if (total <= 0)
         {
-            svg.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{r}\" fill=\"#e2e8f0\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{r}\" fill=\"#e2e2f0\"/>");
         }
         else
         {
@@ -170,7 +170,7 @@
                 double x1 = ecx + Math.Cos(angle) * r, y1 = ecy + Math.Sin(angle) * r;
                 double x2 = ecx + Math.Cos(angle + sweep) * r, y2 = ecy + Math.Sin(angle + sweep) * r;
                 string color = Palette[i % Palette.Length];
-                svg.Append(CultureInfo.InvariantCulture, $"<path d=\"M {ecx:0.##} {ecy:0.##} L {x1:0.##} {y1:0.##} A {r} {r} 0 {large} 1 {x2:0.##} {y2:0.##} Z\" fill=\"{color}\" stroke=\"#fff\" stroke-width=\"1.5\"><title>{Escape(labels.Count > i ? labels[i] : "")}: {FormatShort(data[i])} ({share:P0})</title></path>");
+                svg.Append(CultureInfo.InvariantCulture, $"<path d=\"M {ecx:0.##} {ecy:0.##} L {x1:0.##} {y1:0.##} A {r} {r} 0 {large} 1 {x2:0.##} {y2:0.##} Z\" fill=\"{color}\" stroke=\"#ffffff\" stroke-width=\"1.5\"><title>{Escape(labels.Count > i ? labels[i] : "")}: {FormatShort(data[i])} ({share:P0})</title></path>");
                 double lx = cx + Math.Cos(mid) * (r * 0.62), ly = cy + Math.Sin(mid) * (r * 0.62);
                 if (share >= 0.06) svg.Append(CultureInfo.InvariantCulture, $"<text x=\"{lx:0.##}\" y=\"{ly:0.##}\" text-anchor=\"middle\" class=\"ai-chart-value ai-chart-value-pie\">{share:P0}</text>");
                 Legend.Add((labels.Count > i ? labels[i] : $"#{i + 1}", color));

@@ -34,7 +34,7 @@
   gap: .7rem;
   min-width: 0;
   padding: .75rem;
-  border: 1px solid var(--border-subtle, #d9dee8);
+  border: 1px solid var(--border-subtle, #d9dae8);
   border-radius: .75rem;
 }
 .cartable-v5-step::after {
@@ -43,7 +43,7 @@
   inset-inline-end: -.55rem;
   top: 50%;
   width: 1.1rem;
-  border-top: 1px solid var(--border-subtle, #d9dee8);
+  border-top: 1px solid var(--border-subtle, #d9dae8);
 }
 .cartable-v5-step:last-child::after { display: none; }
 .cartable-v5-step-body { display: grid; gap: .2rem; min-width: 0; }
@@ -54,7 +54,7 @@
 .cartable-v5-step-position { color: var(--text-muted, #667085); font-style: normal; }
 @media (max-width: 820px) {
   .cartable-v5-stepper { grid-template-columns: 1fr; }
-  .cartable-v5-step::after { inset-inline: 50% auto; inset-block: auto -.6rem; width: 0; height: 1.1rem; border-top: 0; border-inline-start: 1px solid var(--border-subtle, #d9dee8); }
+  .cartable-v5-step::after { inset-inline: 50% auto; inset-block: auto -.6rem; width: 0; height: 1.1rem; border-top: 0; border-inline-start: 1px solid var(--border-subtle, #d9dae8); }
   .cartable-v5-step:last-child::after { display: none; }
 }
 /* Received operational surface exposes only claim/decision. Legacy auxiliary controls remain available only in their legitimate non-Received areas. */
@@ -68,9 +68,9 @@
 .cartable-search-accordion {
   width: 100%;
   margin-block-end: 1rem;
-  border: 1px solid var(--border-color, #d9dee7);
+  border: 1px solid var(--border-color, #d9d9e7);
   border-radius: .75rem;
-  background: var(--surface, #fff);
+  background: var(--surface, #ffffff);
   overflow: hidden;
 }
 
@@ -89,7 +89,7 @@
 }
 
 .cartable-search-accordion-header:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--primary, #2f36ff) 45%, transparent);
   outline-offset: -3px;
 }
 
@@ -108,8 +108,8 @@
   place-items: center;
   padding-inline: .35rem;
   border-radius: 999px;
-  background: var(--primary, #2563eb);
-  color: #fff;
+  background: var(--primary, #2f36ff);
+  color: #ffffff;
   font-size: .78rem;
   line-height: 1;
 }
@@ -125,7 +125,7 @@
 .cartable-search-chevron.open { transform: rotate(180deg); }
 
 .cartable-search-accordion > .cartable-v2-toolbar {
-  border-block-start: 1px solid var(--border-color, #d9dee7);
+  border-block-start: 1px solid var(--border-color, #d9d9e7);
 }
 
 @media (prefers-reduced-motion: reduce) {
