@@ -39,7 +39,38 @@ public sealed partial class InventoryAdministration(CoreDbContext db,ITransactio
  public Task<Result<IReadOnlyList<ReturnableIssueView>>>ReturnableIssuesAsync(CancellationToken ct)=>tx.ExecuteAsync(async t=>{List<StockTransaction>issues=await db.StockTransactions.AsNoTracking().Where(x=>x.SourceType=="WAREHOUSE_ISSUE"&&x.TransactionType==StockTransactionType.Issue).OrderByDescending(x=>x.OccurredAtUtc).Take(500).ToListAsync(t);List<Guid> ids=issues.Where(x=>x.SourceId is not null).Select(x=>x.SourceId!.Value).ToList();Dictionary<Guid,StockReservation> reservations=await db.StockReservations.AsNoTracking().Where(x=>ids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,t);List<StockTransaction> returns=await db.StockTransactions.AsNoTracking().Where(x=>x.TransactionType==StockTransactionType.Return&&x.SourceId!=null&&ids.Contains(x.SourceId.Value)).ToListAsync(t);Dictionary<Guid,Guid> itemOrders=await db.OrderItems.AsNoTracking().Where(x=>reservations.Values.Select(r=>r.OrderItemId).Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.OrderId,t);return Result.Success<IReadOnlyList<ReturnableIssueView>>(issues.Select(x=>{decimal issued=Math.Abs(x.QuantityDelta),returned=returns.Where(y=>y.SourceId==x.Id).Sum(y=>y.QuantityDelta);reservations.TryGetValue(x.SourceId??Guid.Empty,out StockReservation? r);Guid? item=r?.OrderItemId;return new ReturnableIssueView(x.Id,item is Guid itemId&&itemOrders.TryGetValue(itemId,out Guid order)?order:null,item,x.WarehouseId,x.ProductVariantId,x.UomCode,issued,returned,Math.Max(0,issued-returned),x.Reference,x.OccurredAtUtc);}).Where(x=>x.RemainingQuantity>0).ToArray());},ct);
  public Task<Result<IReadOnlyList<StockShortageView>>>ShortagesAsync(bool includeClosed,int limit,CancellationToken ct)=>tx.ExecuteAsync(async t=>{IQueryable<StockShortage>q=db.StockShortages.AsNoTracking();if(!includeClosed)q=q.Where(x=>x.IsActive);return Result.Success<IReadOnlyList<StockShortageView>>((await q.OrderByDescending(x=>x.CreatedAtUtc).Take(limit).ToListAsync(t)).Select(x=>new StockShortageView(x.Id,x.OrderItemId,x.WarehouseId,x.ProductVariantId,x.RequiredQuantity,x.AvailableQuantity,x.ShortageQuantity,x.IsActive,x.CreatedAtUtc,x.Version,x.ProposalStatus,x.PurchaseRequestId,x.LastRecheckedAtUtc)).ToArray());},ct);
  public Task<Result<IReadOnlyList<ReservationView>>>ReservationsAsync(bool includeClosed,int limit,CancellationToken ct)=>tx.ExecuteAsync(async t=>{IQueryable<StockReservation>q=db.StockReservations.AsNoTracking();if(!includeClosed)q=q.Where(x=>x.Status==ReservationStatus.Active||x.Status==ReservationStatus.PartiallyReleased);return Result.Success<IReadOnlyList<ReservationView>>( (await q.OrderByDescending(x=>x.CreatedAtUtc).Take(limit).ToListAsync(t)).Select(ReservationView).ToArray());},ct);
- public Task<Result<StockTransactionView>>ReceiveAsync(StockMovementCommand c,CancellationToken ct)=>tx.ExecuteAsync(async t=>await Movement(c,StockTransactionType.Receipt,Math.Abs(c.Quantity),false,"MANUAL_RECEIPT",null,t),ct);
+ public Task<Result<StockTransactionView>>ReceiveAsync(StockMovementCommand c,CancellationToken ct)=>tx.ExecuteAsync(async t=>{Result<StockTransactionView> moved=await Movement(c,StockTransactionType.Receipt,Math.Abs(c.Quantity),false,"MANUAL_RECEIPT",null,t);if(moved.IsFailure)return moved;await RecoverShortagesInsideAsync(c.WarehouseId,c.ProductVariantId,0,t);return moved;},ct);
+
+ // بازیابی خودکار کمبود: با رسیدِ موجودی، کسری‌های بازِ همان واریانت/انبار به‌صورت خودکار
+ // رزرو+کسر می‌شوند تا تسک انبارِ سفارش بی‌متصدی نماند و گیت تولید با SourceId=قلم پاس شود.
+
+ private async Task<int> RecoverShortagesInsideAsync(Guid warehouseId,Guid productVariantId,decimal _,CancellationToken t)
+ {
+  List<Domain.Inventory.StockShortage> shortages=await db.StockShortages.Where(x=>x.CompanyId==Company&&x.ProductVariantId==productVariantId&&x.WarehouseId==warehouseId&&x.IsActive).OrderBy(x=>x.CreatedAtUtc).ToListAsync(t);
+  if(shortages.Count==0)return 0;
+  Domain.Inventory.StockBalance? balance=await db.StockBalances.SingleOrDefaultAsync(x=>x.CompanyId==Company&&x.WarehouseId==warehouseId&&x.ProductVariantId==productVariantId,t);
+  if(balance is null)return 0;
+  int recovered=0;
+  foreach(Domain.Inventory.StockShortage shortage in shortages)
+  {
+   Domain.Orders.OrderItem? item=await db.OrderItems.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==shortage.OrderItemId,t);
+   if(item is null){shortage.Close();continue;}
+   Domain.Orders.Order? order=await db.Orders.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==item.OrderId,t);
+   if(order is null||order.Status==Domain.Orders.OrderStatus.Cancelled){shortage.Close();continue;}
+   decimal available=balance.Available;
+   decimal need=Math.Min(shortage.ShortageQuantity,item.Quantity);
+   decimal cover=Math.Min(need,available);
+   if(cover<=0m){shortage.Refresh(available,Now);continue;}
+   if(balance.Reserve(cover,Now).IsFailure||balance.Consume(cover,Now).IsFailure){shortage.Refresh(balance.Available,Now);continue;}
+   Result<Domain.Inventory.StockTransaction> made=Domain.Inventory.StockTransaction.Create(Company,warehouseId,productVariantId,Domain.Inventory.StockTransactionType.Issue,-cover,item.SnapshotUomCode??await Uom(productVariantId,t),"WAREHOUSE_ISSUE",item.Id,$"shortage-recovery:{shortage.Id:N}","ORDER_ISSUE",Actor,order.Id.ToString("N").Length>16?order.Id.ToString("N")[..16]:order.Id.ToString("N"),Now,Now);
+   if(made.IsSuccess)db.Add(made.Value);
+   shortage.Refresh(balance.Available,Now);
+   Log("inventory.shortage.recovered",shortage.Id);
+   await notifications.PublishBusinessEventInsideTransactionAsync("inventory.shortage.recovered",shortage.Id.ToString("N"),"inventory.shortage",new{shortageId=shortage.Id,orderItemId=item.Id,orderId=order.Id,quantity=cover},Domain.Security.SecurityPermissions.InventoryManage,t);
+   recovered++;
+  }
+  return recovered;
+ }
  public Task<Result<StockTransactionView>>IssueAsync(StockMovementCommand c,StockTransactionType type,CancellationToken ct)=>tx.ExecuteAsync(async t=>type is not(StockTransactionType.Issue or StockTransactionType.Scrap or StockTransactionType.Return)?Result.Failure<StockTransactionView>(InventoryErrors.InvalidData):await Movement(c,type,-Math.Abs(c.Quantity),false,"MANUAL_ISSUE",null,t),ct);
  public Task<Result<StockTransactionView>>AdjustAsync(StockMovementCommand c,bool increase,CancellationToken ct)=>tx.ExecuteAsync(async t=>{string? reason=InventoryText.Code(c.ReasonCode);if(string.IsNullOrWhiteSpace(c.ReasonCode))return Result.Failure<StockTransactionView>(InventoryErrors.ReasonRequired); // دلیل تعدیل باید یکی از مقادیر فعال لیست مرجع inventory.adjustment.reason باشد
  if(reason is null||!await db.LookupTypes.AnyAsync(lt=>lt.Code=="inventory.adjustment.reason"&&lt.IsActive&&(lt.CompanyId==null||lt.CompanyId==Company)&&db.LookupValues.Any(lv=>lv.LookupTypeId==lt.Id&&lv.Code==reason&&lv.IsActive&&(lv.CompanyId==null||lv.CompanyId==Company)),t))return Result.Failure<StockTransactionView>(InventoryErrors.ReasonInvalid);return await Movement(c,StockTransactionType.Adjustment,(increase?1:-1)*Math.Abs(c.Quantity),false,"ADJUSTMENT",null,t);},ct);
@@ -80,7 +111,7 @@ public sealed partial class InventoryAdministration(CoreDbContext db,ITransactio
   var targetKeys=c.Items.GroupBy(x=>(x.WarehouseId,x.ProductVariantId)).Select(g=>new{g.Key,Quantity=g.Sum(x=>x.Quantity)}).OrderBy(x=>x.Key.WarehouseId).ThenBy(x=>x.Key.ProductVariantId).ToList();Dictionary<(Guid WarehouseId,Guid ProductVariantId),StockBalance> balances=[];
   foreach(var target in targetKeys){StockBalance? b=await LockBalance(target.Key.WarehouseId,target.Key.ProductVariantId,t);if(b is null||b.Available<target.Quantity)return Result.Failure<AdjustOrderInventoryResult>(InventoryErrors.Insufficient);balances[target.Key]=b;}
   List<StockReservation> made=[];foreach(var item in c.Items.OrderBy(x=>x.OrderItemId)){var entity=current.Single(x=>x.Id==item.OrderItemId);string uom=await Uom(item.ProductVariantId,t);Result changed=entity.ChangeInventoryIdentity(item.ProductId,item.ProductVariantId,item.Quantity,Now);if(changed.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(changed.Error);var b=balances[(item.WarehouseId,item.ProductVariantId)];Result reserved=b.Reserve(item.Quantity,Now);if(reserved.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(reserved.Error);var r=StockReservation.Create(Company,item.OrderItemId,item.WarehouseId,item.ProductVariantId,uom,item.Quantity,null,$"{key}:{item.OrderItemId:N}",Now);db.Add(r);made.Add(r);}
-  Result<OrderPricingView> revised=await pricing.CalculateInsideTransactionAsync(order,false,null,t,true);if(revised.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(revised.Error);Result touched=order.MarkInventoryAdjusted(Now);if(touched.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(touched.Error);await NotifyPricingReapprovalNeededAsync(c.OrderId,t);
+  Result<OrderPricingView> revised=await pricing.CalculateInsideTransactionAsync(order,true,null,t,true);if(revised.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(revised.Error);Result touched=order.MarkInventoryAdjusted(Now);if(touched.IsFailure)return Result.Failure<AdjustOrderInventoryResult>(touched.Error);await NotifyPricingReapprovalNeededAsync(c.OrderId,t);
   return Result.Success(new AdjustOrderInventoryResult(c.OrderId,order.Version,made.Select(ReservationView).ToArray()));
  }
  public Task<Result<StockTransactionView>> ReturnAsync(ReturnStockCommand c,CancellationToken ct)=>tx.ExecuteAsync(async t=>

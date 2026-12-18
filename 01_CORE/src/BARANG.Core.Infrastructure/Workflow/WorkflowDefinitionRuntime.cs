@@ -277,7 +277,7 @@ public async Task<Result<CartableWorkflowContextView>> WorkflowContextAsync(Guid
             }
             if (x.Type == "UserTask")
             {
-                await using DbCommand ins = CmdTx(c, "insert into barang.workflow_runtime_tasks(id,company_id,workflow_instance_id,definition_node_id,node_key,position_id,status,created_at_utc,version,origin_node_id,origin_node_key) values(@id,@company,@instance,@node,@key,@position,'Open',@now,1,@origin,@originKey)", ("id", Guid.NewGuid()), ("company", Company), ("instance", instance), ("node", x.Id), ("key", x.Key), ("position", x.Position), ("now", Now), ("origin", fromNode), ("originKey", x.Key), tr); await ins.ExecuteNonQueryAsync(ct); await History(c, tr, instance, null, "TaskCreated", x.Key, ct); continue;
+                await using DbCommand ins = CmdTx(c, "insert into barang.workflow_runtime_tasks(id,company_id,workflow_instance_id,definition_node_id,node_key,position_id,status,created_at_utc,due_at_utc,version,origin_node_id,origin_node_key) values(@id,@company,@instance,@node,@key,@position,'Open',@now,@now + interval '24 hours',1,@origin,@originKey)", ("id", Guid.NewGuid()), ("company", Company), ("instance", instance), ("node", x.Id), ("key", x.Key), ("position", x.Position), ("now", Now), ("origin", fromNode), ("originKey", x.Key), tr); await ins.ExecuteNonQueryAsync(ct); await History(c, tr, instance, null, "TaskCreated", x.Key, ct); continue;
             }
             await Advance(c, tr, instance, x.Id, outcome, depth + 1, ct);
         }

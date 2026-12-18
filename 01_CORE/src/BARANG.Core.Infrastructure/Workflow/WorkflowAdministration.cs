@@ -50,7 +50,7 @@ public sealed class WorkflowAdministration(CoreDbContext db,ITransactionExecutor
     (select count(*) from barang.position_assignments pa where pa.company_id=t.company_id and pa.position_id=t.position_id and pa.status='Active' and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)) as holders
     from barang.workflow_runtime_tasks t
     where t.company_id=@company and t.status in ('Open','Claimed')
-      and t.created_at_utc < @threshold
+      and coalesce(t.due_at_utc, t.created_at_utc + interval '24 hours') < @threshold
       and not exists(select 1 from barang.workflow_history h where h.company_id=t.company_id and h.human_task_id=t.id and h.event_type='SlaEscalated')";
   var pCompany = cmd.CreateParameter(); pCompany.ParameterName = "@company"; pCompany.Value = Company; cmd.Parameters.Add(pCompany);
   var pThreshold = cmd.CreateParameter(); pThreshold.ParameterName = "@threshold"; pThreshold.Value = Now; cmd.Parameters.Add(pThreshold);

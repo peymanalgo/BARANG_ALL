@@ -222,7 +222,7 @@ if (q.CustomerId is not null) query = query.Where(x => x.CustomerId == q.Custome
                 continue;
             }
             if (b.Reserve(item.Quantity, Now).IsFailure || b.Consume(item.Quantity, Now).IsFailure) continue;
-            Result<Domain.Inventory.StockTransaction> made = Domain.Inventory.StockTransaction.Create(Company, wh.Id, item.ProductVariantId, Domain.Inventory.StockTransactionType.Issue, -item.Quantity, "pcs", "WAREHOUSE_ISSUE", item.Id, $"b2c:{number}:{item.Id:N}", "ORDER_ISSUE", Actor, o.Id.ToString("N").Substring(0, 16), Now, Now);
+            Result<Domain.Inventory.StockTransaction> made = Domain.Inventory.StockTransaction.Create(Company, wh.Id, item.ProductVariantId, Domain.Inventory.StockTransactionType.Issue, -item.Quantity, item.SnapshotUomCode ?? "pcs", "WAREHOUSE_ISSUE", item.Id, $"b2c:{number}:{item.Id:N}", "ORDER_ISSUE", Actor, o.Id.ToString("N").Substring(0, 16), Now, Now);
             if (made.IsSuccess) db.Add(made.Value);
         }
         Log("order.rawtee.issued", o.Id);
