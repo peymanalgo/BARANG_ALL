@@ -10273,13 +10273,18 @@ namespace BARANG.Core.Infrastructure.Persistence.Migrations
                         .HasColumnName("security_stamp");
 
                     b.Property<bool>("TotpEnabled")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasColumnName("totp_enabled");
 
                     b.Property<string>("TotpPendingSecret")
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("totp_pending_secret");
 
                     b.Property<string>("TotpSecret")
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("totp_secret");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
