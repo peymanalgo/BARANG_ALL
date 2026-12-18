@@ -6,12 +6,6 @@
  <header class="section-header"><h2>@T("مسئولان انبار","مسؤولو المستودع","Warehouse responsible users")</h2></header>
  <div class="crud-toolbar">
   <label class="search-box" style="min-width:280px;">
-  <div class="crud-toolbar" style="margin-top:12px;">
-   <input @bind="NewUserName" placeholder="@T("نام کاربری مسئول","اسم المستخدم المسؤول","Responsible username")" style="min-width:220px;" />
-   <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
-   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
-  </div>
- }
    <BarangIcon Name="database" />
    <select value="@WarehouseId" @onchange="(e)=>WarehouseChanged(e.Value?.ToString() ?? string.Empty)">
     <option value="">@T("انتخاب انبار…","اختر المستودع…","Choose warehouse…")</option>
@@ -22,11 +16,16 @@
  @if(WarehouseId.Length==0){
   <div class="state-box">@T("برای مشاهدهٔ مسئولان، یک انبار انتخاب کنید.","اختر مستودعاً لعرض المسؤولين.","Choose a warehouse to view its responsible users.")</div>
  } else {
+  <div class="crud-toolbar" style="margin-bottom:10px;">
+   <input @bind="NewUserName" placeholder="@T("نام کاربری مسئول","اسم المستخدم المسؤول","Responsible username")" style="min-width:220px;" />
+   <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
+   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
+  </div>
   <div class="crud-toolbar">
    <label class="search-box"><BarangIcon Name="search" /><input @bind="Search" @bind:event="oninput" placeholder="@T("جستجو بر اساس نام…","البحث بالاسم…","Search by name…")" /></label>
   </div>
   @if(Loading){<BarangLoadingState Text="@T("در حال بارگذاری…","جارٍ التحميل…","Loading…")" />}
-  else if(Rows.Count==0){<CrudEmptyState />}
+  else if(Filtered.Count()==0){<CrudEmptyState />}
   else{
    <div class="data-grid-wrap"><table class="data-grid">
     <thead><tr><th>@T("کاربر","المستخدم","User")</th><th>@T("نام نمایشی","الاسم المعروض","Display name")</th><th>@T("وضعیت","الحالة","Status")</th><th>@T("عملیات","الإجراءات","Actions")</th></tr></thead>
@@ -44,6 +43,7 @@
     </tbody>
    </table></div>
   }
+ }
  @if(Message is not null){<div class="@(Success?"inline-success":"inline-error")">@Message</div>}
 </section>
 @code {

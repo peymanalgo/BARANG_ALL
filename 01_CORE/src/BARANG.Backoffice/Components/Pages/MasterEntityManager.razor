@@ -3,6 +3,7 @@
 @page "/master/companies"
 @rendermode InteractiveServer
 @attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@implements IDisposable
 @inject IStringLocalizer<AppStrings> L
 @inject IStringLocalizer<CrudStrings> T
 @inject AuthenticationStateProvider AuthState
@@ -18,7 +19,19 @@
     private string Base()=>Kind switch{"branches"=>"api/v1/organization/branches","companies"=>"api/v1/organization/companies","equipment"=>"api/v1/equipment",_=>"api/v1/suppliers"};
     private string CodeField()=>Kind=="equipment"?"equipmentCode":Kind=="branches"?"code":Kind=="companies"?"code":"supplierCode";
     private string NameField()=>Kind=="companies"?"name":Kind=="branches"?"displayName":"displayName";private IEnumerable<Row>Filtered=>Rows.Where(x=>(Search.Length==0||(x.Code+x.Name).Contains(Search,StringComparison.CurrentCultureIgnoreCase))&&(State.Length==0||(State=="active")==x.Active));
- protected override async Task OnParametersSetAsync(){await LoadBranches();await Load();}private void New(){Id=null;Version=0;Active=true;Code=Name=BranchId="";Type="PRINTER";Status="AVAILABLE";Editable=Dialog=true;}private void Open(Row x,bool edit){Id=x.Id;Version=x.Version;Active=x.Active;Code=x.Code;Name=x.Name;Type=x.Type;Status=x.Status;BranchId=x.Branch;Editable=edit;Dialog=true;}private void Close()=>Dialog=false;
+ protected override void OnInitialized(){Nav.LocationChanged += OnLocationChanged;base.OnInitialized();}
+
+    private string? _loadedKind;
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        // ناوبری بین /master/branches و /master/companies همان کامپوننت را دوباره بار می‌کند
+        if (_loadedKind != Kind) InvokeAsync(async () => { _loadedKind = Kind; await LoadBranches(); await Load(); StateHasChanged(); });
+        else StateHasChanged();
+    }
+
+    public void Dispose(){Nav.LocationChanged -= OnLocationChanged;}
+
+    protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender){_loadedKind = Kind; await LoadBranches(); await Load(); StateHasChanged();}}private void New(){Id=null;Version=0;Active=true;Code=Name=BranchId="";Type="PRINTER";Status="AVAILABLE";Editable=Dialog=true;}private void Open(Row x,bool edit){Id=x.Id;Version=x.Version;Active=x.Active;Code=x.Code;Name=x.Name;Type=x.Type;Status=x.Status;BranchId=x.Branch;Editable=edit;Dialog=true;}private void Close()=>Dialog=false;
  private async Task LoadBranches(){var s=await Session();if(s is null)return;var r=await Core.GetAsync("api/v1/organization/branches",s.Value.Token,s.Value.Company,default);if(r.IsSuccess)Branches=r.Value.EnumerateArray().Where(x=>B(x,"isActive",true)).Select(x=>new Option(x.GetProperty("id").GetGuid(),G(x,"displayName"))).ToList();}
  private async Task Load(){Loading=true;Rows=[];var s=await Session();if(s is not null){var r=await Core.GetAsync(Base()+"?pageSize=100",s.Value.Token,s.Value.Company,default);if(r.IsSuccess){var root=r.Value.ValueKind==System.Text.Json.JsonValueKind.Array?r.Value:(r.Value.ValueKind==System.Text.Json.JsonValueKind.Object&&r.Value.TryGetProperty("items",out var a)?a:r.Value);foreach(var x in root.EnumerateArray())Rows.Add(new(x.GetProperty("id").GetGuid(),G(x,CodeField()),G(x,NameField()),B(x,"isActive",true),N(x,"version"),G(x,"equipmentTypeCode"),G(x,"operationalStatusCode"),G(x,"branchId")));}else Show(r);}Loading=false;}
  private async Task Save(){var s=await Session();if(s is null)return;Guid?branch=Guid.TryParse(BranchId,out var b)?b:null;object body=Kind=="equipment"?new{equipmentCode=Code,name=Name,equipmentTypeCode=Type,operationalStatusCode=Status,branchId=branch,version=Version}:Kind=="branches"?new{code=Code,displayName=Name}:Kind=="companies"?new{code=Code,displayName=Name}:new{supplierCode=Code,displayName=Name,version=Version};
