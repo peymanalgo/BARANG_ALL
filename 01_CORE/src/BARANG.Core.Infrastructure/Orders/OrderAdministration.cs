@@ -156,7 +156,82 @@ public sealed class OrderAdministration(CoreDbContext db, ITransactionExecutor t
  await ProductionAdministration.CancelOrderJobsInsideTransactionAsync(db, id, "order_cancelled", Now); Result wfCancel = await workflow.CancelOrderWorkflowInsideTransactionAsync(id, "order_cancelled", t); if (wfCancel.IsFailure) return Result.Failure<OrderView>(wfCancel.Error); // پس‌گرفتن پاداش معرفی اگر این سفارش «اولین خرید» محرک بوده
  await BARANG.Core.Infrastructure.Customers.ReferralAdministration.RevokeRewardIfOrderCancelledInsideTransactionAsync(db, id, o.CustomerId, Now); // سند اعتباری اگر فاکتور رسمی صادر شده باشد (best-effort)
  await FinanceAdministration.IssueCreditNoteCoreAsync(db, Company, id, Actor, Now, notifications, t); Timeline(o, "Cancelled"); Log("order.cancelled", o.Id); Log("order.status.changed", o.Id); return Result.Success(await View(o, t)); }, ct);
-    public Task<Result<OrderChangeRequestView>> CreateChangeRequestAsync(Guid id, ChangeRequestCommand c, CancellationToken ct) => tx.ExecuteAsync(async t => { Order? o = await db.Orders.SingleOrDefaultAsync(x => x.Id == id, t); if (o is null) return Result.Failure<OrderChangeRequestView>(OrderErrors.NotFound); if (o.Status != OrderStatus.Submitted) return Result.Failure<OrderChangeRequestView>(OrderErrors.InvalidTransition); Result<OrderChangeRequest> r = OrderChangeRequest.Create(Company, id, Actor, c.ChangeType, c.Reason, c.RequestedChangesJson, Now); if (r.IsFailure) return Result.Failure<OrderChangeRequestView>(r.Error); db.Add(r.Value); Timeline(o, "ChangeRequested", r.Value.Id); Log("order.change_request.created", r.Value.Id); return Result.Success(ChangeView(r.Value)); }, ct);
+        // انتخاب خدمات جانبی سفارش (Draft): جایگزینی کامل ردیف‌ها؛ قیمت‌گذاری در چک‌اوت/محاسبه بعدی اعمال می‌شود
+    public Task<Result<IReadOnlyList<OrderServiceSelectionView>>> ListServiceSelectionsAsync(Guid orderId, CancellationToken ct) => tx.ExecuteAsync(async t =>
+    {
+        List<OrderServiceSelection> rows = await db.Set<OrderServiceSelection>().AsNoTracking().Where(x => x.OrderId == orderId).OrderBy(x => x.CreatedAtUtc).ToListAsync(t);
+        return Result.Success<IReadOnlyList<OrderServiceSelectionView>>(rows.Select(x => new OrderServiceSelectionView(x.Id, x.OrderItemId, x.ServiceCode, x.Quantity, x.Notes)).ToArray());
+    }, ct);
+
+    public Task<Result<IReadOnlyList<OrderServiceSelectionView>>> SetServiceSelectionsAsync(Guid orderId, SetOrderServiceSelectionsCommand c, CancellationToken ct) => tx.ExecuteAsync(async t =>
+    {
+        Order? order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, t);
+        if (order is null) return Result.Failure<IReadOnlyList<OrderServiceSelectionView>>(OrderErrors.NotFound);
+        if (order.Status != OrderStatus.Draft) return Result.Failure<IReadOnlyList<OrderServiceSelectionView>>(OrderErrors.InvalidTransition);
+        if (order.Version != c.Version) return Result.Failure<IReadOnlyList<OrderServiceSelectionView>>(OrderErrors.Concurrency);
+        List<OrderServiceSelection> existing = await db.Set<OrderServiceSelection>().Where(x => x.OrderId == orderId).ToListAsync(t);
+        db.RemoveRange(existing);
+        foreach (ServiceSelectionInput input in c.Selections)
+        {
+            Result<OrderServiceSelection> made = OrderServiceSelection.Create(Company, orderId, input.OrderItemId, input.ServiceCode, input.Quantity, input.Notes, Now);
+            if (made.IsFailure) return Result.Failure<IReadOnlyList<OrderServiceSelectionView>>(made.Error);
+            db.Add(made.Value);
+        }
+        Log("order.service_selections.set", orderId);
+        List<OrderServiceSelection> rows = await db.Set<OrderServiceSelection>().AsNoTracking().Where(x => x.OrderId == orderId).OrderBy(x => x.CreatedAtUtc).ToListAsync(t);
+        return Result.Success<IReadOnlyList<OrderServiceSelectionView>>(rows.Select(x => new OrderServiceSelectionView(x.Id, x.OrderItemId, x.ServiceCode, x.Quantity, x.Notes)).ToArray());
+    }, ct);
+public Task<Result<OrderChangeRequestView>> CreateChangeRequestAsync(Guid id, ChangeRequestCommand c, CancellationToken ct) => tx.ExecuteAsync(async t => { Order? o = await db.Orders.SingleOrDefaultAsync(x => x.Id == id, t); if (o is null) return Result.Failure<OrderChangeRequestView>(OrderErrors.NotFound); if (o.Status != OrderStatus.Submitted) return Result.Failure<OrderChangeRequestView>(OrderErrors.InvalidTransition); Result<OrderChangeRequest> r = OrderChangeRequest.Create(Company, id, Actor, c.ChangeType, c.Reason, c.RequestedChangesJson, Now); if (r.IsFailure) return Result.Failure<OrderChangeRequestView>(r.Error); db.Add(r.Value); Timeline(o, "ChangeRequested", r.Value.Id); Log("order.change_request.created", r.Value.Id); return Result.Success(ChangeView(r.Value)); }, ct);
+
+    // صندوق درخواست‌های تغییر: فهرست در انتظار تصمیم
+    public Task<Result<IReadOnlyList<OrderChangeRequestView>>> PendingChangeRequestsAsync(CancellationToken ct) => tx.ExecuteAsync(async t =>
+    {
+        List<OrderChangeRequest> rows = await db.Set<OrderChangeRequest>().AsNoTracking().Where(x => x.Status == OrderChangeRequestStatus.Pending).OrderBy(x => x.RequestedAtUtc).ToListAsync(t);
+        return Result.Success<IReadOnlyList<OrderChangeRequestView>>(rows.Select(x => new OrderChangeRequestView(x.Id, x.OrderId, x.ChangeType, x.Reason, x.RequestedChangesJson, x.Status, x.Version)).ToArray());
+    }, ct);
+
+    public Task<Result<OrderChangeRequestView>> DecideChangeRequestAsync(Guid requestId, DecideChangeRequestCommand c, CancellationToken ct) => tx.ExecuteAsync(async t =>
+    {
+        OrderChangeRequest? request = await db.Set<OrderChangeRequest>().SingleOrDefaultAsync(x => x.Id == requestId, t);
+        if (request is null) return Result.Failure<OrderChangeRequestView>(OrderErrors.NotFound);
+        if (request.Version != c.Version) return Result.Failure<OrderChangeRequestView>(OrderErrors.Concurrency);
+        Order? order = await db.Orders.SingleOrDefaultAsync(x => x.Id == request.OrderId, t);
+        if (order is null) return Result.Failure<OrderChangeRequestView>(OrderErrors.NotFound);
+        string applied = string.Empty;
+        if (c.Approve)
+        {
+            // اعمال خودکار تغییرهای قابل‌اعمال: نشانی ارسال و تاریخ تحویل
+            using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(request.RequestedChangesJson == "{}" ? "{}" : request.RequestedChangesJson);
+            switch (request.ChangeType)
+            {
+                case "REQUESTED_DELIVERY_DATE":
+                    if (doc.RootElement.TryGetProperty("requestedDeliveryDate", out System.Text.Json.JsonElement dd) && System.DateOnly.TryParse(dd.GetString(), out DateOnly date))
+                    { Result revised = order.ReviseRequestedDeliveryDate(date, Now); if (revised.IsFailure) return Result.Failure<OrderChangeRequestView>(revised.Error); applied = $"delivery={date:yyyy-MM-dd}"; }
+                    break;
+                case "SHIPPING_ADDRESS":
+                    {
+                        OrderAddressSnapshot? snapshot = await db.OrderAddressSnapshots.SingleOrDefaultAsync(x => x.OrderId == order.Id, t);
+                        if (snapshot is null) break;
+                        string S(string name) => doc.RootElement.TryGetProperty(name, out System.Text.Json.JsonElement el) && el.ValueKind == System.Text.Json.JsonValueKind.String ? el.GetString() ?? string.Empty : string.Empty;
+                        string? SN(string name) => S(name).Length == 0 ? null : S(name);
+                        Result updated = snapshot.Update(S("recipientName"), SN("recipientPhone"), S("countryCode"), SN("province"), SN("city"), SN("district"), S("addressLine1"), SN("addressLine2"), SN("postalCode"), Now);
+                        if (updated.IsFailure) return Result.Failure<OrderChangeRequestView>(updated.Error);
+                        applied = "address updated";
+                        break;
+                    }
+                default:
+                    // انواع پیچیده (قلم/چاپ/ارجاع) فقط تصمیم‌گیری ثبت می‌کنند؛ ویرایش جزئیات در صفحهٔ سفارش انجام می‌شود
+                    applied = "decision recorded";
+                    break;
+            }
+        }
+        Result decided = request.Decide(c.Approve, Actor, c.ResolutionReason, Now);
+        if (decided.IsFailure) return Result.Failure<OrderChangeRequestView>(decided.Error);
+        Timeline(order, c.Approve ? "ChangeRequestApproved" : "ChangeRequestRejected", request.Id);
+        Log("order.change_request.decided", request.Id);
+        await notifications.PublishBusinessEventInsideTransactionAsync("order.change_request.decided", request.Id.ToString("N"), "order.change_request", new { requestId = request.Id, orderId = order.Id, approved = c.Approve, changeType = request.ChangeType, applied }, "workflow.task.claim", t);
+        return Result.Success(new OrderChangeRequestView(request.Id, request.OrderId, request.ChangeType, request.Reason, request.RequestedChangesJson, request.Status, request.Version));
+    }, ct);
     public Task<Result<IReadOnlyList<OrderTimelineView>>> TimelineAsync(Guid id, CancellationToken ct) => tx.ExecuteAsync(async t => await db.Orders.AnyAsync(x => x.Id == id, t) ? Result.Success<IReadOnlyList<OrderTimelineView>>((await db.OrderTimelineEvents.AsNoTracking().Where(x => x.OrderId == id).OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id).ToListAsync(t)).Select(TimelineView).ToArray()) : Result.Failure<IReadOnlyList<OrderTimelineView>>(OrderErrors.NotFound), ct);
     public Task<Result<Page<OrderSummaryView>>> SearchAsync(OrderSearchQuery q, CancellationToken ct) => tx.ExecuteAsync(async t => { if (q.Page < 1 || q.PageSize is < 1 or > 100) return Result.Failure<Page<OrderSummaryView>>(OrderErrors.InvalidData); IQueryable<Order> query = db.Orders.AsNoTracking();
 // جستجوی متنی واحد: بک‌آفیس همان عبارت را به‌عنوان orderNumber و customerSearch می‌فرستد؛

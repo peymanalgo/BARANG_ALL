@@ -32,12 +32,36 @@ public static class WizardEndpoints
             => Map(await QuoteAsync(ResolvePublicCompany(configuration), request, companies, tx, db, ct)));
 
         
+        endpoints.MapGet("/api/v1/client/service-catalog", async (IConfiguration configuration, CompanyContext companies, ITransactionExecutor tx, CoreDbContext db, CancellationToken ct)
+        => await ConfigCatalogAsync(ResolvePublicCompany(configuration), companies, tx, db, ct));
         endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-request", async (Guid id, GatewayCheckoutRequest request, IOrderAdministration orders, CancellationToken ct)
             => Map(await orders.StartGatewayCheckoutAsync(id, request.Version, request.Gateway ?? "zarinpal", ct), true))
-            .RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-mock", async (Guid id, ClientVersionRequest request, IOrderAdministration orders, CancellationToken ct)
+            .RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");
+        endpoints.MapPost("/api/v1/client/orders/{id:guid}/checkout-gateway-mock", async (Guid id, ClientVersionRequest request, IOrderAdministration orders, CancellationToken ct)
             => Map(await orders.CheckoutWithGatewayMockAsync(id, request.Version, ct), true))
             .RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");
+        endpoints.MapGet("/api/v1/client/orders/{id:guid}/service-selections", async (Guid id, IOrderAdministration orders, CancellationToken ct)
+            => Map(await orders.ListServiceSelectionsAsync(id, ct))).RequireAuthorization(SecurityPermissions.ClientOrderRead);
+        endpoints.MapPut("/api/v1/client/orders/{id:guid}/service-selections", async (Guid id, SetOrderServiceSelectionsCommand r, IOrderAdministration orders, CancellationToken ct)
+            => Map(await orders.SetServiceSelectionsAsync(id, r, ct))).RequireAuthorization(SecurityPermissions.ClientOrderWrite).RequireRateLimiting("submit");
         return endpoints;
+    }
+
+    private static async Task<IResult> ConfigCatalogAsync(Guid? companyId, CompanyContext companies, ITransactionExecutor tx, CoreDbContext db, CancellationToken ct)
+    {
+        if (companyId is null) return Results.Problem("public company is not configured", statusCode: 500);
+        List<(string Code, decimal Amount, string Currency)> rows;
+        using (companies.BeginScope(companyId.Value))
+        {
+            rows = (await tx.ExecuteAsync(async t =>
+            {
+                var list = await db.Tariffs.AsNoTracking()
+                    .Where(x => x.TariffType == BARANG.Core.Domain.Pricing.TariffType.AdditionalService && x.IsActive)
+                    .OrderBy(x => x.Code).Select(x => new { x.Code, x.Amount, x.CurrencyCode }).ToListAsync(t);
+                return Result.Success(list.Select(x => (x.Code, x.Amount, x.CurrencyCode)).ToList());
+            }, ct)).Value;
+        }
+        return Results.Ok(rows.Select(x => new { serviceCode = x.Code, amount = x.Amount, currencyCode = x.Currency }));
     }
 
     private static Guid? ResolvePublicCompany(IConfiguration configuration)

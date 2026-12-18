@@ -67,6 +67,7 @@ public static class ModuleCatalog
         Direct("Nav_CustomerWallet","wallet","/workspace/wallet","customer.read","customer.wallet"),
         Direct("Nav_ArtworkBank","image","/manage/design-bank","artwork.read","design.bank"),
         Direct("Nav_Orders","orders","/workspace/orders","order.read","orders"),
+        Direct("Nav_ChangeRequests","message","/workspace/change-requests","order.change.manage","orders"),
         Direct("Nav_Cartable","inbox","/cartable","workflow.read","cartable"),
         Direct("Nav_Pricing","finance","/workspace/pricing","pricing.read","pricing"),
         Direct("Nav_InventoryPurchasing","warehouse","/workspace/inventory","inventory.read","inventory.purchasing"),

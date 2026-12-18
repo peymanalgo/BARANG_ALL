@@ -1,0 +1,94 @@
+@page "/workspace/change-requests"
+@rendermode InteractiveServer
+@attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@inject IStringLocalizer<AppStrings> L
+@inject ICoreApiClient Core
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["ChangeRequests"] · BARANG</PageTitle>
+<nav class="breadcrumbs"><span>@L["Module_orders"]</span><span>/</span><span>@L["ChangeRequests"]</span></nav>
+<header class="crud-header"><div><h1>@L["ChangeRequests"]</h1><p>@L["ChangeRequestsHint"]</p></div></header>
+
+@if (Loading)
+{
+    <div class="crud-card"><p>@L["Loading"]</p></div>
+}
+else if (Rows.Count == 0)
+{
+    <section class="crud-card"><p>@L["ChangeRequestsEmpty"]</p></section>
+}
+else
+{
+    <section class="crud-card" style="overflow-x:auto;">
+        <table class="grid">
+            <thead><tr><th>@L["OrderNumber"]</th><th>@L["Type"]</th><th>@L["Description"]</th><th>@L["ChangeRequestsJson"]</th><th style="min-width:280px;">@L["Operations"]</th></tr></thead>
+            <tbody>
+            @foreach (Row r in Rows)
+            {
+                <tr>
+                    <td><a href="/orders/@r.OrderId/360">@r.OrderId.ToString("N")[..8]</a></td>
+                    <td>@r.ChangeType</td>
+                    <td>@r.Reason</td>
+                    <td><code style="font-size:11px;direction:ltr;display:inline-block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@r.RequestedChangesJson</code></td>
+                    <td>
+                        @if (r.Busy)
+                        {
+                            <span>…</span>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm barang-accent" @onclick="() => Decide(r, true)">@L["Approve"]</button>
+                            <button class="btn btn-sm" @onclick="() => Decide(r, false)">@L["Reject"]</button>
+                            <input type="text" class="input" placeholder="@L["ResolutionReason"]" @bind="r.ReasonText" style="max-width:200px;" />
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Message is not null)
+        {
+            <p class="inline-error" role="alert">@Message</p>
+        }
+    </section>
+}
+
+@code {
+    private bool Loading = true;
+    private string? Message;
+    private sealed record Row(Guid Id, Guid OrderId, string ChangeType, string Reason, string RequestedChangesJson, long Version)
+    {
+        public bool Busy { get; set; }
+        public string? ReasonText { get; set; }
+    }
+    private List<Row> Rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Auth.GetAuthenticationStateAsync()).User;
+        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) { Loading = false; return; }
+        var result = await Core.GetAsync("api/v1/orders/change-requests/pending", token, company, default);
+        if (!result.IsSuccess) { Message = L["ReferenceLoadFailed"].Value; Loading = false; return; }
+        var arr = result.Value.ValueKind == JsonValueKind.Array ? result.Value.EnumerateArray() : (result.Value.TryGetProperty("items", out var it) ? it.EnumerateArray() : Enumerable.Empty<JsonElement>());
+        Rows = arr.Select(x => new Row(
+            x.GetProperty("id").GetGuid(),
+            x.GetProperty("orderId").GetGuid(),
+            x.GetProperty("changeType").GetString() ?? "",
+            x.GetProperty("reason").GetString() ?? "",
+            x.GetProperty("requestedChangesJson").GetString() ?? "{}",
+            x.GetProperty("version").GetInt64())).ToList();
+        Loading = false;
+    }
+
+    private async Task Decide(Row r, bool approve)
+    {
+        var user = (await Auth.GetAuthenticationStateAsync()).User;
+        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) return;
+        r.Busy = true; Message = null;
+        var body = new { approve, resolutionReason = string.IsNullOrWhiteSpace(r.ReasonText) ? (approve ? "approved" : "rejected") : r.ReasonText, version = r.Version };
+        var result = await Core.SendAsync(System.Net.Http.HttpMethod.Post, $"api/v1/orders/change-requests/{r.Id:N}/decision", body, token, company, default);
+        r.Busy = false;
+        if (result.IsSuccess) Rows.Remove(r);
+        else Message = L["OperationFailed"].Value;
+    }
+}

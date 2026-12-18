@@ -126,7 +126,11 @@ public sealed class WorkflowDefinitionRuntime(CoreDbContext db, ITransactionExec
             resultJson = JsonSerializer.Serialize(new { outcome, warehouseId, reference, items, reservations = issued.Value.Reservations, transactions = issued.Value.Transactions });
         }
         await using (DbCommand u = CmdTx(c, "update barang.workflow_runtime_tasks set status='Completed',completed_at_utc=@now,completed_by_user_id=@actor,result_json=@result::jsonb,version=version+1 where company_id=@company and id=@id and version=@version", ("now", Now), ("actor", Actor), ("result", resultJson ?? "{}"), ("company", Company), ("id", id), ("version", version), tr)) if (await u.ExecuteNonQueryAsync(ct) != 1) return Result.Failure<object>(Error.Concurrency("workflow.task.concurrency"));
-        Guid historyId = await History(c, tr, instance, id, "TaskCompleted", resultJson, ct); await SaveAttachments(c, tr, historyId, instance, id, resultJson, attachments, ct); await CreateNextTasks(c, tr, instance, await VersionForInstance(c, tr, instance, ct), node, ct, outcome); return Result.Success<object>(new { id, status = "Completed" });
+        Guid historyId = await History(c, tr, instance, id, "TaskCompleted", resultJson, ct); await SaveAttachments(c, tr, historyId, instance, id, resultJson, attachments, ct);
+        // join ضمنی موازی‌گیت: فقط وقتی آخرین تسک هم‌زمانه تکمیل شد مسیر جلو می‌رود
+        int openSiblings;
+        await using (DbCommand openSiblingsCmd = CmdTx(c, "select count(*) from barang.workflow_runtime_tasks where company_id=@company and workflow_instance_id=@instance and status in ('Open','Claimed')", ("company", Company), ("instance", instance), tr)) openSiblings = Convert.ToInt32(await openSiblingsCmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        if (openSiblings == 0) await CreateNextTasks(c, tr, instance, await VersionForInstance(c, tr, instance, ct), node, ct, outcome); return Result.Success<object>(new { id, status = "Completed" });
     }
 
     // از OrderAdministration.CancelAsync داخل تراکنش لغو: نمونه گردش کار و همه تسک‌های باز سفارش لغوشده بسته می‌شوند
@@ -154,7 +158,7 @@ public sealed class WorkflowDefinitionRuntime(CoreDbContext db, ITransactionExec
         await SetCompany(c, ct);
         List<string> filters = ["t.company_id=@company", "(t.node_key not ilike '%InventoryIssue%' or not exists(select 1 from barang.order_items oi where oi.company_id=t.company_id and oi.order_id=i.order_id and oi.is_active and not exists(select 1 from barang.stock_reservations r join barang.warehouse_responsibilities wr on wr.company_id=r.company_id and wr.warehouse_id=r.warehouse_id join barang.application_users au on au.id=wr.application_user_id join barang.user_companies uc on uc.user_id=au.id and uc.company_id=wr.company_id where r.company_id=t.company_id and r.order_item_id=oi.id and r.status in ('Active','PartiallyReleased') and r.remaining_quantity>0 and wr.is_active and au.account_state='Active' and uc.valid_from_utc<=@now and (uc.valid_to_utc is null or uc.valid_to_utc>@now) and wr.application_user_id=@actor)) )"];
         List<(string Name, object? Value)> args = [("company", Company), ("actor", Actor), ("now", Now)];
-        string eligibility = "(t.claimed_on_behalf_of_user_id=@actor or exists(select 1 from barang.application_users au join barang.position_assignments pa on pa.company_id=t.company_id and pa.person_id=au.person_id and pa.position_id=t.position_id where au.id=@actor and pa.status='Active' and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)) or exists(select 1 from barang.user_roles ur join barang.roles rr on rr.id=ur.role_id where ur.company_id=t.company_id and ur.user_id=@actor and rr.code='system.administrator' and rr.is_active))";
+        string eligibility = "(t.claimed_on_behalf_of_user_id=@actor or exists(select 1 from barang.application_users au join barang.position_assignments pa on pa.company_id=t.company_id and pa.person_id=au.person_id and pa.position_id=t.position_id where au.id=@actor and pa.status='Active' and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)) or exists(select 1 from barang.user_roles ur join barang.roles rr on rr.id=ur.role_id where ur.company_id=t.company_id and ur.user_id=@actor and rr.code='system.administrator' and rr.is_active)) or exists(select 1 from barang.workflow_substitutions ws where ws.company_id=t.company_id and ws.substitute_user_id=@actor and ws.is_active and (ws.start_at_utc is null or ws.start_at_utc<=@now) and (ws.end_at_utc is null or ws.end_at_utc>@now) and (ws.revoked_at_utc is null) and exists(select 1 from barang.position_assignments pa join barang.application_users au on au.person_id=pa.person_id where pa.company_id=t.company_id and pa.position_id=t.position_id and pa.status='Active' and au.id=ws.original_user_id and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)))";
         filters.Add(referrals ? "t.completed_by_user_id=@actor" : "t.status in ('Open','Claimed') and " + eligibility);
         string search = q.Search?.Trim() ?? "";
         filters.Add("(@search='' or coalesce(o.order_number,'') ilike '%'||@search||'%')"); args.Add(("search", search));
@@ -186,7 +190,7 @@ public async Task<Result<CartableWorkflowContextView>> WorkflowContextAsync(Guid
     public async Task<Result<CartableWorkloadSummary>> WorkloadSummaryAsync(CancellationToken ct)
     {
         DbConnection c=db.Database.GetDbConnection(); if(c.State!=ConnectionState.Open) await c.OpenAsync(ct); await SetCompany(c,ct);
-        await using DbCommand q=Cmd(c,"select count(*) filter(where t.status in ('Open','Claimed')),count(*) filter(where t.status in ('Open','Claimed') and t.created_at_utc<=@attention),count(*) filter(where t.status in ('Open','Claimed') and t.created_at_utc<=@long_wait),count(*) filter(where ps.follow_up_at_utc is not null and ps.follow_up_at_utc<=@now) from barang.workflow_runtime_tasks t left join barang.cartable_personal_states ps on ps.company_id=t.company_id and ps.runtime_task_id=t.id and ps.user_id=@actor where t.company_id=@company and (t.claimed_on_behalf_of_user_id=@actor or exists(select 1 from barang.application_users au join barang.position_assignments pa on pa.company_id=t.company_id and pa.person_id=au.person_id and pa.position_id=t.position_id where au.id=@actor and pa.status='Active' and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)) or exists(select 1 from barang.user_roles ur join barang.roles rr on rr.id=ur.role_id where ur.company_id=t.company_id and ur.user_id=@actor and rr.code='system.administrator' and rr.is_active))",("company",Company),("actor",Actor),("now",Now),("attention",Now.AddHours(-CartableAgingPolicy.AttentionHours)),("long_wait",Now.AddHours(-CartableAgingPolicy.LongWaitingHours)));
+        await using DbCommand q=Cmd(c,"select count(*) filter(where t.status in ('Open','Claimed')),count(*) filter(where t.status in ('Open','Claimed') and t.created_at_utc<=@attention),count(*) filter(where t.status in ('Open','Claimed') and t.created_at_utc<=@long_wait),count(*) filter(where ps.follow_up_at_utc is not null and ps.follow_up_at_utc<=@now) from barang.workflow_runtime_tasks t left join barang.cartable_personal_states ps on ps.company_id=t.company_id and ps.runtime_task_id=t.id and ps.user_id=@actor where t.company_id=@company and (t.claimed_on_behalf_of_user_id=@actor or exists(select 1 from barang.application_users au join barang.position_assignments pa on pa.company_id=t.company_id and pa.person_id=au.person_id and pa.position_id=t.position_id where au.id=@actor and pa.status='Active' and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)) or exists(select 1 from barang.user_roles ur join barang.roles rr on rr.id=ur.role_id where ur.company_id=t.company_id and ur.user_id=@actor and rr.code='system.administrator' and rr.is_active)) or exists(select 1 from barang.workflow_substitutions ws where ws.company_id=t.company_id and ws.substitute_user_id=@actor and ws.is_active and (ws.start_at_utc is null or ws.start_at_utc<=@now) and (ws.end_at_utc is null or ws.end_at_utc>@now) and (ws.revoked_at_utc is null) and exists(select 1 from barang.position_assignments pa join barang.application_users au on au.person_id=pa.person_id where pa.company_id=t.company_id and pa.position_id=t.position_id and pa.status='Active' and au.id=ws.original_user_id and (pa.start_date is null or pa.start_date<=current_date) and (pa.end_date is null or pa.end_date>=current_date)))",("company",Company),("actor",Actor),("now",Now),("attention",Now.AddHours(-CartableAgingPolicy.AttentionHours)),("long_wait",Now.AddHours(-CartableAgingPolicy.LongWaitingHours)));
         await using DbDataReader r=await q.ExecuteReaderAsync(ct); if(!await r.ReadAsync(ct)) return Result.Success(new CartableWorkloadSummary(0,0,0,0)); return Result.Success(new CartableWorkloadSummary(r.GetInt32(0),r.GetInt32(1),r.GetInt32(2),r.GetInt32(3)));
     }
     public async Task<Result<IReadOnlyList<object>>> TasksAsync(Guid instanceId, CancellationToken ct)
@@ -255,6 +259,45 @@ public async Task<Result<CartableWorkflowContextView>> WorkflowContextAsync(Guid
     },ct);
 
     private Task CreateNextTasks(DbConnection c, DbTransaction? tr, Guid instance, Guid version, Guid fromNode, CancellationToken ct, string? outcome = null) => Advance(c, tr, instance, fromNode, outcome, 0, ct);
+
+    // دادهٔ واقعی سفارش برای ارزیابی شرط‌های گیت (Order.Total از snapshot جاریِ نهایی)
+    private async Task<(decimal Total, string? CustomerType, string? Source, int ItemCount, decimal TotalQuantity)?> LoadOrderFactsAsync(DbConnection c, DbTransaction? tr, Guid instance, CancellationToken ct)
+    {
+        await using DbCommand q = CmdTx(c, "select o.order_id, (select ps.final_total from barang.order_price_snapshots ps where ps.order_id=o.order_id and ps.is_current and ps.is_finalized order by ps.calculated_at_utc desc limit 1), (select cu.customer_type::text from barang.customers cu where cu.id=o.customer_id), o.source::text, (select count(*) from barang.order_items oi where oi.order_id=o.order_id and oi.is_active), (select coalesce(sum(oi.quantity),0) from barang.order_items oi where oi.order_id=o.order_id and oi.is_active) from barang.workflow_instances o where o.company_id=@company and o.id=@instance", ("company", Company), ("instance", instance), tr);
+        await using DbDataReader r = await q.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        decimal total = r.IsDBNull(1) ? 0m : r.GetDecimal(1);
+        string? customerType = r.IsDBNull(2) ? null : r.GetString(2);
+        string? source = r.IsDBNull(3) ? null : r.GetString(3);
+        int itemCount = r.GetInt32(4);
+        decimal totalQuantity = r.IsDBNull(5) ? 0m : Convert.ToDecimal(r.GetValue(5), System.Globalization.CultureInfo.InvariantCulture);
+        return (total, customerType, source, itemCount, totalQuantity);
+    }
+
+    private static bool EvaluateEdgeCondition(string fieldCode, int op, string? rawValue, (decimal Total, string? CustomerType, string? Source, int ItemCount, decimal TotalQuantity) facts)
+    {
+        switch (fieldCode)
+        {
+            case "Order.CustomerType": return CompareString(facts.CustomerType, op, rawValue);
+            case "Order.Source": return CompareString(facts.Source, op, rawValue);
+            case "Order.Total": return CompareDecimal(facts.Total, op, rawValue);
+            case "Order.ItemCount": return CompareDecimal(facts.ItemCount, op, rawValue);
+            case "Order.TotalQuantity": return CompareDecimal(facts.TotalQuantity, op, rawValue);
+            default: return true; // فیلد ناشناخته شرط را محدود نمی‌کند
+        }
+    }
+
+    private static bool CompareString(string? actual, int op, string? expected)
+    {
+        bool equal = string.Equals(actual?.Trim(), expected?.Trim(), StringComparison.OrdinalIgnoreCase);
+        return op switch { 0 => equal, 1 => !equal, _ => false };
+    }
+
+    private static bool CompareDecimal(decimal actual, int op, string? rawValue)
+    {
+        if (!decimal.TryParse(rawValue, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal expected)) return false;
+        return op switch { 0 => actual == expected, 1 => actual != expected, 2 => actual > expected, 3 => actual >= expected, 4 => actual < expected, 5 => actual <= expected, _ => false };
+    }
     private async Task Advance(DbConnection c, DbTransaction? tr, Guid instance, Guid fromNode, string? outcome, int depth, CancellationToken ct)
     {
         if (depth > 32) throw new InvalidOperationException("workflow.definition.cycle");
@@ -264,20 +307,35 @@ public async Task<Result<CartableWorkflowContextView>> WorkflowContextAsync(Guid
         await using (DbCommand q = CmdTx(c, "select to_node.id,to_node.node_key,to_node.type,to_node.position_id,tr.condition_json,tr.is_default from barang.workflow_definition_transitions tr join barang.workflow_definition_nodes to_node on to_node.id=tr.to_node_id where tr.company_id=@company and tr.from_node_id=@from order by tr.sort_order,tr.id", ("company", Company), ("from", fromNode), tr))
         await using (DbDataReader r = await q.ExecuteReaderAsync(ct))
         { while (await r.ReadAsync(ct)) next.Add((r.GetGuid(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetGuid(3), r.GetString(4), r.GetBoolean(5))); }
+        // شرط‌های ترانزیشن (fieldCode/operator/value) با دادهٔ واقعی سفارش ارزیابی می‌شوند
+        (decimal Total, string? CustomerType, string? Source, int ItemCount, decimal TotalQuantity)? facts = null;
         foreach (var x in next)
         {
-            if (sourceType.EndsWith("Gateway", StringComparison.OrdinalIgnoreCase) && outcome is not null)
+            if (sourceType.EndsWith("Gateway", StringComparison.OrdinalIgnoreCase))
             {
                 using JsonDocument condition = JsonDocument.Parse(x.Condition); string? edgeOutcome = condition.RootElement.TryGetProperty("outcome", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
-                if (!string.Equals(edgeOutcome, outcome, StringComparison.OrdinalIgnoreCase) && !(x.Default && string.IsNullOrWhiteSpace(edgeOutcome))) continue;
+                string? fieldCode = condition.RootElement.TryGetProperty("fieldCode", out var fc) && fc.ValueKind == JsonValueKind.String ? fc.GetString() : null;
+                int opCode = condition.RootElement.TryGetProperty("operator", out var opEl) && opEl.ValueKind == JsonValueKind.Number && opEl.TryGetInt32(out int opV) ? opV : -1;
+                string? edgeValue = condition.RootElement.TryGetProperty("value", out var val) ? val.ToString() : null;
+                if (outcome is not null && !string.IsNullOrWhiteSpace(edgeOutcome)
+                    && !string.Equals(edgeOutcome, outcome, StringComparison.OrdinalIgnoreCase)
+                    && !(x.Default && string.IsNullOrWhiteSpace(edgeOutcome))) continue;
+                if (!string.IsNullOrWhiteSpace(fieldCode))
+                {
+                    facts ??= await LoadOrderFactsAsync(c, tr, instance, ct);
+                    if (facts is null || !EvaluateEdgeCondition(fieldCode, opCode, edgeValue, facts.Value)) continue;
+                }
+                else if (outcome is null && !string.IsNullOrWhiteSpace(edgeOutcome) && !x.Default)
+                    continue; // گیت بدون تصمیم: یالهای outcome-دار تصادفی روشن نمی‌شوند
             }
-            if (x.Type == "End")
+                    if (x.Type == "End")
             {
                 await using DbCommand end = CmdTx(c, "update barang.workflow_instances set status='Completed',current_stage='Completed',completed_at_utc=@now,updated_at_utc=@now,version=version+1 where company_id=@company and id=@id", ("now", Now), ("company", Company), ("id", instance), tr); await end.ExecuteNonQueryAsync(ct); continue;
             }
             if (x.Type == "UserTask")
             {
-                await using DbCommand ins = CmdTx(c, "insert into barang.workflow_runtime_tasks(id,company_id,workflow_instance_id,definition_node_id,node_key,position_id,status,created_at_utc,due_at_utc,version,origin_node_id,origin_node_key) values(@id,@company,@instance,@node,@key,@position,'Open',@now,@now + interval '24 hours',1,@origin,@originKey)", ("id", Guid.NewGuid()), ("company", Company), ("instance", instance), ("node", x.Id), ("key", x.Key), ("position", x.Position), ("now", Now), ("origin", fromNode), ("originKey", x.Key), tr); await ins.ExecuteNonQueryAsync(ct); await History(c, tr, instance, null, "TaskCreated", x.Key, ct); continue;
+                await using DbCommand ins = CmdTx(c, "insert into barang.workflow_runtime_tasks(id,company_id,workflow_instance_id,definition_node_id,node_key,position_id,status,created_at_utc,due_at_utc,version,origin_node_id,origin_node_key) values(@id,@company,@instance,@node,@key,@position,'Open',@now,@now + interval '24 hours',1,@origin,@originKey)", ("id", Guid.NewGuid()), ("company", Company), ("instance", instance), ("node", x.Id), ("key", x.Key), ("position", x.Position), ("now", Now), ("origin", fromNode), ("originKey", x.Key), tr); await ins.ExecuteNonQueryAsync(ct); await History(c, tr, instance, null, "TaskCreated", x.Key, ct); // اعلان تسک جدید به دارندگان اجازهٔ کارتابل
+ await notifications.PublishBusinessEventInsideTransactionAsync("workflow.task.assigned", Guid.NewGuid().ToString("N"), "workflow.task.assigned", new { instanceId = instance, nodeKey = x.Key }, "workflow.task.claim", ct); continue;
             }
             await Advance(c, tr, instance, x.Id, outcome, depth + 1, ct);
         }
