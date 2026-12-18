@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BARANG.Core.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CoreDbContext))]
-    [Migration("20261218104100_Phase4ExtendedModules")]
+    [Migration("20261218104937_Phase4ExtendedModules")]
     partial class Phase4ExtendedModules
     {
         /// <inheritdoc />
