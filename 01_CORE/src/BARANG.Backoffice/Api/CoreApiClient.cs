@@ -113,4 +113,12 @@ public sealed class CoreApiClient(HttpClient httpClient, ILogger<CoreApiClient> 
             return ApiResult<T>.Failed(ApiFailure.ContractError, "backoffice.core.invalid_response_contract");
         }
     }
+    public async Task<string?> GetStringAsync(string path, string token, Guid companyId, CancellationToken ct)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        request.Headers.Authorization = new("Bearer", token);
+        request.Headers.Add("X-Company-Id", companyId.ToString());
+        using HttpResponseMessage response = await httpClient.SendAsync(request, ct);
+        return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(ct) : null;
+    }
 }

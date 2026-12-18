@@ -1,0 +1,36 @@
+@inject ICoreApiClient Core
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime Js
+
+<button type="button" class="btn btn-sm barang-action" disabled="@Busy" @onclick="Download">
+    @if (Busy)
+    {
+        <span>…</span>
+    }
+    else
+    {
+        <span>@Label</span>
+    }
+</button>
+
+@code {
+    [Parameter] public string Path { get; set; } = "api/v1/export/orders";
+    [Parameter] public string FileName { get; set; } = "export.csv";
+    [Parameter] public string Label { get; set; } = "CSV";
+
+    private bool Busy;
+
+    private async Task Download()
+    {
+        Busy = true;
+        try
+        {
+            var user = (await Auth.GetAuthenticationStateAsync()).User;
+            if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) return;
+            string? csv = await Core.GetStringAsync(Path, token, company, default);
+            if (csv is null) return;
+            await Js.InvokeVoidAsync("barangDownloadCsv", FileName, csv);
+        }
+        finally { Busy = false; }
+    }
+}
