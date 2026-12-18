@@ -62,7 +62,7 @@ public static class ModuleCatalog
                 Item("Nav_Translations","/system/translations","lookup.manage"),
                 Item("Nav_Workflow","/workspace/workflow","workflow.read","workflow.bpms"),
                 Item("Nav_Services","/master/services","lookup.read"),
-                Item("Nav_MasterProducts","/master/products","product.read","products"),
+               
                 Item("Nav_AuditTrail","/workspace/audit","audit.read")),
         Direct("Nav_Customers","users","/manage/customers","customer.read"),
         Direct("Nav_CustomerFeedbacks","message","/workspace/feedbacks","customer.read","customer.feedback"),

@@ -93,6 +93,30 @@ public sealed class LocalizationAdministration(CoreDbContext db, TimeProvider ti
             queued++;
             if (queued >= 20000) break;
         }
+        
+                // گسترش backfill به موجودیت‌های مرجع (برچسب طرح / نوع عیب) که ترجمهٔ ناقص دارند
+                // گسترش backfill به موجودیت‌های مرجع (برچسب طرح / نوع عیب) با ترجمهٔ ناقص
+                foreach (Guid cid in companyIds)
+                {
+                    using IDisposable scope2 = companies.BeginScope(cid);
+                    await tx.ExecuteAsync(async token =>
+                    {
+                        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {cid}::text, true);", token);
+                        List<object> referenceRows = new();
+                        referenceRows.AddRange(await db.ArtworkTags.ToListAsync(token));
+                        referenceRows.AddRange(await db.DefectTypes.ToListAsync(token));
+                        foreach (object row in referenceRows)
+                        {
+                            var entry = db.Entry(row);
+                            Guid rowId = (Guid)entry.Property("Id").CurrentValue!;
+                            var names = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>((string?)entry.Property("ReferenceNames").CurrentValue ?? "{}") ?? new();
+                            if (names.Count == 0 || cultures.All(cc => names.ContainsKey(cc.Code))) continue;
+                            Hangfire.BackgroundJob.Enqueue<TranslationWorker>(w => w.TranslateReferenceEntityAsync("reference", rowId, cid, "backfill"));
+                            queued++;
+                        }
+                        return Result.Success();
+                    }, ct);
+                }
         return Result.Success(queued);
     }
 

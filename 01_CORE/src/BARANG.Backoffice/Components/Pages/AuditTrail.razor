@@ -5,6 +5,7 @@
 @inject IStringLocalizer<AppStrings> L
 @inject AuthenticationStateProvider AuthState
 @inject ICoreApiClient Core
+@inject BARANG.Backoffice.Localization.ILocaleDateService Dates
 
 <PageTitle>@L["Timeline"]</PageTitle>
 <main class="page-shell audit-page" aria-labelledby="audit-heading">
@@ -29,7 +30,7 @@
                     @foreach (JsonElement row in Rows)
                     {
                         <tr>
-                            <td dir="ltr">@Value(row, "occurredAtUtc")</td>
+                            <td dir="ltr">@FmtDate(Value(row, "occurredAtUtc"))</td>
                             <td><code>@Value(row, "action")</code></td>
                             <td>@Value(row, "actorUsername", Value(row, "actorType"))</td>
                             <td>@Value(row, "entityType")</td>
@@ -96,6 +97,14 @@
     {
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         return Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company) && user.FindFirst(AuthClaimTypes.AccessToken)?.Value is string token ? (token, company) : null;
+    }
+
+    private string FmtDate(string iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso) || iso == "—") return "—";
+        if (DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTimeOffset value))
+            return Dates.Format(value, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        return iso;
     }
 
     private static string Value(JsonElement row, string name, string fallback = "—") => row.TryGetProperty(name, out JsonElement value) && value.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined && !string.IsNullOrWhiteSpace(value.ToString()) ? value.ToString() : fallback;

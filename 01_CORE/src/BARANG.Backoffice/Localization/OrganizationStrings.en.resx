@@ -286,4 +286,4 @@
   <data name="CurrentCompanyChart"><value>Current company chart</value></data>
   <data name="CompanyAdministrationDenied"><value>You do not have valid access or permission to administer this company.</value></data>
   <data name="DisplayOrderInvalid"><value>Display order must be a whole number greater than or equal to zero.</value></data>
-</root>
+<data name="AddPosition"><value>Add position</value></data><data name="ValidationError"><value>Invalid data</value></data><data name="DuplicateCode"><value>Duplicate code</value></data><data name="LastActiveCompanyRequired"><value>Last active company cannot be removed</value></data></root>

@@ -4,47 +4,137 @@
 @inject IStringLocalizer<AppStrings> L
 @inject AuthenticationStateProvider AuthState
 @inject ICoreApiClient Core
+@inject BARANG.Backoffice.Localization.ILocaleDateService Dates
 
-<PageTitle>@L["Module_logistics"]</PageTitle>
-<div class="page-heading"><h1>@L["Module_logistics"]</h1></div>
-<section class="panel">
-    <h2>@L["Action_Release"]</h2>
-    <p>@L["Reason"]</p>
-    <div class="form-grid">
-        <label><span>@L["EntityId"]</span><input @bind="ShipmentId" /></label>
-        <label><span>@L["Wizard_Items"]</span><input @bind="OrderItemId" /></label>
-        <label><span>@L["Quantity"]</span><input type="number" @bind="Quantity" /></label>
-        <label><span>@L["Uom"]</span><input @bind="UomCode" /></label>
-        <label><span>@L["Code"]</span><input @bind="ReasonCode" /></label>
-        <label><span>@L["Reason"]</span><input @bind="ReasonText" /></label>
-        <label><span>@L["ExternalReference"]</span><input @bind="IdempotencyKey" /></label>
-    </div>
-    <div class="form-actions"><button type="button" @onclick="PostReturn">@L["Save"]</button><button type="button" @onclick="Reload">@L["Refresh"]</button></div>
-    @if (Message is not null) { <div class="@(Success ? "inline-success" : "inline-error")">@L[Message]</div> }
-    <div class="json-result" aria-live="polite">@ResultJson</div>
+<PageTitle>@L["ShipmentReturns"] · BARANG</PageTitle>
+<nav class="breadcrumbs"><span>@L["Module_logistics"]</span><span>/</span><span>@L["ShipmentReturns"]</span></nav>
+<header class="crud-header"><div><h1>@L["ShipmentReturns"]</h1><p>@L["ReturnsHint"]</p></div>
+<div><button type="button" class="btn btn-primary" @onclick="OpenAdd"><BarangIcon Name="plus" /> @L["NewReturn"]</button></div></header>
+
+<section class="crud-card">
+ <div class="crud-toolbar">
+  <label class="search-box"><BarangIcon Name="search" /><input value="@Search" @oninput="(e)=>SearchInput(e.Value?.ToString() ?? string.Empty)" placeholder="@L["SearchInReturns"]" /></label>
+  <span class="muted">@Total @L["Records"]</span>
+ </div>
+
+ @if (Loading)
+ {
+  <BarangLoadingState Text="@L["Loading"]" />
+ }
+ else if (Rows.Length == 0)
+ {
+  <CrudEmptyState />
+ }
+ else
+ {
+  <div class="data-grid-wrap"><table class="data-grid">
+   <thead><tr><th>@L["OrderNumber"]</th><th>@L["Quantity"]</th><th>@L["Uom"]</th><th>@L["Reason"]</th><th>@L["Date"]</th><th>@L["Actions"]</th></tr></thead>
+   <tbody>
+    @foreach (var r in Rows)
+    {
+     <tr>
+      <td dir="ltr">@Sv(r, "orderNumber")</td>
+      <td>@Sv(r, "quantity")</td>
+      <td dir="ltr">@Sv(r, "uomCode")</td>
+      <td><code>@Sv(r, "reasonCode")</code></td>
+      <td dir="ltr">@FmtDate(Sv(r, "recordedAtUtc"))</td>
+      <td>
+       <BarangActionMenu>
+        <BarangIconButton Icon="link" Label="@L["Shipment"]" Semantic="info" Href="/workspace/logistics" />
+       </BarangActionMenu>
+      </td>
+     </tr>
+    }
+   </tbody>
+  </table></div>
+  <div class="crud-toolbar" style="margin-top:10px;">
+   <button type="button" class="btn btn-secondary" disabled="@(Page<=1||Loading)" @onclick="Prev">@L["Previous"]</button>
+   <span>@Page</span>
+   <button type="button" class="btn btn-secondary" disabled="@(Rows.Length<PageSize||Loading)" @onclick="Next">@L["Next"]</button>
+  </div>
+ }
+ @if (Message is not null) { <div class="@(Success ? "inline-success" : "inline-error")">@L[Message]</div> }
 </section>
 
+@if (AddOpen)
+{
+ <div class="dialog-backdrop" @onclick="CloseAdd">
+  <section class="crud-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation>
+   <header><h2>@L["NewReturn"]</h2><button type="button" class="dialog-close" @onclick="CloseAdd">✕</button></header>
+   <div class="form-grid">
+    <label><span>@L["EntityId"] — Shipment GUID</span><input @bind="ShipmentId" dir="ltr" /></label>
+    <label><span>@L["Wizard_Items"] — OrderItem GUID</span><input @bind="OrderItemId" dir="ltr" /></label>
+    <label><span>@L["Quantity"]</span><input type="number" step="1" min="1" @bind="Quantity" /></label>
+    <label><span>@L["Uom"]</span><input @bind="UomCode" dir="ltr" /></label>
+    <label><span>@L["ReasonCode"]</span><input @bind="ReasonCode" dir="ltr" /></label>
+    <label><span>@L["Reason"]</span><input @bind="ReasonText" /></label>
+    <label><span>@L["IdempotencyHint"]</span><input @bind="IdempotencyKey" dir="ltr" /></label>
+   </div>
+   <div class="form-actions">
+    <button type="button" class="btn btn-primary" @onclick="PostReturn">@L["Save"]</button>
+    <button type="button" class="btn btn-secondary" @onclick="CloseAdd">@L["Cancel"]</button>
+   </div>
+  </section>
+ </div>
+}
+
 @code {
-    private string ShipmentId="", OrderItemId="", UomCode="", ReasonCode="CUSTOMER_RETURN", ReasonText="", IdempotencyKey="";
-    private decimal Quantity=1;
-    private string ResultJson="";
-    private bool Success;
+    private JsonElement[] Rows = [];
+    private bool Loading, Success, AddOpen;
     private string? Message;
+    private string Search = "";
+    private int Page = 1;
+    private const int PageSize = 20;
+    private long Total;
+    private CancellationTokenSource? SearchCancellation;
+    private int LoadGeneration;
+    private string ShipmentId = "", OrderItemId = "", UomCode = "PCS", ReasonCode = "CUSTOMER_RETURN", ReasonText = "", IdempotencyKey = "";
+    private decimal Quantity = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out _)) { Message = "LoadFailed"; return; }
+        await Load();
+    }
+
+    private async Task SearchInput(string value) { Search = value; SearchCancellation?.Cancel(); SearchCancellation = new CancellationTokenSource(); var token = SearchCancellation.Token; try { await Task.Delay(400, token); await Load(token); } catch (TaskCanceledException) { } }
+
+    private async Task Load(CancellationToken? ct = null)
+    {
+        int generation = ++LoadGeneration; Loading = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) { Loading = false; return; }
+        string path = $"api/v1/logistics/shipments/returns/list?page={Page}&pageSize={PageSize}";
+        if (Search.Trim().Length > 0) path += $"&search={Uri.EscapeDataString(Search.Trim())}";
+        var result = await Core.GetAsync(path, token, company, ct ?? default);
+        if (generation != LoadGeneration) return;
+        if (!result.IsSuccess) { Message = "LoadFailed"; Success = false; Loading = false; return; }
+        var arr = result.Value.TryGetProperty("items", out var items) ? items.EnumerateArray().ToArray() : (result.Value.ValueKind == System.Text.Json.JsonValueKind.Array ? result.Value.EnumerateArray().ToArray() : Array.Empty<JsonElement>());
+        Rows = arr; Total = result.Value.TryGetProperty("total", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.Number ? t.GetInt64() : arr.Length;
+        Message = null; Loading = false;
+    }
+
+    private Task Prev() { if (Page > 1) { Page--; return Load(); } return Task.CompletedTask; }
+    private Task Next() { Page++; return Load(); }
+    private void OpenAdd() { AddOpen = true; }
+    private void CloseAdd() { AddOpen = false; }
 
     private async Task PostReturn()
     {
-        if (string.IsNullOrWhiteSpace(IdempotencyKey)) IdempotencyKey = $"RETURN-{Guid.NewGuid():N}";
-        var r = await Send(HttpMethod.Post, $"api/v1/logistics/shipments/{ShipmentId}/returns", new { orderItemId=OrderItemId, quantity=Quantity, uomCode=UomCode, reasonCode=ReasonCode, reasonText=ReasonText, idempotencyKey=IdempotencyKey });
-        Show(r);
-        if (r.IsSuccess) ResultJson = r.Value.ToString();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) return;
+        if (!Guid.TryParse(ShipmentId.Trim(), out Guid shipmentId)) { Message = "ValidationError"; Success = false; return; }
+        var body = new { orderItemId = Guid.TryParse(OrderItemId.Trim(), out var oi) ? oi : Guid.Empty, quantity = Quantity, uomCode = string.IsNullOrWhiteSpace(UomCode) ? "PCS" : UomCode.Trim(), reasonCode = ReasonCode, reasonText = ReasonText, idempotencyKey = Guid.TryParse(IdempotencyKey.Trim(), out _) ? IdempotencyKey.Trim() : Guid.NewGuid().ToString("N") };
+        var result = await Core.SendAsync(HttpMethod.Post, $"api/v1/logistics/shipments/{shipmentId}/returns", body, token, company, default);
+        if (result.IsSuccess) { AddOpen = false; Success = true; Message = "OperationSucceeded"; Page = 1; await Load(); }
+        else { Success = false; Message = "OperationFailed"; }
     }
-    private Task Reload() => Task.CompletedTask;
-    private async Task<ApiResult<System.Text.Json.JsonElement>> Send(HttpMethod method,string path,object body)
+
+    private static string Sv(JsonElement row, string name) => row.TryGetProperty(name, out var v) && v.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined ? v.ToString() : "—";
+    private string FmtDate(string iso)
     {
-        var user=await AuthState.GetAuthenticationStateAsync();
-        var company=Guid.TryParse(user.User.FindFirst(AuthClaimTypes.CompanyId)?.Value,out var c)?c:Guid.Empty;
-        var token=user.User.FindFirst(AuthClaimTypes.AccessToken)?.Value;
-        return token is null ? ApiResult<System.Text.Json.JsonElement>.Failed(ApiFailure.Unauthorized) : await Core.SendAsync(method,path,body,token,company,default);
+        if (string.IsNullOrWhiteSpace(iso) || iso == "—") return "—";
+        return Localization.BarangIsoDate.FormatIso(iso, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     }
-    private void Show(ApiResult<System.Text.Json.JsonElement> r){Success=r.IsSuccess;Message=r.IsSuccess?"OperationSucceeded":r.Failure switch{ApiFailure.Unauthorized=>"SessionExpired",ApiFailure.Forbidden=>"Unauthorized",ApiFailure.Conflict=>"ConcurrencyConflict",ApiFailure.Validation=>"ValidationError",_=>"GenericError"};}
 }

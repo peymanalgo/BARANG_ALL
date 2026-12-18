@@ -286,4 +286,4 @@
   <data name="CurrentCompanyChart"><value>چارت شرکت جاری</value></data>
   <data name="CompanyAdministrationDenied"><value>برای مدیریت این شرکت دسترسی یا مجوز معتبر ندارید.</value></data>
   <data name="DisplayOrderInvalid"><value>ترتیب نمایش باید عدد صحیح صفر یا بزرگ‌تر باشد.</value></data>
-</root>
+<data name="AddPosition"><value>افزودن پست</value></data><data name="ValidationError"><value>داده نامعتبر است</value></data><data name="DuplicateCode"><value>کد تکراری است</value></data><data name="LastActiveCompanyRequired"><value>آخرین شرکت فعال قابل حذف نیست</value></data></root>
