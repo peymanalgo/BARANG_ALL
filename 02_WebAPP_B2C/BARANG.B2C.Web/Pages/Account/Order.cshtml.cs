@@ -53,6 +53,8 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
 
     public async Task<IActionResult> OnGetAsync(Guid id, string? error, string? paid, string? payerror)
     {
+        ViewData["CrSent"] = Request.Query["cr"].ToString()=="sent" ? "1" : "";
+        ViewData["CrError"] = Request.Query["cr"].ToString() is { Length: > 0 } v && v != "sent" ? v : "";
         Id = id;
         Error = error;
         Paid = paid;
@@ -95,6 +97,37 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
         string brand = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant() switch { "en" => "Peyrang", "ar" => "بي‌رنگ", "es" => "Peyrang", _ => "پی‌رنگ" };
         ViewData["Title"] = $"{OrderNumber ?? "—"} · {brand}";
         return Page();
+    }
+
+    // درخواست تغییر سفارش از سمت مشتری — به کارتابل «درخواست‌های تغییر» بک‌آفیس می‌رود
+    [BindProperty] public string? ChangeType { get; set; } = "SHIPPING_ADDRESS";
+    [BindProperty] public string? ChangeReason { get; set; }
+    [BindProperty] public string? ChangeRecipientName { get; set; }
+    [BindProperty] public string? ChangeRecipientPhone { get; set; }
+    [BindProperty] public string? ChangeAddressLine1 { get; set; }
+    [BindProperty] public string? ChangeCity { get; set; }
+    [BindProperty] public string? ChangeProvince { get; set; }
+    [BindProperty] public string? ChangePostalCode { get; set; }
+    [BindProperty] public string? ChangeDeliveryDate { get; set; }
+
+    public async Task<IActionResult> OnPostChangeRequestAsync(Guid id)
+    {
+        string type = ChangeType is "REQUESTED_DELIVERY_DATE" ? "REQUESTED_DELIVERY_DATE" : "SHIPPING_ADDRESS";
+        string changesJson = type == "REQUESTED_DELIVERY_DATE"
+            ? System.Text.Json.JsonSerializer.Serialize(new { requestedDeliveryDate = ChangeDeliveryDate })
+            : System.Text.Json.JsonSerializer.Serialize(new
+            {
+                recipientName = ChangeRecipientName ?? string.Empty,
+                recipientPhone = ChangeRecipientPhone,
+                countryCode = "IR",
+                province = ChangeProvince,
+                city = ChangeCity,
+                addressLine1 = ChangeAddressLine1 ?? string.Empty,
+                postalCode = ChangePostalCode
+            });
+        (bool ok, _, string? problem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{id}/change-requests",
+            new { changeType = type, reason = string.IsNullOrWhiteSpace(ChangeReason) ? "درخواست تغییر از سمت مشتری" : ChangeReason.Trim(), requestedChangesJson = changesJson });
+        return RedirectToPage(new { cr = ok ? "sent" : problem ?? "change-request-failed" });
     }
 
     public async Task<IActionResult> OnPostCancelAsync(Guid id)

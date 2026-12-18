@@ -62,6 +62,7 @@ public sealed partial class Customer
     private Customer() { }
     public Guid Id { get; private set; }
     public Guid CompanyId { get; private set; }
+    public Guid? BranchId { get; private set; }
     public string CustomerCode { get; private set; }="";
     public CustomerType CustomerType { get; private set; }
     public string DisplayName { get; private set; }="";

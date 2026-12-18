@@ -35,6 +35,7 @@ public sealed class CustomerStore(CoreDbContext db):ICustomerStore
         IQueryable<Customer> customers=db.Customers.AsNoTracking();
         if(query.CustomerType is { } type)customers=customers.Where(x=>x.CustomerType==type);
         if(query.Status is { } status)customers=customers.Where(x=>x.Status==status);
+ if(query.BranchId is { } branch)customers=customers.Where(x=>x.BranchId==branch);
         string search=query.Search?.Trim()??"";
         if(search.Length>0)
         {

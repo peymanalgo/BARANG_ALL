@@ -18,7 +18,7 @@ public sealed record ShipmentHistoryView(Guid Id,ShipmentStatus Status,DateTimeO
 public sealed record ShipmentReturnView(Guid Id,Guid ShipmentId,Guid OrderId,Guid OrderItemId,decimal Quantity,string UomCode,string ReasonCode,string ReasonText,ShipmentReturnStatus Status,Guid RecordedByUserId,DateTimeOffset RecordedAtUtc,long Version);
 public interface ICarrierService{Result<string>NormalizeTracking(string carrierCode,string trackingCode);}
 public sealed record LogisticsPackageQuery(PackageStatus? Status,Guid? OrderId,int Page=1,int PageSize=20);
-public sealed record LogisticsShipmentQuery(ShipmentStatus? Status,Guid? OrderId,int Page=1,int PageSize=20);
+public sealed record LogisticsShipmentQuery(ShipmentStatus? Status,Guid? OrderId,Guid? BranchId,int Page=1,int PageSize=20);
 public sealed record LogisticsPackageListItem(Guid Id,Guid OrderId,string OrderNumber,string PackageNumber,string PackageTypeCode,decimal WeightKg,decimal LengthCm,decimal WidthCm,decimal HeightCm,PackageStatus Status,DateTimeOffset CreatedAtUtc,long Version,int ItemsCount,decimal ItemsQuantity);
 public sealed record LogisticsShipmentListItem(Guid Id,Guid OrderId,string OrderNumber,string ShipmentNumber,string CarrierCode,string ShippingMethodCode,string? TrackingCode,ShipmentStatus Status,DateOnly? ExpectedDeliveryDate,DateTimeOffset? ShipmentDateUtc,DateTimeOffset? DeliveredAtUtc,int PackagesCount,string? LastReason,long Version);
 public sealed record LogisticsPackagePage(IReadOnlyList<LogisticsPackageListItem> Items,int Page,int PageSize,long Total);

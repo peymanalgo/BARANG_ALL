@@ -12,7 +12,11 @@ public sealed class OrganizationAdministration(IOrganizationStore store, ITransa
         Result<Company> created = Company.Create(Guid.NewGuid(), command.Code, command.DisplayName, timeProvider.GetUtcNow());
         if (created.IsFailure) return Result.Failure<CompanyView>(created.Error);
         if (await store.CompanyCodeExistsAsync(created.Value.Code, token)) return Result.Failure<CompanyView>(OrganizationErrors.DuplicateCode);
-        store.AddCompany(created.Value); return Result.Success(ToView(created.Value));
+        store.AddCompany(created.Value);
+        // قاعدهٔ کسب‌وکاری: هر شرکت تازه با یک شعبهٔ «مرکزی» متولد می‌شود تا مستأجر تازه بلافاصله قابل استفاده باشد (سفارش بدون BranchId رد می‌شود)
+        var defaultBranch = BARANG.Core.Domain.Organization.Branch.Create(Guid.NewGuid(), created.Value.Id, "HQ", "مرکزی", timeProvider.GetUtcNow());
+        if (defaultBranch.IsSuccess) store.AddBranch(defaultBranch.Value);
+        return Result.Success(ToView(created.Value));
     }, ct);
     public async Task<Result<CompanyView>> GetCompanyAsync(Guid id, CancellationToken ct) => ToResult(await store.FindCompanyAsync(id, ct), ToView);
     public async Task<Result<IReadOnlyList<CompanyView>>> ListCompaniesAsync(CancellationToken ct) => Result.Success<IReadOnlyList<CompanyView>>((await store.ListCompaniesAsync(ct)).Select(ToView).ToArray());

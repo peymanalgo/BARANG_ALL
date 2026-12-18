@@ -532,3 +532,41 @@ else
         _ => code ?? "—"
     };
 }
+@if (Model.OrderStatus is "Submitted" or "Draft")
+{
+    <section class="account-card" style="margin-top:18px;max-width:640px;margin-inline:auto;">
+        <h2 style="font-size:16px;margin-bottom:10px;">@CRChange("درخواست تغییر سفارش", "Request order change", "طلب تغيير الطلب", "Solicitud de cambio")</h2>
+        @if (ViewData["CrSent"] as string == "1")
+        {
+            <p style="color:#4d7c0f;">@CRChange("درخواست شما ثبت شد و پس از بررسی به شما اطلاع داده می‌شود.", "Your request was submitted; you will be notified after review.", "تم إرسال طلبك وسيتم إشعارك بعد المراجعة.", "Su solicitud fue enviada; se le notificará tras la revisión.")</p>
+        }
+        else if (!string.IsNullOrEmpty(ViewData["CrError"] as string))
+        {
+            <p style="color:#b42318;">@CRChange("ثبت درخواست ناموفق بود", "Submitting the request failed", "فشل إرسال الطلب", "Error al enviar la solicitud") (@ViewData["CrError"])</p>
+        }
+        <form method="post" asp-page-handler="ChangeRequest" style="display:grid;gap:10px;">
+            <label style="display:grid;gap:4px;"><span>@CRChange("نوع درخواست", "Request type", "نوع الطلب", "Tipo")</span>
+                <select asp-for="ChangeType" style="padding:8px;border:1px solid #d5d9e2;border-radius:8px;">
+                    <option value="SHIPPING_ADDRESS">@CRChange("تغییر نشانی تحویل", "Change delivery address", "تغيير عنوان التسليم", "Cambiar dirección")</option>
+                    <option value="REQUESTED_DELIVERY_DATE">@CRChange("تغییر تاریخ تحویل", "Change delivery date", "تغيير تاريخ التسليم", "Cambiar fecha")</option>
+                </select>
+            </label>
+            <input asp-for="ChangeRecipientName" placeholder="@CRChange("نام گیرنده", "Recipient name", "اسم المستلم", "Nombre")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeRecipientPhone" placeholder="@CRChange("تلفن گیرنده", "Recipient phone", "هاتف المستلم", "Teléfono")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeProvince" placeholder="@CRChange("استان", "Province", "الاستان", "Provincia")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeCity" placeholder="@CRChange("شهر", "City", "المدينة", "Ciudad")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeAddressLine1" placeholder="@CRChange("نشانی", "Address", "العنوان", "Dirección")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangePostalCode" placeholder="@CRChange("کد پستی", "Postal code", "الرمز البريدي", "Código postal")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeDeliveryDate" type="date" placeholder="@CRChange("تاریخ تحویل جدید", "New delivery date", "تاريخ التسليم الجديد", "Nueva fecha")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <input asp-for="ChangeReason" placeholder="@CRChange("دلیل تغییر (اختیاری)", "Reason (optional)", "السبب (اختياري)", "Motivo (opcional)")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <button type="submit" style="justify-self:start;padding:9px 18px;border-radius:9px;background:#2f38ff;color:#fff;border:0;">@CRChange("ارسال درخواست", "Send request", "إرسال الطلب", "Enviar solicitud")</button>
+        </form>
+    </section>
+}
+@functions {
+    private static string CRChange(string fa, string en, string ar, string es)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+        return culture switch { "en" => en, "ar" => ar, "es" => es, _ => fa };
+    }
+}
