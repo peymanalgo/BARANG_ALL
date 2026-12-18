@@ -13,7 +13,20 @@ public static class ManagementDashboardEndpoints
 {
     public static IEndpointRouteBuilder MapManagementDashboardEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/v1/management/dashboard", GetAsync).RequireAuthorization();
+        endpoints.MapGet("/api/v1/management/receivables-aging", async (CoreDbContext db, ICompanyContext company, CancellationToken ct) =>
+    {
+        Guid companyId = company.RequireCompanyId();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var rows = await (from invoice in db.Invoices.AsNoTracking()
+            join snapshot in db.InvoiceSnapshots.AsNoTracking() on new { invoice.CompanyId, InvoiceId = invoice.Id } equals new { snapshot.CompanyId, snapshot.InvoiceId }
+            where invoice.CompanyId == companyId && snapshot.CompanyId == companyId && invoice.InvoiceType == InvoiceType.Invoice
+            select new { invoice.IssuedAtUtc, snapshot.FinalTotal }).ToListAsync(ct);
+        int ageDays(DateTimeOffset issued) => (int)((now.UtcDateTime - issued.UtcDateTime).TotalDays);
+        var buckets = rows.GroupBy(r => ageDays(r.IssuedAtUtc) <= 30 ? "0-30" : ageDays(r.IssuedAtUtc) <= 60 ? "31-60" : ageDays(r.IssuedAtUtc) <= 90 ? "61-90" : "90+")
+            .Select(g => new { Bucket = g.Key, Total = g.Sum(x => x.FinalTotal) }).ToList();
+        return Results.Ok(buckets.OrderBy(x => x.Bucket).Select(x => new { bucket = x.Bucket, total = x.Total }));
+    }).RequireAuthorization(SecurityPermissions.FinanceRead);
+    endpoints.MapGet("/api/v1/management/dashboard", GetAsync).RequireAuthorization();
         return endpoints;
     }
 
@@ -101,10 +114,17 @@ public static class ManagementDashboardEndpoints
         var issued = await (from invoice in db.Invoices.AsNoTracking()
             join snapshot in db.InvoiceSnapshots.AsNoTracking() on new { invoice.CompanyId, InvoiceId = invoice.Id } equals new { snapshot.CompanyId, snapshot.InvoiceId }
             where invoice.CompanyId == companyId && snapshot.CompanyId == companyId
+            where invoice.CompanyId == companyId && snapshot.CompanyId == companyId
+            where invoice.InvoiceType == InvoiceType.Invoice
+            group snapshot by snapshot.CurrencyCode into g select new { Currency = g.Key, Total = g.Sum(x => x.FinalTotal) }).ToListAsync(ct);
+        var creditNotes = await (from invoice in db.Invoices.AsNoTracking()
+            join snapshot in db.InvoiceSnapshots.AsNoTracking() on new { invoice.CompanyId, InvoiceId = invoice.Id } equals new { snapshot.CompanyId, snapshot.InvoiceId }
+            where invoice.CompanyId == companyId && snapshot.CompanyId == companyId
+            where invoice.InvoiceType == InvoiceType.CreditNote
             group snapshot by snapshot.CurrencyCode into g select new { Currency = g.Key, Total = g.Sum(x => x.FinalTotal) }).ToListAsync(ct);
         var paid = await db.Payments.AsNoTracking().Where(x => x.CompanyId == companyId).GroupBy(x => new { x.CurrencyCode, x.RecordType })
             .Select(g => new { g.Key.CurrencyCode, g.Key.RecordType, Total = g.Sum(x => x.Amount) }).ToListAsync(ct);
-        return issued.Select(x => new DashboardReceivableView(x.Currency, x.Total - paid.Where(p => p.CurrencyCode == x.Currency).Sum(p => p.RecordType == PaymentRecordType.Payment ? p.Total : -p.Total))).ToArray();
+        return issued.Select(x => new DashboardReceivableView(x.Currency, x.Total - creditNotes.Where(cn => cn.Currency == x.Currency).Sum(cn => cn.Total) - paid.Where(p => p.CurrencyCode == x.Currency).Sum(p => p.RecordType == PaymentRecordType.Payment ? p.Total : -p.Total))).ToArray();
     }
 
     // فروش دوره: جمع FinalTotal اسنپ‌شات‌های نهایی سفارش‌های ثبت‌شده در بازه (بدون لغوشده‌ها)

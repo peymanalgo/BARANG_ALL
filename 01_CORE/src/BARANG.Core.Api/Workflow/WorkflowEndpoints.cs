@@ -45,21 +45,8 @@ public static class WorkflowEndpoints
   r.MapPost("/definition/runtime/saved-filters",async(SaveCartableFilterCommand c, ICartableSavedFilterAdministration s,CancellationToken ct)=>Map(await s.CreateAsync(c,ct),true)).RequireAuthorization(SecurityPermissions.WorkflowRead);
   r.MapPut("/definition/runtime/saved-filters/{id:guid}",async(Guid id,UpdateCartableFilterCommand c, ICartableSavedFilterAdministration s,CancellationToken ct)=>Map(await s.UpdateAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
   r.MapDelete("/definition/runtime/saved-filters/{id:guid}",async(Guid id,long version,ICartableSavedFilterAdministration s,CancellationToken ct)=>Map(await s.DeleteAsync(id,version,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
-  r.MapPost("/orders/{orderId:guid}",async(Guid orderId,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.StartAsync(new(orderId),ct),true)).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapGet("/{id:guid}",async(Guid id,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.GetAsync(id,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
-  r.MapGet("/{id:guid}/history",async(Guid id,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.HistoryAsync(id,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
-  r.MapPost("/{id:guid}/suspend",async(Guid id,WorkflowReasonCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.SuspendAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapPost("/{id:guid}/resume",async(Guid id,WorkflowVersionCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.ResumeAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapPost("/{id:guid}/cancel",async(Guid id,WorkflowReasonCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.CancelAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapGet("/tasks/mine",async(HumanTaskStatus?status,int?page,int?pageSize,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.MyTasksAsync(status,page??1,pageSize??20,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
-  r.MapGet("/tasks/roles",async(WorkflowStage?stage,HumanTaskStatus?status,int?page,int?pageSize,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.RoleTasksAsync(stage,status,page??1,pageSize??20,ct))).RequireAuthorization(SecurityPermissions.WorkflowRead);
-  r.MapPost("/tasks/{id:guid}/claim",async(Guid id,WorkflowVersionCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.ClaimAsync(id,c.Version,ct))).RequireAuthorization(SecurityPermissions.WorkflowTaskClaim);
-  r.MapPost("/tasks/{id:guid}/release",async(Guid id,WorkflowVersionCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.ReleaseAsync(id,c.Version,ct))).RequireAuthorization(SecurityPermissions.WorkflowTaskClaim);
-  r.MapPost("/tasks/{id:guid}/complete",async(Guid id,CompleteWorkflowTaskCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.CompleteAsync(id,c,ct))).RequireAuthorization(SecurityPermissions.WorkflowTaskComplete);
-  r.MapPut("/sla",async(UpsertSlaCommand c,IWorkflowAdministration s,CancellationToken ct)=>Map(await s.UpsertSlaAsync(c,ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapPost("/escalations/process",async(IWorkflowAdministration s,CancellationToken ct)=>Map(await s.EscalateOverdueAsync(ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  r.MapPost("/reconcile",async(IWorkflowAdministration s,CancellationToken ct)=>Map(await s.ReconcileAsync(ct))).RequireAuthorization(SecurityPermissions.WorkflowManage);
-  // ── BPMS professionalization: monitoring, instances, timeline, version management ──
+  // endpointهای موتور قدیمی (human_tasks/Elsa استاب) حذف شدند — مسیر فعال /definition/runtime/* است
+  // ── BPMS professionalization: monitoring, instances, timeline, version management ──// ── BPMS professionalization: monitoring, instances, timeline, version management ──
   r.MapGet("/monitoring/summary",async(IWorkflowBpmsQueries s,CancellationToken ct)=>Map(await s.MonitoringSummaryAsync(ct))).RequireAuthorization(SecurityPermissions.WorkflowMonitor);
   r.MapGet("/instances",async(string?status,int?page,int?pageSize,IWorkflowBpmsQueries s,CancellationToken ct)=>Map(await s.InstancesAsync(status,page??1,pageSize??20,ct))).RequireAuthorization(SecurityPermissions.WorkflowMonitor);
   r.MapGet("/instances/{id:guid}/timeline",async(Guid id,IWorkflowBpmsQueries s,CancellationToken ct)=>Map(await s.InstanceTimelineAsync(id,ct))).RequireAuthorization(SecurityPermissions.WorkflowMonitor);

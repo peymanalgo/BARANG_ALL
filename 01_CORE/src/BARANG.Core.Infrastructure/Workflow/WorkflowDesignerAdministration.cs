@@ -213,7 +213,65 @@ public sealed class WorkflowDesignerAdministration(CoreDbContext db, ICompanyCon
     private async Task<object?> ReadVersion(DbConnection c, Guid definition, Guid id, CancellationToken ct) { await using DbCommand v = Cmd(c, "select version_number,status,created_at_utc,version from barang.workflow_definition_versions where company_id=@company and definition_id=@definition and id=@id", ("company", Company), ("definition", definition), ("id", id)); await using DbDataReader r = await v.ExecuteReaderAsync(ct); if (!await r.ReadAsync(ct)) return null; int number = r.GetInt32(0); string status = r.GetString(1); DateTimeOffset created = r.GetFieldValue<DateTimeOffset>(2); long version = r.GetInt64(3); await r.DisposeAsync(); List<object> nodes = []; await using DbCommand n = Cmd(c, "select id,node_key,type,title_json,description_json,position_id,x,y,version from barang.workflow_definition_nodes where company_id=@company and definition_version_id=@version order by y,x,node_key", ("company", Company), ("version", id)); await using DbDataReader nr = await n.ExecuteReaderAsync(ct); while (await nr.ReadAsync(ct)) { using JsonDocument title = JsonDocument.Parse(nr.GetString(3)); using JsonDocument desc = JsonDocument.Parse(nr.GetString(4)); nodes.Add(new { id = nr.GetGuid(0), key = nr.GetString(1), type = nr.GetString(2), title = title.RootElement.Clone(), description = desc.RootElement.Clone(), positionId = nr.IsDBNull(5) ? (Guid?)null : nr.GetGuid(5), x = nr.GetDecimal(6), y = nr.GetDecimal(7), version = nr.GetInt64(8) }); } await nr.DisposeAsync(); List<object> transitions = []; await using DbCommand t = Cmd(c, "select tr.id,f.node_key,to_node.node_key,condition_json,is_default,sort_order,tr.version from barang.workflow_definition_transitions tr join barang.workflow_definition_nodes f on f.id=tr.from_node_id join barang.workflow_definition_nodes to_node on to_node.id=tr.to_node_id where tr.company_id=@company and tr.definition_version_id=@version order by sort_order,tr.id", ("company", Company), ("version", id)); await using DbDataReader tr = await t.ExecuteReaderAsync(ct); while (await tr.ReadAsync(ct)) { using JsonDocument condition = JsonDocument.Parse(tr.GetString(3)); JsonElement cnd = condition.RootElement; JsonElement? op = cnd.TryGetProperty("operator", out var opValue) ? opValue.Clone() : null; JsonElement? title = cnd.TryGetProperty("title", out var titleValue) ? titleValue.Clone() : null; transitions.Add(new { id = tr.GetGuid(0), fromKey = tr.GetString(1), toKey = tr.GetString(2), fieldCode = StringValue(cnd, "fieldCode"), @operator = op, value = StringValue(cnd, "value"), isDefault = tr.GetBoolean(4), sortOrder = tr.GetInt32(5), outcomeCode = StringValue(cnd, "outcome"), sourceAnchor = StringValue(cnd, "sourceAnchor") ?? "Auto", targetAnchor = StringValue(cnd, "targetAnchor") ?? "Auto", title, version = tr.GetInt64(6) }); } return new { id, number, status, createdAtUtc = created, isReadOnly = status != "Draft", nodes, transitions, version }; }
     private static string? StringValue(JsonElement x, string p) => x.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static string TypeName(int type) => type switch { 0 => "Start", 1 => "End", 2 => "UserTask", 3 => "ExclusiveGateway", 4 => "ParallelGateway", _ => "UserTask" };
-    private static List<object> Validate(WorkflowGraphCommand c) { List<object> errors = []; if (c.Nodes.Count(x => x.Type == 0) != 1) errors.Add(new { nodeKey = "", messageKey = "ExactlyOneStart" }); if (!c.Nodes.Any(x => x.Type == 1)) errors.Add(new { nodeKey = "", messageKey = "AtLeastOneEnd" }); HashSet<string> keys = new(StringComparer.OrdinalIgnoreCase); foreach (WorkflowGraphNode n in c.Nodes) { if (!keys.Add(n.Key.Trim())) errors.Add(new { nodeKey = n.Key, messageKey = "DuplicateNodeKey" }); if (n.Type == 2 && n.PositionId is null && !n.Key.Contains("InventoryIssue", StringComparison.OrdinalIgnoreCase)) errors.Add(new { nodeKey = n.Key, messageKey = "TaskPositionRequired" }); } foreach (WorkflowGraphTransition e in c.Transitions) if (!keys.Contains(e.FromKey) || !keys.Contains(e.ToKey)) errors.Add(new { nodeKey = e.FromKey, messageKey = "DanglingTransition" }); return errors; }
+    private static List<object> Validate(WorkflowGraphCommand c)
+    {
+        // اعتبارسنجی کامل گراف سمت سرور — هم‌ارز چک‌های دیزاینر (publish گراف شکسته مسدود است)
+        List<object> errors = [];
+        if (c.Nodes.Count(x => x.Type == 0) != 1) errors.Add(new { nodeKey = "", messageKey = "ExactlyOneStart" });
+        if (!c.Nodes.Any(x => x.Type == 1)) errors.Add(new { nodeKey = "", messageKey = "AtLeastOneEnd" });
+        HashSet<string> keys = new(StringComparer.OrdinalIgnoreCase);
+        foreach (WorkflowGraphNode n in c.Nodes)
+        {
+            if (!keys.Add(n.Key.Trim())) errors.Add(new { nodeKey = n.Key, messageKey = "DuplicateNodeKey" });
+            if (n.Type == 2 && n.PositionId is null && !n.Key.Contains("InventoryIssue", StringComparison.OrdinalIgnoreCase)) errors.Add(new { nodeKey = n.Key, messageKey = "TaskPositionRequired" });
+        }
+        foreach (WorkflowGraphTransition e in c.Transitions) if (!keys.Contains(e.FromKey) || !keys.Contains(e.ToKey)) errors.Add(new { nodeKey = e.FromKey, messageKey = "DanglingTransition" });
+        foreach (WorkflowGraphNode n in c.Nodes)
+        {
+            int incoming = c.Transitions.Count(x => keys.Contains(x.FromKey) && string.Equals(x.ToKey, n.Key, StringComparison.OrdinalIgnoreCase));
+            int outgoing = c.Transitions.Count(x => keys.Contains(x.ToKey) && string.Equals(x.FromKey, n.Key, StringComparison.OrdinalIgnoreCase));
+            if (n.Type == 0 && incoming > 0) errors.Add(new { nodeKey = n.Key, messageKey = "StartHasIncoming" });
+            if (n.Type == 0 && outgoing == 0) errors.Add(new { nodeKey = n.Key, messageKey = "StartNeedsOutgoing" });
+            if (n.Type == 1 && outgoing > 0) errors.Add(new { nodeKey = n.Key, messageKey = "EndHasOutgoing" });
+            if (n.Type != 0 && n.Type != 1 && outgoing == 0) errors.Add(new { nodeKey = n.Key, messageKey = "NodeNeedsOutgoing" });
+            if (n.Type == 3)
+            {
+                var edges = c.Transitions.Where(x => string.Equals(x.FromKey, n.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (edges.All(x => !x.IsDefault)) errors.Add(new { nodeKey = n.Key, messageKey = "ExclusiveNeedsDefault" });
+                if (edges.Count(x => x.IsDefault) > 1) errors.Add(new { nodeKey = n.Key, messageKey = "OnlyOneDefault" });
+            }
+            if (n.Type == 4)
+            {
+                int inEdges = c.Transitions.Count(x => string.Equals(x.ToKey, n.Key, StringComparison.OrdinalIgnoreCase));
+                int outEdges = outgoing;
+                if (outEdges > 0 && outEdges < 2) errors.Add(new { nodeKey = n.Key, messageKey = "ParallelSplitNeedsBranches" });
+                if (inEdges > 0 && inEdges < 2) errors.Add(new { nodeKey = n.Key, messageKey = "ParallelJoinNeedsBranches" });
+                if (inEdges >= 2 && outEdges > 1) errors.Add(new { nodeKey = n.Key, messageKey = "ParallelJoinOneOutgoing" });
+            }
+        }
+        // cycle: DFS روی یالهای معتبر
+        {
+            Dictionary<string, List<string>> graph = new(StringComparer.OrdinalIgnoreCase);
+            foreach (WorkflowGraphTransition e in c.Transitions)
+            {
+                if (!keys.Contains(e.FromKey) || !keys.Contains(e.ToKey)) continue;
+                if (!graph.TryGetValue(e.FromKey, out List<string>? list)) graph[e.FromKey] = list = [];
+                list.Add(e.ToKey);
+            }
+            HashSet<string> visited = [], stack = [];
+            bool Dfs(string key)
+            {
+                if (stack.Contains(key)) return true;
+                if (visited.Contains(key)) return false;
+                visited.Add(key); stack.Add(key);
+                if (graph.TryGetValue(key, out List<string>? next)) foreach (string n in next) if (Dfs(n)) return true;
+                stack.Remove(key);
+                return false;
+            }
+            foreach (string key in keys) if (Dfs(key)) { errors.Add(new { nodeKey = key, messageKey = "CyclesNotSupported" }); break; }
+        }
+        return errors;
+    }
     private async Task SetCompany(DbConnection c, CancellationToken ct) { await using DbCommand q = c.CreateCommand(); q.CommandText = "select set_config('barang.company_id',cast(@company as text),false)"; DbParameter p = q.CreateParameter(); p.ParameterName = "company"; p.Value = Company; q.Parameters.Add(p); await q.ExecuteScalarAsync(ct); }
     private static DbCommand Cmd(DbConnection c, string sql, params (string Name, object? Value)[] values) { DbCommand q = c.CreateCommand(); q.CommandText = sql; foreach (var (name, value) in values) { DbParameter p = q.CreateParameter(); p.ParameterName = name; p.Value = value ?? DBNull.Value; q.Parameters.Add(p); } return q; }
     private static DbCommand CmdTx(DbConnection c, string sql, params object[] values)
