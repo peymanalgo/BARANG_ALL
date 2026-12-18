@@ -1,6 +1,7 @@
 @page "/workspace/change-requests"
 @rendermode InteractiveServer
 @attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@using System.Text.Json
 @inject IStringLocalizer<AppStrings> L
 @inject ICoreApiClient Core
 @inject AuthenticationStateProvider Auth
@@ -11,25 +12,49 @@
 
 @if (Loading)
 {
-    <div class="crud-card"><p>@L["Loading"]</p></div>
+    <BarangLoadingState Text="@L["Loading"]" />
 }
 else if (Rows.Count == 0)
 {
-    <section class="crud-card"><p>@L["ChangeRequestsEmpty"]</p></section>
+    <section class="crud-card"><CrudEmptyState /></section>
 }
 else
 {
     <section class="crud-card" style="overflow-x:auto;">
-        <table class="grid">
-            <thead><tr><th>@L["OrderNumber"]</th><th>@L["Type"]</th><th>@L["Description"]</th><th>@L["ChangeRequestsJson"]</th><th style="min-width:280px;">@L["Operations"]</th></tr></thead>
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th>@L["OrderNumber"]</th>
+                    <th>@L["ChangeRequestsType"]</th>
+                    <th>@L["Reason"]</th>
+                    <th>@L["ChangeRequestsDetails"]</th>
+                    <th style="min-width:330px;">@L["Operations"]</th>
+                </tr>
+            </thead>
             <tbody>
             @foreach (Row r in Rows)
             {
                 <tr>
-                    <td><a href="/orders/@r.OrderId/360">@r.OrderId.ToString("N")[..8]</a></td>
-                    <td>@r.ChangeType</td>
+                    <td><a href="/orders/@r.OrderId/360">@r.OrderNumber</a></td>
+                    <td>@TypeLabel(r.ChangeType)</td>
                     <td>@r.Reason</td>
-                    <td><code style="font-size:11px;direction:ltr;display:inline-block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@r.RequestedChangesJson</code></td>
+                    <td>
+                        @if (r.ParsedChanges is not null && r.ParsedChanges.Count > 0)
+                        {
+                            <table class="data-grid" style="min-width:320px;">
+                                <tbody>
+                                @foreach (var pair in r.ParsedChanges)
+                                {
+                                    <tr><td dir="ltr" style="font-weight:600;">@FieldLabel(pair.Key)</td><td dir="auto">@pair.Value</td></tr>
+                                }
+                                </tbody>
+                            </table>
+                        }
+                        else
+                        {
+                            <span class="muted">@L["ChangeRequestsNone"]</span>
+                        }
+                    </td>
                     <td>
                         @if (r.Busy)
                         {
@@ -37,9 +62,11 @@ else
                         }
                         else
                         {
-                            <button class="btn btn-sm barang-accent" @onclick="() => Decide(r, true)">@L["Approve"]</button>
-                            <button class="btn btn-sm" @onclick="() => Decide(r, false)">@L["Reject"]</button>
-                            <input type="text" class="input" placeholder="@L["ResolutionReason"]" @bind="r.ReasonText" style="max-width:200px;" />
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary btn-sm" @onclick="() => Decide(r, true)"><BarangIcon Name="check" /> @L["Approve"]</button>
+                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => Decide(r, false)"><BarangIcon Name="close" /> @L["Reject"]</button>
+                                <input type="text" class="input" placeholder="@L["ResolutionReason"]" @bind="r.ReasonText" style="max-width:190px;" />
+                            </div>
                         }
                     </td>
                 </tr>
@@ -48,20 +75,36 @@ else
         </table>
         @if (Message is not null)
         {
-            <p class="inline-error" role="alert">@Message</p>
+            <div class="@(Success ? "inline-success" : "inline-error")" role="alert">@Message</div>
         }
     </section>
 }
 
 @code {
     private bool Loading = true;
+    private bool Success;
     private string? Message;
-    private sealed record Row(Guid Id, Guid OrderId, string ChangeType, string Reason, string RequestedChangesJson, long Version)
+    private sealed record Row(Guid Id, Guid OrderId, string OrderNumber, string ChangeType, string Reason, Dictionary<string, string> ParsedChanges, long Version)
     {
         public bool Busy { get; set; }
         public string? ReasonText { get; set; }
     }
     private List<Row> Rows = [];
+
+    private static readonly Dictionary<string, string> TypeLabels = new(StringComparer.Ordinal)
+    {
+        ["SHIPPING_ADDRESS"] = "تغییر نشانی تحویل",
+        ["CUSTOMER_REFERENCE"] = "تغییر مرجع مشتری",
+        ["ITEM_SPECIFICATION"] = "تغییر مشخصات قلم",
+        ["PRINT_SPECIFICATION"] = "تغییر مشخصات چاپ",
+        ["REQUESTED_DELIVERY_DATE"] = "تغییر تاریخ تحویل درخواستی",
+    };
+    private static readonly Dictionary<string, string> FieldLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["recipientName"] = "نام گیرنده", ["recipientPhone"] = "تلفن گیرنده", ["countryCode"] = "کشور",
+        ["province"] = "استان", ["city"] = "شهر", ["district"] = "منطقه", ["addressLine1"] = "نشانی",
+        ["addressLine2"] = "نشانی (۲)", ["postalCode"] = "کد پستی", ["requestedDeliveryDate"] = "تاریخ تحویل درخواستی",
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -69,26 +112,43 @@ else
         if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) { Loading = false; return; }
         var result = await Core.GetAsync("api/v1/orders/change-requests/pending", token, company, default);
         if (!result.IsSuccess) { Message = L["ReferenceLoadFailed"].Value; Loading = false; return; }
-        var arr = result.Value.ValueKind == JsonValueKind.Array ? result.Value.EnumerateArray() : (result.Value.TryGetProperty("items", out var it) ? it.EnumerateArray() : Enumerable.Empty<JsonElement>());
+        var arr = result.Value.ValueKind == JsonValueKind.Array ? result.Value.EnumerateArray().ToArray() : (result.Value.TryGetProperty("items", out var it) ? it.EnumerateArray().ToArray() : Array.Empty<JsonElement>());
         Rows = arr.Select(x => new Row(
             x.GetProperty("id").GetGuid(),
             x.GetProperty("orderId").GetGuid(),
+            OrderShort(x.GetProperty("orderId").GetGuid()),
             x.GetProperty("changeType").GetString() ?? "",
             x.GetProperty("reason").GetString() ?? "",
-            x.GetProperty("requestedChangesJson").GetString() ?? "{}",
+            ParseChanges(x.GetProperty("requestedChangesJson").GetString() ?? "{}"),
             x.GetProperty("version").GetInt64())).ToList();
         Loading = false;
     }
+
+    private static string OrderShort(Guid orderId) => orderId.ToString("N")[..8];
+
+    private static Dictionary<string, string> ParseChanges(string json)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(json == "{}" ? "{}" : json);
+            return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.ToString());
+        }
+        catch (JsonException) { return new Dictionary<string, string>(); }
+    }
+
+    private string TypeLabel(string type) => TypeLabels.TryGetValue(type, out string? label) ? label : type;
+    private string FieldLabel(string field) => FieldLabels.TryGetValue(field, out string? label) ? label : field;
 
     private async Task Decide(Row r, bool approve)
     {
         var user = (await Auth.GetAuthenticationStateAsync()).User;
         if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) return;
-        r.Busy = true; Message = null;
-        var body = new { approve, resolutionReason = string.IsNullOrWhiteSpace(r.ReasonText) ? (approve ? "approved" : "rejected") : r.ReasonText, version = r.Version };
+        r.Busy = true; Message = null; Success = false;
+        string reason = string.IsNullOrWhiteSpace(r.ReasonText) ? (approve ? "approved" : "rejected") : r.ReasonText.Trim();
+        var body = new { approve, resolutionReason = reason, version = r.Version };
         var result = await Core.SendAsync(System.Net.Http.HttpMethod.Post, $"api/v1/orders/change-requests/{r.Id:N}/decision", body, token, company, default);
         r.Busy = false;
-        if (result.IsSuccess) Rows.Remove(r);
-        else Message = L["OperationFailed"].Value;
+        if (result.IsSuccess) { Rows.Remove(r); Success = true; Message = L["OperationSucceeded"].Value; }
+        else { Success = false; Message = L["OperationFailed"].Value; }
     }
 }

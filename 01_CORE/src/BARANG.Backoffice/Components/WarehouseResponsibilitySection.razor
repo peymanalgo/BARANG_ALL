@@ -6,6 +6,12 @@
  <header class="section-header"><h2>@T("مسئولان انبار","مسؤولو المستودع","Warehouse responsible users")</h2></header>
  <div class="crud-toolbar">
   <label class="search-box" style="min-width:280px;">
+  <div class="crud-toolbar" style="margin-top:12px;">
+   <input @bind="NewUserName" placeholder="@T("نام کاربری مسئول","اسم المستخدم المسؤول","Responsible username")" style="min-width:220px;" />
+   <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
+   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
+  </div>
+ }
    <BarangIcon Name="database" />
    <select value="@WarehouseId" @onchange="(e)=>WarehouseChanged(e.Value?.ToString() ?? string.Empty)">
     <option value="">@T("انتخاب انبار…","اختر المستودع…","Choose warehouse…")</option>
@@ -38,12 +44,6 @@
     </tbody>
    </table></div>
   }
-  <div class="crud-toolbar" style="margin-top:12px;">
-   <input @bind="NewUserName" placeholder="@T("نام کاربری مسئول","اسم المستخدم المسؤول","Responsible username")" style="min-width:220px;" />
-   <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
-   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
-  </div>
- }
  @if(Message is not null){<div class="@(Success?"inline-success":"inline-error")">@Message</div>}
 </section>
 @code {

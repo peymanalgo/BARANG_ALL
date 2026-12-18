@@ -25,7 +25,7 @@
             {
                 @if (group.Route is not null)
                 {
-                    <NavLink class="nav-item" href="@group.Route" @onclick="CloseNavigationFromClick"><BarangIcon Name="@group.Icon" /><b>@N[group.LabelKey]</b></NavLink>
+                    <NavLink class="nav-item" href="@group.Route" Match="NavLinkMatch.All" @onclick="CloseNavigationFromClick"><BarangIcon Name="@group.Icon" /><b>@N[group.LabelKey]</b></NavLink>
                 }
                 else
                 {
@@ -128,9 +128,26 @@
         Navigation.LocationChanged += HandleLocationChanged;
     }
 
-    private bool IsItemActive(BackofficeNavigationItem item) => item.Children is not null ? item.Children.Any(IsItemActive) : CurrentPath.Equals(item.Route, StringComparison.OrdinalIgnoreCase) || (item.Route != "/" && CurrentPath.StartsWith(item.Route + "/", StringComparison.OrdinalIgnoreCase));
+    private bool IsItemActive(BackofficeNavigationItem item)
+    {
+        if (item.Children is not null) return item.Children.Any(IsItemActive);
+        if (CurrentPath.Equals(item.Route, StringComparison.OrdinalIgnoreCase)) return true;
+        if (item.Route == "/" || !CurrentPath.StartsWith(item.Route + "/", StringComparison.OrdinalIgnoreCase)) return false;
+        // اگر مسیر فعلی با چند آیتم prefix-match شود، فقط طولانی‌ترین (دقیق‌ترین) فعال است
+        int len = item.Route.Length;
+        bool longerExists = AllRoutes.Any(r => r != item.Route && CurrentPath.StartsWith(r + "/", StringComparison.OrdinalIgnoreCase) && CurrentPath.StartsWith(item.Route + "/", StringComparison.OrdinalIgnoreCase) && r.Length > len && r.StartsWith(item.Route, StringComparison.OrdinalIgnoreCase));
+        return !longerExists;
+    }
+    private string[] AllRoutes =>
+        ModuleCatalog.Navigation.SelectMany(g => (g.Route is not null ? new[] { g.Route } : Array.Empty<string>()).Concat(g.Items.Select(i => i.Route))).ToArray();
+
     private bool IsGroupActive(BackofficeNavigationGroup group) => group.Route is not null
-        ? CurrentPath.Equals(group.Route, StringComparison.OrdinalIgnoreCase) || CurrentPath.StartsWith(group.Route + "/", StringComparison.OrdinalIgnoreCase)
+        ? CurrentPath.Equals(group.Route, StringComparison.OrdinalIgnoreCase)
+          || (CurrentPath.StartsWith(group.Route + "/", StringComparison.OrdinalIgnoreCase)
+              && !AllRoutes.Any(r => r != group.Route
+                  && CurrentPath.StartsWith(r + "/", StringComparison.OrdinalIgnoreCase)
+                  && r.StartsWith(group.Route, StringComparison.OrdinalIgnoreCase)
+                  && r.Length > group.Route.Length))
         : group.Items.Any(IsItemActive);
     private void ToggleNavigationFromClick(MouseEventArgs _) => NavigationOpen = !NavigationOpen;
     private void CloseNavigation() => NavigationOpen = false;
