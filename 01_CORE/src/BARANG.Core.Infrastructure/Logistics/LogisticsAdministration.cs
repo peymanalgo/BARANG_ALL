@@ -20,19 +20,18 @@ public sealed class LogisticsAdministration(CoreDbContext db,ITransactionExecuto
   // فهرست مرجوعی‌های مرسوله (استاندارد گرید): جستجو در شماره سفارش/مرسوله و دلیل
  public async Task<Result<ShipmentReturnPage>> ListReturnsAsync(string? search,int page,int pageSize,CancellationToken t)
  {
-  int p=Math.Max(1,page), size=Math.Clamp(pageSize<=0?20:pageSize,1,100);
+  int p=Math.Max(1,page),size=Math.Clamp(pageSize<=0?20:pageSize,1,100);
   var query=db.Set<Domain.Logistics.ShipmentReturn>().AsNoTracking().Where(x=>x.CompanyId==Company);
   if(!string.IsNullOrWhiteSpace(search))
   {
-   var term=search.Trim();
-   var matchedOrders=db.Orders.AsNoTracking().Where(o=>o.CompanyId==Company&&o.OrderNumber!=null&&o.OrderNumber.Contains(term)).Select(o=>(Guid?)o.Id);
-   query=query.Where(x=>EF.Functions.ILike(x.ReasonCode,"%"+term+"%")||(x.ReasonText!=null&&!string.IsNullOrEmpty(x.ReasonText)&&EF.Functions.ILike(x.ReasonText,"%"+term+"%"))||matchedOrders.Contains(x.OrderId));
+   var matchedOrders=db.Orders.AsNoTracking().Where(o=>o.CompanyId==Company&&o.OrderNumber!=null&&o.OrderNumber.Contains(search.Trim())).Select(o=>(Guid?)o.Id);
+   query=query.Where(x=>EF.Functions.ILike(x.ReasonCode,'%'+search.Trim()+'%')||matchedOrders.Contains(x.OrderId));
   }
   long total=await query.LongCountAsync(t);
   var rows=await query.OrderByDescending(x=>x.RecordedAtUtc).Skip((p-1)*size).Take(size).ToListAsync(t);
   var ids=rows.Select(x=>x.OrderId).Distinct().ToArray();
-  var orderNumbers=await db.Orders.AsNoTracking().Where(o=>ids.Contains(o.Id)).ToDictionaryAsync(o=>o.Id,o=>o.OrderNumber,t);
-  var items=rows.Select(x=>new ShipmentReturnListItem(x.Id,x.ShipmentId,x.OrderId,orderNumbers.TryGetValue(x.OrderId,out var num)?num??"—":"—",x.Quantity,x.UomCode,x.ReasonCode,x.ReasonText,x.RecordedAtUtc)).ToList();
+  var orderNumbers=await db.Orders.AsNoTracking().Where(o=>ids.Contains(o.Id)).ToDictionaryAsync(o=>o.Id,o=>o.OrderNumber??"—",t);
+  var items=rows.Select(x=>new ShipmentReturnListItem(x.Id,x.ShipmentId,x.OrderId,orderNumbers.TryGetValue(x.OrderId,out var num)?num:"—",x.Quantity,x.UomCode,x.ReasonCode,x.ReasonText,x.RecordedAtUtc)).ToList();
   return Result.Success(new ShipmentReturnPage(items,p,size,total));
  }
  public Task<Result<ShipmentReturnView>>CreateReturnAsync(Guid shipmentId,CreateShipmentReturnCommand c,CancellationToken ct)=>tx.ExecuteAsync(async t=>{Shipment?s=await db.Shipments.SingleOrDefaultAsync(x=>x.Id==shipmentId,t);if(s is null||s.Status is not(ShipmentStatus.Delivered or ShipmentStatus.Returned))return Result.Failure<ShipmentReturnView>(LogisticsErrors.NotReady);if(string.IsNullOrWhiteSpace(c.IdempotencyKey))return Result.Failure<ShipmentReturnView>(LogisticsErrors.Invalid);ShipmentReturn?existing=await db.Set<ShipmentReturn>().SingleOrDefaultAsync(x=>x.CompanyId==Company&&x.IdempotencyKey==c.IdempotencyKey,t);if(existing is not null){if(existing.ShipmentId!=shipmentId||existing.OrderItemId!=c.OrderItemId||existing.Quantity!=c.Quantity||!string.Equals(existing.UomCode,c.UomCode,StringComparison.OrdinalIgnoreCase))return Result.Failure<ShipmentReturnView>(LogisticsErrors.Concurrency);return Result.Success(ReturnView(existing));}OrderItem?item=await db.OrderItems.SingleOrDefaultAsync(x=>x.Id==c.OrderItemId&&x.OrderId==s.OrderId&&x.IsActive,t);if(item is null||!string.Equals(item.SnapshotUomCode,c.UomCode,StringComparison.OrdinalIgnoreCase))return Result.Failure<ShipmentReturnView>(LogisticsErrors.Invalid);decimal shipped=await (from sp in db.ShipmentPackages join p in db.PackageItems on new{sp.CompanyId,sp.PackageId} equals new{p.CompanyId,p.PackageId} where sp.ShipmentId==s.Id&&p.OrderItemId==item.Id select p.Quantity).SumAsync(t);decimal returned=await db.Set<ShipmentReturn>().Where(x=>x.ShipmentId==s.Id&&x.OrderItemId==item.Id).SumAsync(x=>(decimal?)x.Quantity,t)??0;if(c.Quantity<=0||returned+c.Quantity>shipped)return Result.Failure<ShipmentReturnView>(LogisticsErrors.OverPackaged);Result<ShipmentReturn>made=ShipmentReturn.Create(Company,s.Id,s.OrderId,item.Id,c.Quantity,c.UomCode,c.ReasonCode,c.ReasonText,c.IdempotencyKey!,Actor,Now);if(made.IsFailure)return Result.Failure<ShipmentReturnView>(made.Error);db.Set<ShipmentReturn>().Add(made.Value); // مرجوعی مشتری فقط رکورد نیست: به انبار برگشت برمی‌گردد و وجه کیف پولیِ تناسبی بازپرداخت می‌شود
