@@ -2970,7 +2970,8 @@ namespace BARANG.Core.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<Guid?>("BranchId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")

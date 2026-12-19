@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace BARANG.Core.Infrastructure.Persistence;
 
@@ -17,6 +18,7 @@ public static class CoreDbContextOptions
             npgsql.MigrationsHistoryTable(
                 CoreDbContext.MigrationsHistoryTable,
                 CoreDbContext.DefaultSchema);
-        });
+        })
+        .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
     }
 }
