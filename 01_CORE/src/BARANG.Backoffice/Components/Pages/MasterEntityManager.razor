@@ -26,21 +26,7 @@
         <label><span>@L["EconomicCodeLabel"]</span><input @bind="CompanyEconomicCode" dir="ltr" /></label>
         }
         
-@if(Kind=="equipment"){<label><span>@L["EquipmentType"]</span><ReferenceSelect TypeCode="equipment.type" UseCode="true" @bind-Value="Type" Disabled="@(!Editable)" /></label><label><span>@L["Status"]</span><ReferenceSelect TypeCode="equipment.status" UseCode="true" @bind-Value="Status" Disabled="@(!Editable)" /></label><label><span>@L["Branch"]</span><SearchableSelect Options="BranchOptions" @bind-Value="BranchId" Disabled="@(!Editable)" Placeholder="@L["Choose"]" /></label>}</div>@if(Message is not null){<div class="@(Success?"inline-success":"inline-error")">@L[Message]</div>}<footer><button type="button" class="btn btn-secondary" @onclick="Close">@T["Cancel"]</button>@if(Editable){<button type="button" class="btn btn-primary" @onclick="Save">@T["Save"]</button>}</footer></section>        @if(Kind=="branches"){
-        <label><span>@L["BranchPhoneLabel"]</span><input @bind="BranchPhone" /></label>
-        <label><span>@L["City"]</span><input @bind="BranchCity" /></label>
-        <label><span>@L["AddressLine"]</span><input @bind="BranchAddressLine" /></label>
-        <label><span>@L["BranchManagerLabel"]</span><input @bind="BranchManagerText" placeholder="@L["BranchManagerHint"]" /></label>
-        }
-        @if(Kind=="companies"){
-        <label><span>@L["CompanyPhoneLabel"]</span><input @bind="CompanyPhone" /></label>
-        <label><span>@L["EmailLabel"]</span><input @bind="CompanyEmail" dir="ltr" /></label>
-        <label><span>@L["WebsiteLabel"]</span><input @bind="CompanyWebsite" dir="ltr" /></label>
-        <label><span>@L["AddressLine"]</span><input @bind="CompanyAddressLine" /></label>
-        <label><span>@L["City"]</span><input @bind="CompanyCity" /></label>
-        <label><span>@L["EconomicCodeLabel"]</span><input @bind="CompanyEconomicCode" dir="ltr" /></label>
-        }
-</div>}
+@if(Kind=="equipment"){<label><span>@L["EquipmentType"]</span><ReferenceSelect TypeCode="equipment.type" UseCode="true" @bind-Value="Type" Disabled="@(!Editable)" /></label><label><span>@L["Status"]</span><ReferenceSelect TypeCode="equipment.status" UseCode="true" @bind-Value="Status" Disabled="@(!Editable)" /></label><label><span>@L["Branch"]</span><SearchableSelect Options="BranchOptions" @bind-Value="BranchId" Disabled="@(!Editable)" Placeholder="@L["Choose"]" /></label>}</div>@if(Message is not null){<div class="@(Success?"inline-success":"inline-error")">@L[Message]</div>}<footer><button type="button" class="btn btn-secondary" @onclick="Close">@T["Cancel"]</button>@if(Editable){<button type="button" class="btn btn-primary" @onclick="Save">@T["Save"]</button>}</footer></section></div>}
 @code{
  private string Kind => Nav.Uri.Contains("/master/branches") ? "branches"
         : Nav.Uri.Contains("/master/companies") ? "companies"
