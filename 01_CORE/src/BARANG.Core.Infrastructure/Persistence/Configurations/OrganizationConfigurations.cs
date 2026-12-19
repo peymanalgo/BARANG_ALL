@@ -10,6 +10,10 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         b.ToTable("companies"); b.HasKey(x => x.Id).HasName("pk_companies");
         b.Property(x => x.Id).HasColumnName("id"); b.Property(x => x.Code).HasColumnName("code").HasMaxLength(64); b.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200);
+        b.Property(x => x.LegalName).HasColumnName("legal_name").HasMaxLength(200); b.Property(x => x.NationalId).HasColumnName("national_id").HasMaxLength(64); b.Property(x => x.RegistrationNumber).HasColumnName("registration_number").HasMaxLength(64); b.Property(x => x.EconomicCode).HasColumnName("economic_code").HasMaxLength(64); b.Property(x => x.TaxId).HasColumnName("tax_id").HasMaxLength(64);
+        b.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(64); b.Property(x => x.Mobile).HasColumnName("mobile").HasMaxLength(64); b.Property(x => x.Email).HasColumnName("email").HasMaxLength(320); b.Property(x => x.Website).HasColumnName("website").HasMaxLength(200);
+        b.Property(x => x.CountryCode).HasColumnName("country_code").HasMaxLength(2); b.Property(x => x.Province).HasColumnName("province").HasMaxLength(100); b.Property(x => x.City).HasColumnName("city").HasMaxLength(100); b.Property(x => x.Address).HasColumnName("address").HasMaxLength(1000); b.Property(x => x.PostalCode).HasColumnName("postal_code").HasMaxLength(20);
+        b.Property(x => x.DefaultCurrencyCode).HasColumnName("default_currency_code").HasMaxLength(3); b.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(2000);
         Metadata(b); b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("uq_companies_code"); b.ToTable(t => t.HasCheckConstraint("ck_companies_version_positive", "version > 0"));
     }
     internal static void Metadata<TEntity>(EntityTypeBuilder<TEntity> b) where TEntity : class
@@ -93,7 +97,9 @@ internal sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
 {
     public void Configure(EntityTypeBuilder<Branch> b)
     {
-        b.ToTable("branches"); b.HasKey(x => x.Id).HasName("pk_branches"); b.Property(x => x.Id).HasColumnName("id"); b.Property(x => x.CompanyId).HasColumnName("company_id"); b.Property(x => x.Code).HasColumnName("code").HasMaxLength(64); b.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200); CompanyConfiguration.Metadata(b);
+        b.ToTable("branches"); b.HasKey(x => x.Id).HasName("pk_branches"); b.Property(x => x.Id).HasColumnName("id"); b.Property(x => x.CompanyId).HasColumnName("company_id"); b.Property(x => x.Code).HasColumnName("code").HasMaxLength(64); b.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200);
+        b.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(64); b.Property(x => x.Mobile).HasColumnName("mobile").HasMaxLength(64); b.Property(x => x.Email).HasColumnName("email").HasMaxLength(320); b.Property(x => x.Province).HasColumnName("province").HasMaxLength(100); b.Property(x => x.City).HasColumnName("city").HasMaxLength(100); b.Property(x => x.Address).HasColumnName("address").HasMaxLength(1000); b.Property(x => x.PostalCode).HasColumnName("postal_code").HasMaxLength(20); b.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(2000); b.Property(x => x.ManagerPersonId).HasColumnName("manager_person_id");
+        CompanyConfiguration.Metadata(b);
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_branches_companies_company_id"); b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique().HasDatabaseName("uq_branches_company_id_code"); b.HasAlternateKey(x => new { x.CompanyId, x.Id }).HasName("uq_branches_company_id_id"); b.ToTable(t => t.HasCheckConstraint("ck_branches_version_positive", "version > 0"));
     }
 }

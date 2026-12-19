@@ -33,7 +33,7 @@
   <data name="Company">
     <value>الشركة</value>
   </data>
-  <data name="Branch">
+  <data name="BranchManager"><value>مدير الفرعة</value></data><data name="ResponsibilitySection"><value>المسؤوليات</value></data><data name="Branch">
     <value>الفرع</value>
   </data>
   <data name="Office">

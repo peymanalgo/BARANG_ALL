@@ -12,7 +12,7 @@
   <data name="AddUnit"><value>Add Organizational Unit</value></data>
   <data name="AddPerson"><value>Add Person</value></data>
   <data name="Company"><value>Company</value></data>
-  <data name="Branch"><value>Branch</value></data>
+  <data name="BranchManager"><value>Responsable de succursale</value></data><data name="ResponsibilitySection"><value>Responsabilités</value></data><data name="Branch"><value>Branch</value></data>
   <data name="Office"><value>Office</value></data>
   <data name="OrganizationalUnit"><value>Organizational Unit</value></data>
   <data name="Unit"><value>Organizational Unit</value></data>

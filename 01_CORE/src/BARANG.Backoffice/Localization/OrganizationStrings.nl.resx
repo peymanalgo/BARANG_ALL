@@ -11,7 +11,7 @@
   <data name="AddUnit"><value>Organisatie-eenheid toevoegen</value></data>
   <data name="AddPerson"><value>Persoon toevoegen</value></data>
   <data name="Company"><value>Bedrijf</value></data>
-  <data name="Branch"><value>Vestiging</value></data>
+  <data name="BranchManager"><value>Vestigingsmanager</value></data><data name="ResponsibilitySection"><value>Verantwoordelijkheden</value></data><data name="Branch"><value>Vestiging</value></data>
   <data name="Office"><value>Kantoor</value></data>
   <data name="OrganizationalUnit"><value>Organisatie-eenheid</value></data>
   <data name="Unit"><value>Organisatie-eenheid</value></data>

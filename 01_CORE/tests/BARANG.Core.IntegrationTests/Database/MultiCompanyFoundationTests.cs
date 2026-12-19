@@ -23,7 +23,7 @@ public sealed class MultiCompanyFoundationTests(PostgreSqlDatabaseFixture databa
         OrganizationAdministration service = CreateService(context);
 
         Assert.True((await service.GetBranchAsync(seed.BranchB, TestContext.Current.CancellationToken)).IsFailure);
-        Assert.True((await service.UpdateBranchAsync(seed.BranchB, "Guessed", 1, TestContext.Current.CancellationToken)).IsFailure);
+        Assert.True((await service.UpdateBranchAsync(seed.BranchB, new UpdateBranchRequest("Guessed", null, null, null, null, null, null, null, null, null, 1), 1, TestContext.Current.CancellationToken)).IsFailure);
         Assert.True((await service.GetSettingAsync(seed.SettingB, TestContext.Current.CancellationToken)).IsFailure);
         Assert.True((await service.GetUnitAsync(seed.UnitB, TestContext.Current.CancellationToken)).IsFailure);
         Assert.True((await service.GetWarehouseAsync(seed.WarehouseB, TestContext.Current.CancellationToken)).IsFailure);
@@ -40,7 +40,7 @@ public sealed class MultiCompanyFoundationTests(PostgreSqlDatabaseFixture databa
         await using CoreDbContext context = database.CreateCoreDbContext();
         OrganizationAdministration service = CreateService(context);
 
-        Assert.Single((await service.ListBranchesAsync(TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(2, (await service.ListBranchesAsync(TestContext.Current.CancellationToken)).Value.Count); // HQ مرکزی + BRANCH_A
         Assert.Single((await service.ListSettingsAsync(TestContext.Current.CancellationToken)).Value);
         Assert.Single((await service.ListUnitsAsync(TestContext.Current.CancellationToken)).Value);
         Assert.Single((await service.ListWarehousesAsync(TestContext.Current.CancellationToken)).Value);

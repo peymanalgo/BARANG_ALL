@@ -11,93 +11,18 @@ namespace BARANG.Core.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<Guid>(
-                name: "audience_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "license_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "style_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "subcategory_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "theme_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "type_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "usage_id",
-                schema: "barang",
-                table: "artworks",
-                type: "uuid",
-                nullable: true);
+            // ستون‌های کلاسیفیکیشن artwork ممکن است از مایگریشن 20260919100000_IntegrateArtworkReferenceData از قبل موجود باشند؛ idempotent می‌نویسیم
+            string[] columns = ["audience_id", "license_id", "style_id", "subcategory_id", "theme_id", "type_id", "usage_id"];
+            foreach (string column in columns)
+                migrationBuilder.Sql($"ALTER TABLE barang.artworks ADD COLUMN IF NOT EXISTS {column} uuid;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "audience_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "license_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "style_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "subcategory_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "theme_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "type_id",
-                schema: "barang",
-                table: "artworks");
-
-            migrationBuilder.DropColumn(
-                name: "usage_id",
-                schema: "barang",
-                table: "artworks");
+            string[] columns = ["audience_id", "license_id", "style_id", "subcategory_id", "theme_id", "type_id", "usage_id"];
+            foreach (string column in columns)
+                migrationBuilder.Sql($"ALTER TABLE barang.artworks DROP COLUMN IF EXISTS {column};");
         }
     }
 }

@@ -88,7 +88,7 @@ else
                 }
                 else if (ActiveDialog == OrganizationChartDialogKind.Branch)
                 {
-                    <BranchForm Mode="DialogMode" Model="BranchModel" CompanyName="@GetCompanyName(BranchModel.CompanyId)" />
+                    <BranchForm Mode="DialogMode" Model="BranchModel" CompanyName="@GetCompanyName(BranchModel.CompanyId)" ManagerOptions="BranchManagerOptions" ManagerSearchChanged="SearchBranchManagers" />
                 }
                 else if (ActiveDialog == OrganizationChartDialogKind.Unit)
                 {
@@ -252,6 +252,46 @@ else
     private IReadOnlyList<SearchableSelectOption> PersonOptions =>
         PersonRows.Select(person => new SearchableSelectOption(person.Id.ToString(), $"{person.Name} · {person.PersonnelCode} · {person.Phone}"))
             .ToArray();
+
+    private List<PersonSearchRow> BranchManagerRows = [];
+    private IReadOnlyList<SearchableSelectOption> BranchManagerOptions =>
+        BranchManagerRows.Select(person => new SearchableSelectOption(person.Id.ToString(), $"{person.Name} · {person.PersonnelCode}")).ToArray();
+
+    private async Task SearchBranchManagers(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
+        {
+            BranchManagerRows = [];
+            return;
+        }
+        (string Token, Guid Company)? session = await CurrentSession();
+        if (session is null) return;
+        ApiResult<JsonElement> result = await Core.GetAsync(
+            $"api/v1/organization/persons?search={Uri.EscapeDataString(query.Trim())}&take=30",
+            session.Value.Token,
+            session.Value.Company,
+            default);
+        if (!result.IsSuccess) return;
+        BranchManagerRows = result.Value.EnumerateArray().Select(OrganizationChartJson.ParsePersonSearchRow).ToList();
+    }
+
+    private async Task LoadBranchManagerName(Guid? managerPersonId)
+    {
+        BranchManagerRows = [];
+        if (managerPersonId is null) return;
+        (string Token, Guid Company)? session = await CurrentSession();
+        if (session is null) return;
+        ApiResult<JsonElement> result = await Core.GetAsync(
+            $"api/v1/organization/persons/{managerPersonId}",
+            session.Value.Token,
+            session.Value.Company,
+            default);
+        if (!result.IsSuccess) return;
+        JsonElement person = result.Value;
+        string displayName = person.TryGetProperty("displayName", out JsonElement dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() ?? "" : "";
+        string personnelCode = person.TryGetProperty("personnelCode", out JsonElement pc) && pc.ValueKind == JsonValueKind.String ? pc.GetString() ?? "" : "";
+        BranchManagerRows = [new PersonSearchRow(managerPersonId.Value, personnelCode, displayName, "")];
+    }
 
     private IReadOnlyList<SearchableSelectOption> AssignmentUnitOptions =>
         _chart.Units
@@ -495,6 +535,7 @@ else
         DialogMode = FormMode.Create;
         OperationMessage = null;
         LastSaveSucceeded = false;
+        BranchManagerRows = [];
         Expanded.Add(companyId);
     }
 
@@ -506,6 +547,7 @@ else
         DialogMode = FormMode.View;
         OperationMessage = null;
         LastSaveSucceeded = false;
+        _ = LoadBranchManagerName(row.ManagerPersonId);
     }
 
     private void OpenBranchEdit(BranchRow? row)
@@ -516,6 +558,7 @@ else
         DialogMode = FormMode.Edit;
         OperationMessage = null;
         LastSaveSucceeded = false;
+        _ = LoadBranchManagerName(row.ManagerPersonId);
         Expanded.Add(row.CompanyId);
     }
 
@@ -1029,6 +1072,7 @@ else
             Address = Empty(BranchModel.Address),
             PostalCode = Empty(BranchModel.PostalCode),
             Notes = Empty(BranchModel.Notes),
+            ManagerPersonId = BranchModel.ManagerPersonId,
             BranchModel.Version
         };
 

@@ -9,20 +9,31 @@ public sealed class OrganizationAdministration(IOrganizationStore store, ITransa
 {
     public Task<Result<CompanyView>> CreateCompanyAsync(CreateCompanyCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
     {
-        Result<Company> created = Company.Create(Guid.NewGuid(), command.Code, command.DisplayName, timeProvider.GetUtcNow());
+        Result<Company> created = Company.Create(Guid.NewGuid(), command.Code, command.DisplayName, timeProvider.GetUtcNow(), command.LegalName, command.NationalId, command.RegistrationNumber, command.EconomicCode, command.TaxId, command.Phone, command.Mobile, command.Email, command.Website, command.CountryCode, command.Province, command.City, command.Address, command.PostalCode, command.DefaultCurrencyCode, command.Notes);
         if (created.IsFailure) return Result.Failure<CompanyView>(created.Error);
         if (await store.CompanyCodeExistsAsync(created.Value.Code, token)) return Result.Failure<CompanyView>(OrganizationErrors.DuplicateCode);
         store.AddCompany(created.Value);
         // قاعدهٔ کسب‌وکاری: هر شرکت تازه با یک شعبهٔ «مرکزی» متولد می‌شود تا مستأجر تازه بلافاصله قابل استفاده باشد (سفارش بدون BranchId رد می‌شود)
+        // سیاست RLS درج در شعب را به GUC همان شرکت مقید می‌کند؛ پیش از درج HQ، اسکوپ تراکنش به شرکت تازه سوییچ می‌شود
+        await store.SetTenantScopeAsync(created.Value.Id, token);
         var defaultBranch = BARANG.Core.Domain.Organization.Branch.Create(Guid.NewGuid(), created.Value.Id, "HQ", "مرکزی", timeProvider.GetUtcNow());
         if (defaultBranch.IsSuccess) store.AddBranch(defaultBranch.Value);
         return Result.Success(ToView(created.Value));
     }, ct);
     public async Task<Result<CompanyView>> GetCompanyAsync(Guid id, CancellationToken ct) => ToResult(await store.FindCompanyAsync(id, ct), ToView);
     public async Task<Result<IReadOnlyList<CompanyView>>> ListCompaniesAsync(CancellationToken ct) => Result.Success<IReadOnlyList<CompanyView>>((await store.ListCompaniesAsync(ct)).Select(ToView).ToArray());
-    public Task<Result<CompanyView>> UpdateCompanyAsync(Guid id, string name, long version, CancellationToken ct) => ChangeCompanyAsync(id, version, company => company.UpdateProfile(name, timeProvider.GetUtcNow()), ct);
+    public Task<Result<CompanyView>> UpdateCompanyAsync(Guid id, UpdateCompanyProfileRequest request, long version, CancellationToken ct) => ChangeCompanyAsync(id, version, company => company.UpdateProfile(request.DisplayName, timeProvider.GetUtcNow(), request.LegalName, request.NationalId, request.RegistrationNumber, request.EconomicCode, request.TaxId, request.Phone, request.Mobile, request.Email, request.Website, request.CountryCode, request.Province, request.City, request.Address, request.PostalCode, request.DefaultCurrencyCode, request.Notes), ct);
+    // حذف شرکت فقط وقتی مجاز است که شعبه/پرسنل/کاربر/سفارش/مشتری متصل نداشته باشد؛ در غیر این صورت مسیر مجاز، غیرفعال‌سازی است
+    public Task<Result> DeleteCompanyAsync(Guid id, long version, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    {
+        Company? company = await store.FindCompanyAsync(id, token);
+        if (company is null) return Result.Failure(OrganizationErrors.NotFound);
+        if (company.Version != version) return Result.Failure(OrganizationErrors.Concurrency);
+        if (await store.CompanyHasDependenciesAsync(id, token)) return Result.Failure(OrganizationErrors.ActiveDependents);
+        store.RemoveCompany(company);
+        return Result.Success();
+    }, ct);
     public Task<Result<CompanyView>> SetCompanyActiveAsync(Guid id, bool active, long version, CancellationToken ct) => ChangeCompanyAsync(id, version, company => { if (active) company.Activate(timeProvider.GetUtcNow()); else company.Deactivate(timeProvider.GetUtcNow()); return Result.Success(); }, ct);
-    public Task<Result<CompanyView>> UpdateCompanyProfileAsync(Guid id, string displayName, string? phone, string? email, string? website, string? addressLine, string? city, string? economicCode, long version, CancellationToken ct) => ChangeCompanyAsync(id, version, company => company.UpdateProfile(displayName, timeProvider.GetUtcNow(), phone, email, website, addressLine, city, economicCode), ct);
 
 
     public Task<Result<CompanySettingView>> CreateSettingAsync(CreateCompanySettingCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token =>
@@ -38,14 +49,24 @@ public sealed class OrganizationAdministration(IOrganizationStore store, ITransa
     public Task<Result<CompanySettingView>> UpdateSettingAsync(Guid id, string value, CompanySettingValueType type, long version, CancellationToken ct) => ChangeScopedAsync(store.FindSettingAsync, id, version, setting => setting.Version, setting => setting.Update(value, type, timeProvider.GetUtcNow()), ToView, ct);
     public Task<Result<CompanySettingView>> DeactivateSettingAsync(Guid id, long version, CancellationToken ct) => ChangeScopedAsync(store.FindSettingAsync, id, version, setting => setting.Version, setting => { setting.Deactivate(timeProvider.GetUtcNow()); return Result.Success(); }, ToView, ct);
 
-    public Task<Result<BranchView>> CreateBranchAsync(CreateBranchCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token => { Guid companyId = companyContext.RequireCompanyId(); Result<Branch> created = Branch.Create(Guid.NewGuid(), companyId, command.Code, command.DisplayName, timeProvider.GetUtcNow()); if (created.IsFailure) return Result.Failure<BranchView>(created.Error); if (await store.BranchCodeExistsAsync(created.Value.Code, token)) return Result.Failure<BranchView>(OrganizationErrors.DuplicateCode); store.AddBranch(created.Value); return Result.Success(ToView(created.Value)); }, ct);
+    public Task<Result<BranchView>> CreateBranchAsync(CreateBranchCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token => { Guid companyId = companyContext.RequireCompanyId(); Result<Branch> created = Branch.Create(Guid.NewGuid(), companyId, command.Code, command.DisplayName, timeProvider.GetUtcNow(), command.Phone, command.Mobile, command.Email, command.Province, command.City, command.Address, command.PostalCode, command.Notes, command.ManagerPersonId); if (created.IsFailure) return Result.Failure<BranchView>(created.Error); if (await store.BranchCodeExistsAsync(created.Value.Code, token)) return Result.Failure<BranchView>(OrganizationErrors.DuplicateCode); store.AddBranch(created.Value); return Result.Success(ToView(created.Value)); }, ct);
     public Task<Result<IReadOnlyList<BranchView>>> ListBranchesAsync(CancellationToken ct) => InCompanyTransactionAsync(async token => Result.Success<IReadOnlyList<BranchView>>((await store.ListBranchesAsync(token)).Select(ToView).ToArray()), ct);
     public Task<Result<BranchView>> GetBranchAsync(Guid id, CancellationToken ct) => InCompanyTransactionAsync(async token => ToResult(await store.FindBranchAsync(id, token), ToView), ct);
-    public Task<Result<BranchView>> UpdateBranchAsync(Guid id, string name, long version, CancellationToken ct) => ChangeScopedAsync(store.FindBranchAsync, id, version, branch => branch.Version, branch => branch.Update(name, timeProvider.GetUtcNow()), ToView, ct);
+    public Task<Result<BranchView>> UpdateBranchAsync(Guid id, UpdateBranchRequest request, long version, CancellationToken ct) => ChangeScopedAsync(store.FindBranchAsync, id, version, branch => branch.Version, branch => branch.Update(request.DisplayName, timeProvider.GetUtcNow(), request.Phone, request.Mobile, request.Email, request.Province, request.City, request.Address, request.PostalCode, request.Notes, request.ManagerPersonId), ToView, ct);
+    // حذف شعبه فقط وقتی مجاز است که هیچ تجهیز/انبار/واحد سازمانی/سفارش/مشتری به آن متصل نباشد
+    public Task<Result> DeleteBranchAsync(Guid id, long version, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    {
+        companyContext.RequireCompanyId();
+        Branch? branch = await store.FindBranchAsync(id, token);
+        if (branch is null) return Result.Failure(OrganizationErrors.NotFound);
+        if (branch.Version != version) return Result.Failure(OrganizationErrors.Concurrency);
+        if (await store.BranchHasDependenciesAsync(id, token)) return Result.Failure(OrganizationErrors.ActiveDependents);
+        store.RemoveBranch(branch);
+        return Result.Success();
+    }, ct);
     public Task<Result<BranchView>> SetBranchActiveAsync(Guid id, bool active, long version, CancellationToken ct) => ChangeScopedAsync(store.FindBranchAsync, id, version, branch => branch.Version, branch => { if (active) branch.Activate(timeProvider.GetUtcNow()); else branch.Deactivate(timeProvider.GetUtcNow()); return Result.Success(); }, ToView, ct);
 
     public Task<Result<OrganizationalUnitView>> CreateUnitAsync(CreateOrganizationalUnitCommand command, CancellationToken ct) => transactions.ExecuteAsync(async token => { Guid companyId = companyContext.RequireCompanyId(); if (!await ReferencesAreValidAsync(companyId, command.BranchId, command.ParentId, token)) return Result.Failure<OrganizationalUnitView>(OrganizationErrors.CrossCompanyReference); Result<OrganizationalUnit> created = OrganizationalUnit.Create(Guid.NewGuid(), companyId, command.BranchId, command.ParentId, command.Code, command.DisplayName, timeProvider.GetUtcNow()); if (created.IsFailure) return Result.Failure<OrganizationalUnitView>(created.Error); if (await store.UnitCodeExistsAsync(created.Value.Code, token)) return Result.Failure<OrganizationalUnitView>(OrganizationErrors.DuplicateCode); store.AddUnit(created.Value); return Result.Success(ToView(created.Value)); }, ct);
-    public Task<Result<BranchView>> UpdateBranchProfileAsync(Guid id, string displayName, string? phone, string? city, string? addressLine, Guid? managerPersonId, long version, CancellationToken ct) => ChangeScopedAsync(store.FindBranchAsync, id, version, branch => branch.Version, branch => branch.Update(displayName, timeProvider.GetUtcNow(), phone, city, addressLine, managerPersonId), ToView, ct);
 
     public Task<Result<IReadOnlyList<OrganizationalUnitView>>> ListUnitsAsync(CancellationToken ct) => InCompanyTransactionAsync(async token => Result.Success<IReadOnlyList<OrganizationalUnitView>>((await store.ListUnitsAsync(token)).Select(ToView).ToArray()), ct);
     public Task<Result<OrganizationalUnitView>> GetUnitAsync(Guid id, CancellationToken ct) => InCompanyTransactionAsync(async token => ToResult(await store.FindUnitAsync(id, token), ToView), ct);
@@ -64,9 +85,9 @@ public sealed class OrganizationAdministration(IOrganizationStore store, ITransa
     private async Task<bool> BranchIsValidAsync(Guid? branchId, CancellationToken ct) => branchId is null || await store.FindBranchAsync(branchId.Value, ct) is not null;
     private async Task<bool> ReferencesAreValidAsync(Guid companyId, Guid? branchId, Guid? parentId, CancellationToken ct) => companyId == companyContext.RequireCompanyId() && await BranchIsValidAsync(branchId, ct) && (parentId is null || await store.FindUnitAsync(parentId.Value, ct) is not null);
     private static Result<TView> ToResult<TEntity, TView>(TEntity? entity, Func<TEntity, TView> map) where TEntity : class => entity is null ? Result.Failure<TView>(OrganizationErrors.NotFound) : Result.Success(map(entity));
-    private static CompanyView ToView(Company x) => new(x.Id, x.Code, x.DisplayName, x.PrimaryPhone, x.PrimaryEmail, x.Website, x.AddressLine, x.City, x.EconomicCode, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
+    private static CompanyView ToView(Company x) => new(x.Id, x.Code, x.LegalName, x.DisplayName, x.NationalId, x.RegistrationNumber, x.EconomicCode, x.TaxId, x.Phone, x.Mobile, x.Email, x.Website, x.CountryCode, x.Province, x.City, x.Address, x.PostalCode, x.DefaultCurrencyCode, x.Notes, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
     private static CompanySettingView ToView(CompanySetting x) => new(x.Id, x.CompanyId, x.Key, x.Value, x.ValueType, x.IsActive, x.UpdatedAtUtc, x.Version);
-    private static BranchView ToView(Branch x) => new(x.Id, x.CompanyId, x.Code, x.DisplayName, x.Phone, x.City, x.AddressLine, x.ManagerPersonId, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
+    private static BranchView ToView(Branch x) => new(x.Id, x.CompanyId, x.Code, x.DisplayName, x.Phone, x.Mobile, x.Email, x.Province, x.City, x.Address, x.PostalCode, x.Notes, x.ManagerPersonId, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
     private static OrganizationalUnitView ToView(OrganizationalUnit x) => new(x.Id, x.CompanyId, x.BranchId, x.ParentId, x.Code, x.DisplayName, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
     private static WarehouseView ToView(Warehouse x) => new(x.Id, x.CompanyId, x.BranchId, x.Code, x.Name, x.Type, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc, x.Version);
     internal static CompanyView ToCompanyView(Company x) => ToView(x);

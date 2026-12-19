@@ -115,6 +115,7 @@ public sealed class BranchFormModel
     public string Address { get; set; } = "";
     public string PostalCode { get; set; } = "";
     public string Notes { get; set; } = "";
+    public Guid? ManagerPersonId { get; set; }
 }
 
 public sealed class UnitFormModel
@@ -198,7 +199,8 @@ public sealed record BranchRow(
     string City,
     string Address,
     string PostalCode,
-    string Notes);
+    string Notes,
+    Guid? ManagerPersonId);
 
 public sealed record UnitRow(
     Guid Id,
@@ -345,7 +347,8 @@ public static class OrganizationChartJson
         City = row.City,
         Address = row.Address,
         PostalCode = row.PostalCode,
-        Notes = row.Notes
+        Notes = row.Notes,
+        ManagerPersonId = row.ManagerPersonId
     };
 
     public static UnitFormModel ToFormModel(this UnitRow row) => new()
@@ -414,7 +417,8 @@ public static class OrganizationChartJson
         Read(source, "city"),
         Read(source, "address"),
         Read(source, "postalCode"),
-        Read(source, "notes"));
+        Read(source, "notes"),
+        Read(source, "managerPersonId") is { Length: > 0 } managerId ? Guid.Parse(managerId) : null);
 
     private static UnitRow ParseUnit(JsonElement source) => new(
         source.GetProperty("id").GetGuid(),

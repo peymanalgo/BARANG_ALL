@@ -9,6 +9,9 @@ public interface IOrganizationStore
     void AddBranch(Branch branch);
     void AddUnit(OrganizationalUnit unit);
     void AddWarehouse(Warehouse warehouse);
+    void RemoveCompany(Company company);
+    void RemoveBranch(Branch branch);
+    Task SetTenantScopeAsync(Guid companyId, CancellationToken ct);
     Task<Company?> FindCompanyAsync(Guid id, CancellationToken ct);
     Task<Company?> FindActiveCompanyAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<Company>> ListCompaniesAsync(CancellationToken ct);
@@ -19,6 +22,8 @@ public interface IOrganizationStore
     Task<Branch?> FindBranchAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<Branch>> ListBranchesAsync(CancellationToken ct);
     Task<bool> BranchCodeExistsAsync(string code, CancellationToken ct);
+    Task<bool> BranchHasDependenciesAsync(Guid branchId, CancellationToken ct);
+    Task<bool> CompanyHasDependenciesAsync(Guid companyId, CancellationToken ct);
     Task<OrganizationalUnit?> FindUnitAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<OrganizationalUnit>> ListUnitsAsync(CancellationToken ct);
     Task<bool> UnitCodeExistsAsync(string code, CancellationToken ct);

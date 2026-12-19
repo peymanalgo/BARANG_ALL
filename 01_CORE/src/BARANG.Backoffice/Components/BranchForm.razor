@@ -40,11 +40,25 @@
             </label>
         </div>
     </section>
+    <section>
+        <h3>@O["ResponsibilitySection"]</h3>
+        <div class="form-grid">
+            <label>
+                <span>@O["BranchManager"]</span>
+                <SearchableSelect Name="branch-manager" Options="ManagerOptions"
+                    Value="@Model.ManagerPersonId?.ToString()"
+                    ValueChanged="(string? value) => Model.ManagerPersonId = Guid.TryParse(value, out Guid manager) ? manager : null"
+                    Disabled="ReadOnly" Placeholder="@O["Manager"]" SearchChanged="ManagerSearchChanged" />
+            </label>
+        </div>
+    </section>
 </div>
 
 @code {
     [Parameter, EditorRequired] public BranchFormModel Model { get; set; } = null!;
     [Parameter] public FormMode Mode { get; set; }
     [Parameter] public string CompanyName { get; set; } = "";
+    [Parameter] public IReadOnlyList<SearchableSelectOption> ManagerOptions { get; set; } = [];
+    [Parameter] public EventCallback<string> ManagerSearchChanged { get; set; }
     private bool ReadOnly => Mode == FormMode.View;
 }

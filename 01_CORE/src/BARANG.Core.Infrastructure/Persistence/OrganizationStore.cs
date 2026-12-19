@@ -11,6 +11,10 @@ public sealed class OrganizationStore(CoreDbContext context) : IOrganizationStor
     public void AddBranch(Branch branch) => context.Branches.Add(branch);
     public void AddUnit(OrganizationalUnit unit) => context.OrganizationalUnits.Add(unit);
     public void AddWarehouse(Warehouse warehouse) => context.Warehouses.Add(warehouse);
+    public void RemoveCompany(Company company) => context.Companies.Remove(company);
+    public void RemoveBranch(Branch branch) => context.Branches.Remove(branch);
+    // ثبت شرکت تازه عملیاتی بین‌مستأجری است؛ GUC شرکت برای درج امنِ شعبهٔ HQ باید در تراکنش جاری به شرکت جدید سوییچ شود
+    public Task SetTenantScopeAsync(Guid companyId, CancellationToken ct) => context.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('barang.company_id', {companyId.ToString()}, true);", ct);
     public Task<Company?> FindCompanyAsync(Guid id, CancellationToken ct) => context.Companies.SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<Company?> FindActiveCompanyAsync(Guid id, CancellationToken ct) => context.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
     public async Task<IReadOnlyList<Company>> ListCompaniesAsync(CancellationToken ct) => await context.Companies.AsNoTracking().OrderBy(x => x.Code).ToListAsync(ct);
@@ -38,4 +42,16 @@ public sealed class OrganizationStore(CoreDbContext context) : IOrganizationStor
     public Task<Warehouse?> FindWarehouseAsync(Guid id, CancellationToken ct) => context.Warehouses.SingleOrDefaultAsync(x => x.Id == id, ct);
     public async Task<IReadOnlyList<Warehouse>> ListWarehousesAsync(CancellationToken ct) => await context.Warehouses.AsNoTracking().OrderBy(x => x.Code).ToListAsync(ct);
     public Task<bool> WarehouseCodeExistsAsync(string code, CancellationToken ct) => context.Warehouses.AnyAsync(x => x.Code == code, ct);
+    // گارد حذف: شعبه‌ای که تجهیز/انبار/واحد سازمانی/سفارش/مشتری دارد حذف نمی‌شود و فقط غیرفعال می‌شود
+    public async Task<bool> BranchHasDependenciesAsync(Guid branchId, CancellationToken ct) => await context.OrganizationalUnits.AnyAsync(x => x.BranchId == branchId, ct)
+        || await context.Warehouses.AnyAsync(x => x.BranchId == branchId, ct)
+        || await context.Equipment.AnyAsync(x => x.BranchId == branchId, ct)
+        || await context.Orders.AnyAsync(x => x.BranchId == branchId, ct)
+        || await context.Customers.AnyAsync(x => x.BranchId == branchId, ct);
+    // گارد حذف شرکت: تا زمانی که شعبه/پرسنل/کاربر متصل دارد، حذف مجاز نیست
+    public async Task<bool> CompanyHasDependenciesAsync(Guid companyId, CancellationToken ct) => await context.Branches.AnyAsync(x => x.CompanyId == companyId, ct)
+        || await context.Persons.AnyAsync(x => x.CompanyId == companyId, ct)
+        || await context.UserCompanies.AnyAsync(x => x.CompanyId == companyId, ct)
+        || await context.Orders.AnyAsync(x => x.CompanyId == companyId, ct)
+        || await context.Customers.AnyAsync(x => x.CompanyId == companyId, ct);
 }

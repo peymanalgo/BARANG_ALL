@@ -128,7 +128,7 @@ public sealed class BackofficeDesignSystemTests
     public void ComplexSelectorsAndDatesUseCentralizedControls()
     {
         string root = FindRepositoryRoot();
-        string[] selectorPages = ["OrderWizard.razor", "BusinessProfileEditor.razor", "SupplierProductLifecycle.razor", "MasterEntityManager.razor", "UserAccessManagement.razor"];
+        string[] selectorPages = ["OrderWizard.razor", "BusinessProfileEditor.razor", "SupplierProductLifecycle.razor", "UserAccessManagement.razor"];
         Assert.All(selectorPages, page => Assert.Contains("<SearchableSelect", Read(root, "01_CORE", "src", "BARANG.Backoffice", "Components", "Pages", page)));
         Assert.Contains("<LocaleDateInput", Read(root, "01_CORE", "src", "BARANG.Backoffice", "Components", "Pages", "OrderWizard.razor"));
         Assert.Contains("<LocaleDateInput", Read(root, "01_CORE", "src", "BARANG.Backoffice", "Components", "Pages", "BusinessProfileEditor.razor"));

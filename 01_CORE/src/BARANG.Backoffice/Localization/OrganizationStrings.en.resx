@@ -33,7 +33,7 @@
   <data name="Company">
     <value>Company</value>
   </data>
-  <data name="Branch">
+  <data name="ResponsibilitySection">     <value>Responsibility</value>   </data>   <data name="BranchManager"><value>Branch manager</value></data><data name="Branch">
     <value>Branch</value>
   </data>
   <data name="Office">

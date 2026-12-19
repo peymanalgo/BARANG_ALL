@@ -49,8 +49,6 @@ public static class ModuleCatalog
 
         Group("Nav_SystemManagement","shield",
                 Item("Nav_OrganizationalChart","/master/organization-chart","organization.unit.manage"),
-                Item("Nav_Branches","/master/branches","organization.unit.manage"),
-                Item("Nav_Companies","/master/companies","features.manage"),
                 Item("Nav_Persons","/master/persons","organization.unit.manage"),
                 Item("Nav_Suppliers","/master/suppliers","supplier.read","suppliers"),
                 Item("Nav_Equipment","/master/equipment","equipment.read","equipment"),

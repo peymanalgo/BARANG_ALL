@@ -11,7 +11,7 @@
   <data name="AddUnit"><value>Organisationseinheit hinzufügen</value></data>
   <data name="AddPerson"><value>Person hinzufügen</value></data>
   <data name="Company"><value>Unternehmen</value></data>
-  <data name="Branch"><value>Niederlassung</value></data>
+  <data name="BranchManager"><value>Zweigleiter</value></data><data name="ResponsibilitySection"><value>Zuständigkeiten</value></data><data name="Branch"><value>Niederlassung</value></data>
   <data name="Office"><value>Büro</value></data>
   <data name="OrganizationalUnit"><value>Organisationseinheit</value></data>
   <data name="Unit"><value>Organisationseinheit</value></data>

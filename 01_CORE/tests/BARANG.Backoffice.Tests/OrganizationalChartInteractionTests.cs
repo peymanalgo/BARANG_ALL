@@ -57,7 +57,8 @@ public sealed class OrganizationalChartInteractionTests
             "Tehran",
             "Address",
             "",
-            "");
+            "",
+            null);
 
         UnitRow unit = new(
             unitId,
@@ -127,7 +128,7 @@ public sealed class OrganizationalChartInteractionTests
         Guid companyId = Guid.NewGuid();
         OrganizationChartAction? action = null;
         CompanyRow company = new(companyId, "CP-02", "Legal Two", "Company Two", true, 1, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "");
-        BranchRow branch = new(Guid.NewGuid(), companyId, "BR-02", "Branch Two", true, 1, "", "", "", "", "", "", "", "");
+        BranchRow branch = new(Guid.NewGuid(), companyId, "BR-02", "Branch Two", true, 1, "", "", "", "", "", "", "", "", null);
 
         IRenderedComponent<OrganizationalChartTree> chart = context.Render<OrganizationalChartTree>(parameters => parameters
             .Add(x => x.Companies, new[] { company })
@@ -192,7 +193,8 @@ public sealed class OrganizationalChartInteractionTests
             "Tehran",
             "Address",
             "",
-            "");
+            "",
+            null);
 
         UnitRow unit = new(
             unitId,

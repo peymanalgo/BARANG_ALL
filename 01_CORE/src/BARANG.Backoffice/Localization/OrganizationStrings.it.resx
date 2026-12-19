@@ -11,7 +11,7 @@
   <data name="AddUnit"><value>Aggiungi unità organizzativa</value></data>
   <data name="AddPerson"><value>Aggiungi persona</value></data>
   <data name="Company"><value>Azienda</value></data>
-  <data name="Branch"><value>Filiale</value></data>
+  <data name="BranchManager"><value>Responsabile della filiale</value></data><data name="ResponsibilitySection"><value>Responsabilità</value></data><data name="Branch"><value>Filiale</value></data>
   <data name="Office"><value>Ufficio</value></data>
   <data name="OrganizationalUnit"><value>Unità organizzativa</value></data>
   <data name="Unit"><value>Unità organizzativa</value></data>
