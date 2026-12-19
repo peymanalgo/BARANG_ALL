@@ -128,6 +128,31 @@ check("print box scales with shirt size and zoom", near(small.print.x, 109 * 0.8
 check("text block is horizontally centred", near(small.text.box.x + small.text.box.w / 2, small.print.x + small.print.w / 2), true);
 check("audit rect", studio.auditTextRect("A4", 0.5, "#ffffff", { width: 41, height: 24.7 }, 100), { cxPct: 0.5, cyPct: 0.5, wPct: 0.5, hPct: 0.213, hex: "#ffffff" });
 
+// Size codes as Core returns them on production are in lower case
+check("lower-case code is a print size", studio.isPrintSize("a5"), true);
+check("lower-case code is normalised", [studio.printSizeCodeOf(" a4 "), studio.printSizeCodeOf("A3"), studio.printSizeCodeOf("B5"), studio.printSizeCodeOf(null)], ["A4", "A3", null, null]);
+check("lower-case stage size", studio.szPx("a3"), { w: 116, h: 164 });
+check("print size of an operation written in lower case", studio.printSizeOf({ printMethodCode: "a4" }), "A4");
+
+// Landscape: the sides of the print area swap, the text keeps its size
+check("A4 landscape stage size", studio.szPx("A4", "landscape"), { w: 116, h: 82 });
+check("A4 landscape cm", studio.printSizeCm("a4", "landscape"), { width: 29.7, height: 21 });
+check("A5 landscape cm", studio.szCm("A5", "landscape"), { w: 21, h: 14 });
+check("portrait is the default", [studio.szPx("A4"), studio.szCm("A4", "portrait")], [{ w: 82, h: 116 }, { w: 21, h: 29.7 }]);
+check("square design fits the landscape area height", studio.designFit("A4", { width: 1000, height: 1000 }, "landscape"), { w: 82, h: 82 });
+const wide = studio.stageLayout({ printSize: "A4", orientation: "landscape", sizeCode: "l", zoom: 1, designDims: null, text: "hello", textPos: "middle", textSize: 100 });
+check("landscape print box", [wide.print.x, wide.print.y, wide.print.w, wide.print.h], [92, 108, 116, 82]);
+const tall = studio.stageLayout({ printSize: "A4", sizeCode: "l", zoom: 1, designDims: null, text: "hello", textPos: "middle", textSize: 100 });
+check("landscape text keeps the font size", wide.text.fontSize, tall.text.fontSize);
+check("portrait line box", tall.text.box.w, 82 * 0.88);
+check("landscape line box is wider", wide.text.box.w, 116 * 0.88);
+check("landscape text without design: top", studio.textYFor("A4", "top", null, 100, "landscape"), 0.16);
+// portrait design 1000x1000 in the landscape area: dh = 82, dy = 0; gap2cm = 2 * 82 / 21 = 7.81; half block = 82 * 0.3 * 1.7 / 2 = 20.91
+check("landscape text below a tall design is clamped to 96%", studio.textYFor("A4", "bottom", { width: 1000, height: 1000 }, 100, "landscape"), 0.96);
+const wideRect = studio.auditTextRect("A4", 0.5, "#ffffff", { width: 41, height: 24.7 }, 100, "landscape");
+check("landscape audit rect is relative to the turned area", [near(wideRect.wPct, 0.353, 1e-3), near(wideRect.hPct, 0.301, 1e-3)], [true, true]);
+check("print size of an operation recorded in landscape", studio.printSizeOf({ printMethodCode: null, width: 29.7, height: 21 }), "A4");
+
 // Fabric colours from the B2C rules, in Persian (both yeh forms), Arabic and the later languages
 check("black fabric", studio.fabricHex("\u0645\u0634\u06a9\u06cc", "BLACK"), "#1a1a1a");
 check("white fabric from code", studio.fabricHex(null, "WHITE"), "#f2f3f1");

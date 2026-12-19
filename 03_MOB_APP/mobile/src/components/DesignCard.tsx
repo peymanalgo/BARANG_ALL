@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS, RADIUS } from "../config/theme";
+import { COLORS, SHADOW } from "../config/theme";
 import type { CatalogItem, ConceptItem } from "../api";
 import { CultureCode } from "../i18n/types";
 import { useI18n } from "../i18n/I18nContext";
@@ -73,21 +73,20 @@ export function DesignCard({ item, culture, showPrice = true, matchLabel }: Desi
 
   // The heart is a sibling of the card's press area, not a child of it: a press inside a press would open
   // the design page as well (react-native-web gives the press of a nested element to the enclosing one)
-  const heartSide = sides.start === "right" ? "left" : "right";
   return (
-    <View style={{ flex: 1, minWidth: 150, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" }}>
+    <View style={{ flex: 1, minWidth: 150, backgroundColor: COLORS.surface, borderRadius: 22, overflow: "hidden", ...SHADOW.card }}>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/design/${item.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
         <View style={{ aspectRatio: 1, backgroundColor: COLORS.surface2 }}>
           <AppImage uri={item.thumbnailUrl} style={{ width: "100%", height: "100%" }} />
         </View>
-        <View style={{ padding: 12, gap: 6 }}>
-          <AppText variant="title" numberOfLines={2} style={{ fontWeight: "600" }}>
+        <View style={{ padding: 12, paddingBottom: 14, gap: 4 }}>
+          <AppText numberOfLines={2} style={{ fontSize: 14.5, fontWeight: "700", lineHeight: 21, minHeight: 42 }}>
             {cleanDesignTitle(item.title, culture)}
           </AppText>
           {item.categoryName ? <AppText variant="caption" numberOfLines={1}>{item.categoryName}</AppText> : null}
           {isConcept ? <ConceptMeter score={(item as ConceptItem).score} culture={culture} matchLabel={matchLabel} /> : null}
           {!isConcept && showPrice && typeof fromPrice === "number" ? (
-            <AppText variant="body" color={COLORS.primaryDark} bold>
+            <AppText style={{ fontSize: 14.5, color: COLORS.primaryDark, fontWeight: "800", marginTop: 2 }}>
               {tk("from")} {formatMoney(fromPrice, culture, (item as CatalogItem).currencyCode, tk("Toman"))}
             </AppText>
           ) : null}
@@ -103,13 +102,18 @@ export function DesignCard({ item, culture, showPrice = true, matchLabel }: Desi
           style={{
             position: "absolute",
             top: 8,
-            [heartSide]: 8,
+            [sides.start]: 8,
             width: 34,
             height: 34,
             borderRadius: 17,
-            backgroundColor: "rgba(255,255,255,0.92)",
+            backgroundColor: "rgba(255,255,255,0.96)",
             alignItems: "center",
             justifyContent: "center",
+            shadowColor: "#3b2a1a",
+            shadowOpacity: 0.16,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 3 },
+            elevation: 4,
           }}
         >
           {busy ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name={favorited ? "heart" : "heart-outline"} size={19} color={favorited ? COLORS.err : COLORS.text} />}

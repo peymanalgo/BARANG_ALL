@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Sc
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS } from "../config/theme";
 import { AiApi } from "../api";
 import { useI18n } from "../i18n/I18nContext";
@@ -10,7 +11,6 @@ import { useAuth } from "../state/AuthContext";
 import { useFeatures } from "../state/FeaturesContext";
 import { AppText, useUiFont } from "../ui/primitives";
 import { errorMessage } from "../ui/hooks";
-import { useSides } from "../ui/rtl";
 import { toLocaleDigits } from "../utils/format";
 
 interface Message {
@@ -26,13 +26,16 @@ const SUGGESTIONS = [
   { label: "My profile", question: "Show my profile information" },
 ];
 
+/** Screens that carry the tab bar; the button is lifted above it there. */
+const TAB_SCREENS = new Set(["/", "/catalog", "/orders", "/account"]);
+
 /** Floating store assistant rendered on every storefront and account screen. */
 export function AiAssistant() {
   const { t, tk, culture, mapError } = useI18n();
   const { signedIn, customerReady } = useAuth();
   const features = useFeatures();
   const font = useUiFont();
-  const sides = useSides();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const params = useLocalSearchParams();
@@ -110,52 +113,8 @@ export function AiAssistant() {
     setNotice(null);
   };
 
-  if (!features.enabled("ai.assistant")) return null;
-
-  if (!open) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={tk("Store assistant")}
-        onPress={() => setOpen(true)}
-        style={{
-          position: "absolute",
-          top: "52%",
-          [sides.end]: 14,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          overflow: "hidden",
-          elevation: 8,
-          shadowColor: "#000",
-          shadowOpacity: 0.22,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 5 },
-          zIndex: 900,
-        }}
-      >
-        <LinearGradient colors={[COLORS.aiFrom, COLORS.aiMid, COLORS.aiTo]} style={StyleSheet.absoluteFill} />
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="chatbubble-ellipses" size={25} color="#ffffff" />
-          <View
-            style={{
-              position: "absolute",
-              top: 12,
-              [sides.start === "right" ? "left" : "right"]: 12,
-              width: 10,
-              height: 10,
-              borderRadius: 5,
-              backgroundColor: COLORS.aiOnline,
-              borderWidth: 2,
-              borderColor: "#ffffff",
-            }}
-          />
-        </View>
-      </Pressable>
-    );
-  }
-
   // Sign-in and profile completion bring the user straight back to the page the assistant was opened on
+  // (before the early returns below, so the same hooks run on every render)
   const here = useMemo(() => {
     const query = Object.entries(params)
       .filter(([, value]) => typeof value === "string")
@@ -163,6 +122,56 @@ export function AiAssistant() {
       .join("&");
     return query ? `${pathname}?${query}` : pathname;
   }, [pathname, params]);
+
+  // The editor has no spare corner: its stage, dock and order bar fill the screen edge to edge.
+  // Signing in, signing up and paying leave no question for the assistant either.
+  if (!features.enabled("ai.assistant") || pathname === "/studio" || pathname.startsWith("/auth") || pathname.startsWith("/payment")) return null;
+
+  if (!open) {
+    // Docked in the bottom end corner, clear of the tab bar on the five tab screens and of nothing else
+    const bottom = (TAB_SCREENS.has(pathname) ? 78 : 24) + insets.bottom;
+    return (
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom, alignItems: "flex-end", zIndex: 900 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tk("Store assistant")}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => ({
+            marginHorizontal: 16,
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            overflow: "hidden",
+            elevation: 8,
+            shadowColor: "#9a3412",
+            shadowOpacity: 0.32,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 6 },
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+          })}
+        >
+          <LinearGradient colors={[COLORS.aiFrom, COLORS.aiMid, COLORS.aiTo]} style={StyleSheet.absoluteFill} />
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="chatbubble-ellipses" size={25} color="#ffffff" />
+            <View
+              style={{
+                position: "absolute",
+                top: 9,
+                right: 9,
+                width: 11,
+                height: 11,
+                borderRadius: 6,
+                backgroundColor: COLORS.aiOnline,
+                borderWidth: 2,
+                borderColor: "#ffffff",
+              }}
+            />
+          </View>
+        </Pressable>
+      </View>
+    );
+  }
+
   const leaveTo = (path: "/auth/login" | "/auth/complete-profile") => {
     setOpen(false);
     router.push({ pathname: path, params: { returnUrl: here } });
@@ -170,29 +179,30 @@ export function AiAssistant() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel={tk("Close")} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        pointerEvents="box-none"
-        style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, justifyContent: "center", alignItems: "center" }}
-      >
-        <View
-          style={{
-            width: wide ? "96%" : 386,
-            maxWidth: 980,
-            height: wide ? "84%" : 560,
-            maxHeight: "86%",
-            borderRadius: 20,
-            backgroundColor: "rgba(255,253,250,0.97)",
-            overflow: "hidden",
-            shadowColor: "#000",
-            shadowOpacity: 0.28,
-            shadowRadius: 24,
-            shadowOffset: { width: 0, height: 12 },
-            elevation: 16,
-          }}
+      <View style={StyleSheet.absoluteFill}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(28,23,19,0.5)" }]} onPress={() => setOpen(false)} accessibilityLabel={tk("Close")} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 14 }}
         >
-          <LinearGradient colors={[COLORS.aiFrom, COLORS.aiMid, COLORS.aiTo]} style={{ padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View
+            style={{
+              // The card never exceeds the screen: on a phone it fills the width inside the margins
+              width: "100%",
+              maxWidth: wide ? 980 : 430,
+              height: wide ? "88%" : "84%",
+              maxHeight: "88%",
+              borderRadius: 26,
+              backgroundColor: COLORS.surface,
+              overflow: "hidden",
+              shadowColor: "#1c1208",
+              shadowOpacity: 0.3,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 12 },
+              elevation: 24,
+            }}
+          >
+            <LinearGradient colors={[COLORS.aiFrom, COLORS.aiMid, COLORS.aiTo]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="chatbubble-ellipses" size={20} color="#ffffff" />
             </View>
@@ -242,9 +252,10 @@ export function AiAssistant() {
                     key={suggestion.label}
                     accessibilityRole="button"
                     onPress={() => void send(tk(suggestion.question))}
-                    style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border }}
+                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: COLORS.primarySoft, opacity: pressed ? 0.7 : 1 })}
                   >
-                    <AppText style={{ fontSize: 12.5, fontWeight: "600", color: COLORS.primaryDark }}>{tk(suggestion.label)}</AppText>
+                    <Ionicons name="sparkles-outline" size={13} color={COLORS.primaryDark} />
+                    <AppText style={{ fontSize: 12.5, fontWeight: "700", color: COLORS.primaryDark }}>{tk(suggestion.label)}</AppText>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -260,17 +271,15 @@ export function AiAssistant() {
                   onSubmitEditing={() => void send(input)}
                   style={{
                     flex: 1,
-                    minHeight: 46,
+                    minHeight: 48,
                     maxHeight: 110,
                     fontFamily: font,
                     fontSize: 14.5,
                     color: COLORS.text,
-                    backgroundColor: COLORS.surface,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
-                    paddingVertical: Platform.OS === "web" ? 10 : 11,
+                    backgroundColor: COLORS.field,
+                    borderRadius: 22,
+                    paddingHorizontal: 16,
+                    paddingVertical: Platform.OS === "web" ? 11 : 12,
                   }}
                 />
                 <Pressable
@@ -278,22 +287,24 @@ export function AiAssistant() {
                   accessibilityLabel={tk("Send")}
                   disabled={sending || !input.trim()}
                   onPress={() => void send(input)}
-                  style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center", opacity: sending || !input.trim() ? 0.5 : 1 }}
+                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center", overflow: "hidden", opacity: sending || !input.trim() ? 0.45 : pressed ? 0.8 : 1 })}
                 >
+                  <LinearGradient colors={[COLORS.aiFrom, COLORS.aiMid, COLORS.aiTo]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                   <Ionicons name="arrow-up" size={22} color="#ffffff" />
                 </Pressable>
               </View>
             </View>
           ) : null}
         </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
 function HeaderIcon({ name, label, onPress }: { name: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", opacity: pressed ? 0.7 : 1 })}>
       <Ionicons name={name} size={22} color="#ffffff" />
     </Pressable>
   );
@@ -304,15 +315,19 @@ function Bubble({ role, children }: { role: "user" | "assistant" | "error"; chil
   return (
     <View
       style={{
-        maxWidth: "88%",
+        maxWidth: "86%",
         alignSelf: role === "user" ? "flex-end" : "flex-start",
         backgroundColor: tone.bg,
-        borderRadius: 16,
+        // The corner next to the speaker stays tucked in, the others are round
+        borderTopStartRadius: role === "user" ? 6 : 20,
+        borderTopEndRadius: role === "user" ? 20 : 6,
+        borderBottomStartRadius: 20,
+        borderBottomEndRadius: 20,
         paddingHorizontal: 14,
         paddingVertical: 10,
       }}
     >
-      <AppText style={{ fontSize: 14.5, color: tone.fg }}>{children}</AppText>
+      <AppText style={{ fontSize: 14.5, color: tone.fg, lineHeight: 22 }}>{children}</AppText>
     </View>
   );
 }
@@ -320,9 +335,16 @@ function Bubble({ role, children }: { role: "user" | "assistant" | "error"; chil
 function Gate({ text, action, onAction }: { text: string; action: string; onAction: () => void }) {
   return (
     <View style={{ alignItems: "center", paddingVertical: 28, gap: 12 }}>
-      <AppText center style={{ fontSize: 14.5 }}>{text}</AppText>
-      <Pressable accessibilityRole="button" onPress={onAction} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, backgroundColor: COLORS.primary }}>
-        <AppText color="#ffffff" bold>{action}</AppText>
+      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name="chatbubble-ellipses-outline" size={28} color={COLORS.primary} />
+      </View>
+      <AppText center style={{ fontSize: 14.5 }}>
+        {text}
+      </AppText>
+      <Pressable accessibilityRole="button" onPress={onAction} style={({ pressed }) => ({ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 999, backgroundColor: COLORS.primary, opacity: pressed ? 0.8 : 1 })}>
+        <AppText color="#ffffff" bold>
+          {action}
+        </AppText>
       </Pressable>
     </View>
   );

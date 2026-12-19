@@ -348,9 +348,11 @@ await step("address add, update, set default, remove", async () => {
 
 /** The wizard's checkout sequence (studio/checkout.ts), returning the priced draft. */
 let printMethodNote = "";
-async function wizardOrder({ payWith, withUpload = false }) {
+async function wizardOrder({ payWith, withUpload = false, orientation = "portrait" }) {
   const product = config.products[0];
   const variant = product.variants[0];
+  // A landscape print area is recorded with its sides swapped (studio/layout.ts printSizeCm)
+  const landscape = orientation === "landscape";
   const addresses = (await ok("GET", customer("/addresses"))).filter((row) => row.isActive !== false);
   // The customer's default address, or plain values when the address book is empty
   const selected = addresses.find((row) => row.isDefault) ?? addresses[0] ?? {
@@ -401,7 +403,7 @@ async function wizardOrder({ payWith, withUpload = false }) {
     return typeof order?.version === "number" ? order.version : 0;
   };
   const item = await ok("POST", `/client/orders/${orderId}/items`, { body: { productId: product.id, productVariantId: variant.id, quantity: 1, notes, version: await version() }, headers: { "Idempotency-Key": key } });
-  const printOperation = { sequence: 1, printPositionCode: "FRONT", printMethodCode: "A4", width: 21, height: 29.7, artworkVersionId, fileVersionId, notes: "اندازه چاپ A4 · A4" };
+  const printOperation = { sequence: 1, printPositionCode: "FRONT", printMethodCode: "A4", width: landscape ? 29.7 : 21, height: landscape ? 21 : 29.7, artworkVersionId, fileVersionId, notes: `اندازه چاپ A4${landscape ? " (افقی)" : ""} · A4` };
   const print = await call("POST", `/client/orders/${orderId}/items/${item.id}/print-operations`, { body: { ...printOperation, version: await version() } });
   printMethodNote = print.ok ? "print size stored in printMethodCode" : problemCode(print) === "order.invalid_print_method" ? "printMethodCode refused (order.invalid_print_method), size kept in width/height/notes" : null;
   if (!print.ok) {
@@ -413,6 +415,17 @@ async function wizardOrder({ payWith, withUpload = false }) {
   return { orderId, pricing, payWith, printMethodNote };
 }
 
+/** B2C and the app cancel with the fixed code "customer-change"; Core's own list is the fallback. */
+async function cancelDraft(orderId, version) {
+  const attempt = await call("POST", `/client/orders/${orderId}/cancel`, { body: { reasonCode: "customer-change", reasonText: "E2E draft cancelled", version } });
+  if (attempt.ok) return true;
+  const reasons = await ok("GET", "/client/lookups/order.cancellation.reason/options", { query: { culture: CULTURE } });
+  const reasonCode = Array.isArray(reasons) && reasons[0]?.code ? reasons[0].code : "customer-change";
+  await ok("POST", `/client/orders/${orderId}/cancel`, { body: { reasonCode, reasonText: "E2E draft cancelled", version: (await ok("GET", `/client/orders/${orderId}`)).version } });
+  console.log(`          WARNING: reason "customer-change" was rejected (HTTP ${attempt.status} ${problemCode(attempt) ?? ""}), cancelled with "${reasonCode}"`);
+  return false;
+}
+
 await step(`draft order (source Mobile) is created and ${KEEP_DRAFT ? "kept" : "cancelled"}`, async () => {
   const { orderId } = await wizardOrder({});
   const detail = await ok("GET", `/client/orders/${orderId}`);
@@ -421,17 +434,20 @@ await step(`draft order (source Mobile) is created and ${KEEP_DRAFT ? "kept" : "
   assert(detail.items?.[0]?.printOperations?.length, "the order has no print operation");
   let note = `order ${orderId}, source ${detail.source ?? "n/a"}; ${printMethodNote}`;
   if (KEEP_DRAFT) return `${note}; left as Draft, so it stays in the cart of ${MOBILE}`;
-  // B2C and the app cancel with the fixed code "customer-change"; Core's own list is the fallback
-  const attempt = await call("POST", `/client/orders/${orderId}/cancel`, { body: { reasonCode: "customer-change", reasonText: "E2E draft cancelled", version: detail.version } });
-  if (!attempt.ok) {
-    const reasons = await ok("GET", "/client/lookups/order.cancellation.reason/options", { query: { culture: CULTURE } });
-    const reasonCode = Array.isArray(reasons) && reasons[0]?.code ? reasons[0].code : "customer-change";
-    await ok("POST", `/client/orders/${orderId}/cancel`, { body: { reasonCode, reasonText: "E2E draft cancelled", version: (await ok("GET", `/client/orders/${orderId}`)).version } });
-    note += `; WARNING: reason "customer-change" was rejected (HTTP ${attempt.status} ${problemCode(attempt) ?? ""}), cancelled with "${reasonCode}"`;
-  }
+  await cancelDraft(orderId, detail.version);
   const after = await ok("GET", `/client/orders/${orderId}`);
   assert(String(after.status).toLowerCase() === "cancelled", `status is ${after.status}`);
   return note;
+});
+
+await step("a landscape print area reaches the order turned (29.7 × 21)", async () => {
+  const { orderId } = await wizardOrder({ orientation: "landscape" });
+  const detail = await ok("GET", `/client/orders/${orderId}`);
+  const operation = detail.items?.[0]?.printOperations?.[0];
+  assert(operation, "the order has no print operation");
+  assert(Number(operation.width) === 29.7 && Number(operation.height) === 21, `the print operation is ${operation.width} × ${operation.height}`);
+  if (!KEEP_DRAFT) await cancelDraft(orderId, detail.version);
+  return `order ${orderId}, print operation ${operation.width} × ${operation.height}${KEEP_DRAFT ? ", left as Draft" : ""}`;
 });
 
 // ───────────────────────── flows that leave data behind ─────────────────────────

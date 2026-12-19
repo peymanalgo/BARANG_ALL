@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { COLORS } from "@/config/theme";
 import { CustomerApi, type FeedbackItem } from "@/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { useAuth } from "@/state/AuthContext";
 import { errorMessage, useAsync, useFeatureGate, useRequireAuth } from "@/ui/hooks";
-import { AppText, Button, Card, ErrorState, Field, InlineAlert, Screen, ScreenLoader, ScrollBody } from "@/ui/primitives";
+import { AppText, Button, Card, Chip, ErrorState, Field, InlineAlert, Screen, ScreenLoader, ScrollBody } from "@/ui/primitives";
 import { AccountAppBar } from "@/components/AccountMenu";
 import { formatAppDateTime } from "@/utils/jalali";
 
@@ -98,20 +98,9 @@ export default function FeedbackScreen() {
 
           <AppText variant="label">{tk("Type")}</AppText>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {FEEDBACK_TYPES.map((code) => {
-              const active = type === code;
-              return (
-                <Pressable
-                  key={code}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setType(code)}
-                  style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: active ? COLORS.primary : COLORS.border, backgroundColor: active ? COLORS.primary : COLORS.surface }}
-                >
-                  <AppText bold color={active ? "#ffffff" : COLORS.text}>{typeLabels[code]}</AppText>
-                </Pressable>
-              );
-            })}
+            {FEEDBACK_TYPES.map((code) => (
+              <Chip key={code} label={typeLabels[code]} active={type === code} onPress={() => setType(code)} />
+            ))}
           </View>
           <Field label={tk("Subject")} value={subject} onChangeText={setSubject} maxLength={120} />
           <Field label={tk("Message")} value={body} onChangeText={setBody} multiline maxLength={2000} />

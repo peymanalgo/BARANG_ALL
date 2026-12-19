@@ -16,7 +16,7 @@ interface CartContextValue {
   previews: CartPreview[];
   previewsLoaded: boolean;
   refresh: () => Promise<void>;
-  /** Loads the previews once; call it when the cart sheet opens */
+  /** Loads the previews afresh; call it whenever the cart sheet opens */
   loadPreviews: () => Promise<void>;
 }
 
@@ -59,7 +59,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [customerId]);
 
   const loadPreviews = useCallback(async () => {
-    if (previewsLoaded || !customerId) return;
+    if (!customerId) return;
     if (previewRequest.current) return previewRequest.current;
     previewRequest.current = (async () => {
       try {
@@ -84,7 +84,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
     })();
     return previewRequest.current;
-  }, [customerId, previewsLoaded]);
+  }, [customerId]);
 
   useEffect(() => {
     void refresh();

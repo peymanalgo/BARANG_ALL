@@ -18,7 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(webBasePath ? { experiments: { ...config?.experiments, baseUrl: webBasePath } } : {}),
   name: "پی‌رنگ | Peyrang",
   slug: "peyrang-mobile",
-  version: "1.0.1",
+  version: "1.0.3",
   runtimeVersion: { policy: "appVersion" },
   scheme: "peyrang",
   orientation: "portrait",
@@ -37,7 +37,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "ir.barang.peyrang.mobile",
-    versionCode: 2,
+    versionCode: 4,
     adaptiveIcon: {
       backgroundColor: "#faf7f2",
       foregroundImage: "./assets/icons/maskable-512.png",

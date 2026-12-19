@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, Platform, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "@/config/theme";
@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { useAuth } from "@/state/AuthContext";
 import { useCart } from "@/state/CartContext";
 import { errorMessage, isInsufficientBalance } from "@/ui/hooks";
-import { AppText, Button, Card, Divider, EmptyState, ErrorState, InlineAlert, Screen, ScreenLoader } from "@/ui/primitives";
+import { AppBar, AppText, Button, Card, Divider, EmptyState, ErrorState, InlineAlert, Screen, ScreenLoader } from "@/ui/primitives";
 import { StoreHeader } from "@/components/StoreHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Sheet } from "@/components/Sheet";
@@ -53,7 +53,10 @@ function describeDraft(
     if (part.startsWith("طرح: ")) title = part.slice("طرح: ".length).trim();
     else if (part.startsWith("متن طرح: ")) title = `«${part.slice("متن طرح: ".length).trim()}»`;
   }
-  if (!title) title = product || NO_TITLE;
+  if (!title) {
+    // A draft that names neither its design nor its product is called by the product half of its variant
+    title = product || variant.split(" - ")[0].trim() || NO_TITLE;
+  }
 
   const meta: string[] = [];
   if (product) meta.push(product);
@@ -220,17 +223,19 @@ export default function CartScreen() {
 
   return (
     <Screen>
-      <StoreHeader />
+      {Platform.OS === "web" ? <StoreHeader /> : <AppBar title={tk("Cart")} right={<Button compact variant="secondary" icon="add" label={tk("Add new order")} onPress={() => router.navigate("/studio?new=1")} />} />}
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(true); }} tintColor={COLORS.primary} />}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <AppText variant="h1">{`🛒 ${tk("Cart")}`}</AppText>
-          <Button compact variant="secondary" label={`✨ ${tk("Add new order")}`} onPress={() => router.navigate("/studio?new=1")} />
-        </View>
+        {Platform.OS === "web" ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <AppText variant="h1">{tk("Cart")}</AppText>
+            <Button compact variant="secondary" icon="add" label={tk("Add new order")} onPress={() => router.navigate("/studio?new=1")} />
+          </View>
+        ) : null}
 
         {!ready ? (
           <ScreenLoader />
@@ -276,7 +281,7 @@ export default function CartScreen() {
                       hitSlop={6}
                       style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}
                     >
-                      <Ionicons name="trash-outline" size={18} color={COLORS.err} />
+                      <Ionicons name="trash-outline" size={17} color={COLORS.err} />
                       <AppText variant="label" color={COLORS.err}>{tk("Remove")}</AppText>
                     </Pressable>
                   </Card>
@@ -284,11 +289,11 @@ export default function CartScreen() {
 
                 {outcome ? (
                   <View style={{ gap: 4 }}>
-                    {outcome.paid.length ? <InlineAlert kind="ok" message={`✅ ${tk("Paid — submitted orders:")} ${outcome.paid.map((entry) => entry.label).join(" · ")}`} /> : null}
+                    {outcome.paid.length ? <InlineAlert kind="ok" message={`${tk("Paid — submitted orders:")} ${outcome.paid.map((entry) => entry.label).join(" · ")}`} /> : null}
                     {outcome.failed.length ? (
-                      <InlineAlert kind="error" message={`⚠️ ${tk("These items were not paid and stay in the cart:")} ${outcome.failed.map((item) => item.message).join("، ")}`} />
+                      <InlineAlert kind="error" message={`${tk("These items were not paid and stay in the cart:")} ${outcome.failed.map((item) => item.message).join("، ")}`} />
                     ) : null}
-                    {!outcome.paid.length && !outcome.failed.length ? <InlineAlert kind="error" message={`⚠️ ${tk("Payment failed")}`} /> : null}
+                    {!outcome.paid.length && !outcome.failed.length ? <InlineAlert kind="error" message={tk("Payment failed")} /> : null}
                   </View>
                 ) : null}
 
@@ -301,14 +306,15 @@ export default function CartScreen() {
                 </View>
               </View>
               <Divider />
-              <Button label={`🏦 ${tk("Pay all (gateway)")}`} loading={payMethod === "gateway"} disabled={payMethod !== null} onPress={() => void payAll("gateway")} />
-              <Button variant="secondary" label={`👛 ${tk("Pay all (wallet)")}`} loading={payMethod === "wallet"} disabled={payMethod !== null} onPress={() => void payAll("wallet")} />
+              <Button icon="card-outline" label={tk("Pay all (gateway)")} loading={payMethod === "gateway"} disabled={payMethod !== null} onPress={() => void payAll("gateway")} />
+              <Button variant="secondary" icon="wallet-outline" label={tk("Pay all (wallet)")} loading={payMethod === "wallet"} disabled={payMethod !== null} onPress={() => void payAll("wallet")} />
                 </Card>
               </>
             )}
           </>
         )}
-        <SiteFooter />
+        {/* The footer waits for the list: shown while the rows load it would sit under the title and jump down */}
+        {ready && signedIn && customerReady && !loading && !error ? <SiteFooter /> : null}
       </ScrollView>
 
       <Sheet visible={removing !== null} onClose={() => !removeBusy && setRemoving(null)} title={tk("Remove from cart")}>

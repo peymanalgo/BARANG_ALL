@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import type { ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, View } from "react-native";
@@ -29,6 +29,12 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** The studio is the one dark screen; its status bar needs light icons. */
+function StatusBarStyle() {
+  const pathname = usePathname();
+  return <StatusBar style={pathname === "/studio" ? "light" : "dark"} />;
+}
+
 export default function RootLayout() {
   const fontsReady = useAppFonts();
   const booting = Platform.OS !== "web" && !fontsReady;
@@ -51,7 +57,7 @@ export default function RootLayout() {
                           contentStyle: { backgroundColor: COLORS.bg },
                         }}
                       />
-                      <StatusBar style="dark" />
+                      <StatusBarStyle />
                       <AiAssistant />
                       <PwaInstall />
                     </View>

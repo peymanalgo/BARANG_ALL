@@ -273,7 +273,7 @@ export default function OrderDetailScreen() {
           </View>
         ) : null}
 
-        {paidNotice ? <InlineAlert kind="ok" message={`✓ ${tk("Wallet payment completed successfully.")}`} /> : null}
+        {paidNotice ? <InlineAlert kind="ok" message={tk("Wallet payment completed successfully.")} /> : null}
         {payErrorCode ? (
           <View style={{ gap: 6 }}>
             <InlineAlert kind="error" message={walletPayErrorMessage(payErrorCode, tk)} />
@@ -319,7 +319,7 @@ export default function OrderDetailScreen() {
         ) : null}
 
         {status === "Cancelled" ? (
-          <InlineAlert kind="error" message={`✕ ${tk("This order was cancelled.")}`} />
+          <InlineAlert kind="error" message={tk("This order was cancelled.")} />
         ) : (
           <Card style={{ gap: 10 }}>
             <Stepper stage={stage} labels={[tk("Placed"), tk("In production"), tk("Shipped"), tk("Delivered")]} culture={culture} />

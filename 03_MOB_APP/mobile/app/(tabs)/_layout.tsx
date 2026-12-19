@@ -12,7 +12,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: tk("Home") }} />
       <Tabs.Screen name="catalog" options={{ title: tk("Designs") }} />
-      <Tabs.Screen name="studio" options={{ title: tk("Design") }} />
+      <Tabs.Screen name="studio" options={{ title: tk("Studio") }} />
       <Tabs.Screen name="orders" options={{ title: tk("Orders") }} />
       <Tabs.Screen name="account" options={{ title: tk("Account") }} />
     </Tabs>

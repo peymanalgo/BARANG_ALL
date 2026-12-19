@@ -6,7 +6,8 @@ import { useI18n } from "@/i18n/I18nContext";
 import { useFeatures } from "@/state/FeaturesContext";
 import { four, useSite } from "@/state/SiteContext";
 import { useAsync } from "@/ui/hooks";
-import { AppBar, AppImage, AppText, Button, Card, EmptyState, ErrorState, Screen, ScreenLoader, ScrollBody } from "@/ui/primitives";
+import { AppBar, AppImage, AppText, Button, Card, EmptyState, ErrorState, IconTile, Screen, ScreenLoader, ScrollBody } from "@/ui/primitives";
+import { useDirectionalIcons } from "@/ui/rtl";
 import { SiteFooter } from "@/components/SiteFooter";
 import { formatAmount } from "@/utils/format";
 import { formatAppDate } from "@/utils/jalali";
@@ -17,6 +18,7 @@ const EXCERPT_LENGTH = 140;
 /** Blog index (B2C Pages/Blog.cshtml): count, cards, and "Older posts" while more pages exist. */
 export default function BlogIndexScreen() {
   const { culture, tk, mapError } = useI18n();
+  const icons = useDirectionalIcons();
   const features = useFeatures();
   const site = useSite();
   const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
@@ -62,8 +64,8 @@ export default function BlogIndexScreen() {
                       {post.thumbnailUrl ? (
                         <AppImage uri={post.thumbnailUrl} style={{ width: "100%", height: 160, borderRadius: RADIUS.md, marginBottom: 12 }} />
                       ) : (
-                        <View style={{ width: "100%", height: 120, borderRadius: RADIUS.md, marginBottom: 12, backgroundColor: COLORS.surface2, alignItems: "center", justifyContent: "center" }}>
-                          <AppText style={{ fontSize: 40 }}>✍️</AppText>
+                        <View style={{ width: "100%", height: 120, borderRadius: RADIUS.md, marginBottom: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                          <IconTile name="create-outline" tint="orange" size={62} iconSize={30} />
                         </View>
                       )}
                       <AppText variant="h3">{site.pick(four(post.titleFa, post.titleEn, post.titleAr, post.titleEs))}</AppText>
@@ -80,7 +82,7 @@ export default function BlogIndexScreen() {
             </View>
             {page * PAGE_SIZE < data.totalCount ? (
               <View style={{ alignItems: "flex-start", marginTop: 18 }}>
-                <Button compact variant="secondary" label={`${tk("Older posts")} →`} onPress={() => router.push({ pathname: "/blog", params: { page: String(page + 1) } })} />
+                <Button compact variant="secondary" trailingIcon={icons.next} label={tk("Older posts")} onPress={() => router.push({ pathname: "/blog", params: { page: String(page + 1) } })} />
               </View>
             ) : null}
           </>

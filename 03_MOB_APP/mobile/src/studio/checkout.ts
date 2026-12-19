@@ -8,6 +8,7 @@ import type { Address, AddressInput, PricingPreview, UploadAsset } from "../api"
 import { ApiError } from "../api/http";
 import { isInsufficientBalance } from "../ui/hooks";
 import { randomIdempotencyKey } from "../utils/format";
+import { printSizeCm, printSizeCodeOf, type PrintOrientation } from "./layout";
 
 export interface StudioOrderState {
   mode: "bank" | "upload";
@@ -20,6 +21,8 @@ export interface StudioOrderState {
   quantity: number;
   printSizeCode: string;
   printSizeName: string;
+  /** "landscape" turns the print area (its sides are swapped on the print operation); anything else is portrait */
+  printOrientation?: PrintOrientation;
   printPosition: "FRONT" | "BACK";
   shirtColorCode: string | null;
   shirtColorName: string | null;
@@ -285,18 +288,19 @@ export async function createWizardOrder(state: StudioOrderState, ctx: CheckoutCo
     return fail("item-failed", error);
   }
 
-  const code = state.printSizeCode.toUpperCase();
-  const size = code === "A3" ? { width: 30, height: 42 } : code === "A5" ? { width: 14, height: 21 } : { width: 21, height: 29.7 };
+  const code = printSizeCodeOf(state.printSizeCode) ?? "A4";
+  const landscape = state.printOrientation === "landscape";
+  const size = printSizeCm(code, landscape ? "landscape" : "portrait");
   const printOperation = {
     sequence: 1,
     printPositionCode: state.printPosition,
     // B2C records the print size in printMethodCode
-    printMethodCode: state.printSizeCode,
+    printMethodCode: code,
     width: size.width,
     height: size.height,
     artworkVersionId,
     fileVersionId,
-    notes: `اندازه چاپ ${state.printSizeCode} · ${state.printSizeName}`,
+    notes: `اندازه چاپ ${code}${landscape ? " (افقی)" : ""} · ${state.printSizeName}`,
   };
   try {
     await OrderApi.addPrintOperation(orderId, itemId, { ...printOperation, version: await version(orderId) });

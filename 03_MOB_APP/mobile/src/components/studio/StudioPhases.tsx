@@ -375,21 +375,25 @@ export function GatewayDialog({ visible, amount, currency, culture, demo, onClos
   ];
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => { if (!busy) onClose(); }} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,6,12,0.7)" }]} onPress={() => { if (!busy) onClose(); }} accessibilityLabel={tk("Close")} />
-      <View style={{ position: "absolute", left: 16, right: 16, top: "22%", borderRadius: 18, padding: 20, gap: 14, backgroundColor: COLORS.studioPanel }}>
-        <AppText variant="h2" color={C.ink} center>{demo ? `ZARINPAL-DEMO GATEWAY · ${tk("DEMO GATEWAY")}` : tk("Secure payment gateway")}</AppText>
-        <AppText variant="h1" color={C.acc} center>{formatMoney(amount, culture, currency, tk("Toman"))}</AppText>
-        <AppText color={C.sub} center style={{ fontSize: 13 }}>{tk("Peyrang Khan print order payment")}</AppText>
-        <View style={{ gap: 8, padding: 14, borderRadius: 12, backgroundColor: C.panel2, borderWidth: 1, borderColor: C.border, direction: "ltr" }}>
-          {rows.map(([name, value]) => (
-            <View key={name} style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: C.sub }}>{name}</Text>
-              <Text style={{ color: C.ink, fontWeight: "700" }}>{value}</Text>
+      <View style={StyleSheet.absoluteFill}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,6,12,0.7)" }]} onPress={() => { if (!busy) onClose(); }} accessibilityLabel={tk("Close")} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 20 }}>
+          <View style={{ width: "100%", maxWidth: 420, borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", padding: 20, gap: 14, backgroundColor: COLORS.studioPanel, shadowColor: "#000000", shadowOpacity: 0.4, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 24 }}>
+            <AppText variant="h2" color={C.ink} center>{demo ? `ZARINPAL-DEMO GATEWAY · ${tk("DEMO GATEWAY")}` : tk("Secure payment gateway")}</AppText>
+            <AppText variant="h1" color={C.acc} center>{formatMoney(amount, culture, currency, tk("Toman"))}</AppText>
+            <AppText color={C.sub} center style={{ fontSize: 13 }}>{tk("Peyrang Khan print order payment")}</AppText>
+            <View style={{ gap: 8, padding: 14, borderRadius: 14, backgroundColor: C.panel2, borderWidth: 1, borderColor: C.border, direction: "ltr" }}>
+              {rows.map(([name, value]) => (
+                <View key={name} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <Text style={{ color: C.sub }}>{name}</Text>
+                  <Text style={{ color: C.ink, fontWeight: "700" }}>{value}</Text>
+                </View>
+              ))}
             </View>
-          ))}
+            <Button label={tk("Pay")} icon="lock-closed-outline" loading={busy} onPress={() => void pay()} />
+            <Button variant="ghost" label={tk("Cancel")} disabled={busy} onPress={onClose} />
+          </View>
         </View>
-        <Button label={`${tk("Pay")} ✓`} loading={busy} onPress={() => void pay()} />
-        <Button variant="ghost" label={tk("Cancel")} disabled={busy} onPress={onClose} />
       </View>
     </Modal>
   );

@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { useAuth } from "@/state/AuthContext";
 import { errorMessage } from "@/ui/hooks";
 import { AppBar, AppText, Button, Field, InlineAlert, Screen } from "@/ui/primitives";
+import { AUTH_INPUT, AuthShell } from "@/components/AuthShell";
 import { isValidTarget, maskTarget, normalizeTarget, passwordMeetsPolicy } from "@/utils/validation";
 import { afterSignIn, safeReturnUrl } from "@/utils/routes";
 import { rememberReferral } from "@/utils/referral";
@@ -104,41 +105,43 @@ export default function RegisterScreen() {
     <Screen>
       <AppBar title={tk("Create your account")} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <AppText variant="h1">{tk("Sign up")}</AppText>
-        <AppText variant="muted">{tk("Two steps: your name and email or mobile, then the verification code.")}</AppText>
-        {error ? <InlineAlert kind="error" message={error} /> : null}
+        <AuthShell title={tk("Sign up")}>
+          <AppText variant="muted">{tk("Two steps: your name and email or mobile, then the verification code.")}</AppText>
+          {error ? <InlineAlert kind="error" message={error} /> : null}
 
-        {!codeSent ? (
-          <>
-            <Field label={tk("First name")} value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
-            <Field label={tk("Last name")} value={lastName} onChangeText={setLastName} autoComplete="family-name" />
-            <Field label={tk("Email or mobile number")} value={target} onChangeText={setTarget} placeholder="09121234567" keyboardType="email-address" autoComplete="email" />
-            <Field
-              label={tk("Invitation code (optional)")}
-              value={invite}
-              onChangeText={(value) => {
-                setInvite(value);
-                void rememberReferral(value);
-              }}
-              placeholder="ABC123"
-              autoCapitalize="characters"
-              maxLength={20}
-            />
-            <Button label={tk("Send verification code")} loading={busy === "send"} onPress={() => void sendCode()} />
-          </>
-        ) : (
-          <>
-            <InlineAlert kind="ok" message={tk("A verification code was sent to {0}.").replace("{0}", masked)} />
-            <Field label={tk("Verification code")} value={code} onChangeText={setCode} placeholder="1111" keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" />
-            {__DEV__ ? <AppText variant="caption">{tk("Development environment: enter the fixed code 1111.")}</AppText> : null}
-            <Field label={tk("Password")} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" hint={tk("Password: at least 9 characters with an uppercase letter, a lowercase letter and a digit — you can later sign in with it instead of the SMS code.")} />
-            <Field label={tk("Confirm password")} value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" />
-            <Button label={tk("Verify and create account")} loading={busy === "verify"} onPress={() => void verify()} />
-            <Button variant="ghost" label={tk("Change email/mobile")} onPress={() => setCodeSent(false)} />
-          </>
-        )}
+          {!codeSent ? (
+            <>
+              <Field label={tk("First name")} value={firstName} onChangeText={setFirstName} autoComplete="given-name" inputStyle={AUTH_INPUT} />
+              <Field label={tk("Last name")} value={lastName} onChangeText={setLastName} autoComplete="family-name" inputStyle={AUTH_INPUT} />
+              <Field label={tk("Email or mobile number")} value={target} onChangeText={setTarget} placeholder="09121234567" keyboardType="email-address" autoComplete="email" inputStyle={AUTH_INPUT} />
+              <Field
+                label={tk("Invitation code (optional)")}
+                value={invite}
+                onChangeText={(value) => {
+                  setInvite(value);
+                  void rememberReferral(value);
+                }}
+                placeholder="ABC123"
+                autoCapitalize="characters"
+                maxLength={20}
+                inputStyle={AUTH_INPUT}
+              />
+              <Button label={tk("Send verification code")} loading={busy === "send"} onPress={() => void sendCode()} />
+            </>
+          ) : (
+            <>
+              <InlineAlert kind="ok" message={tk("A verification code was sent to {0}.").replace("{0}", masked)} />
+              <Field label={tk("Verification code")} value={code} onChangeText={setCode} placeholder="1111" keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" inputStyle={AUTH_INPUT} />
+              {__DEV__ ? <AppText variant="caption">{tk("Development environment: enter the fixed code 1111.")}</AppText> : null}
+              <Field label={tk("Password")} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" hint={tk("Password: at least 9 characters with an uppercase letter, a lowercase letter and a digit — you can later sign in with it instead of the SMS code.")} inputStyle={AUTH_INPUT} />
+              <Field label={tk("Confirm password")} value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" inputStyle={AUTH_INPUT} />
+              <Button label={tk("Verify and create account")} loading={busy === "verify"} onPress={() => void verify()} />
+              <Button variant="ghost" label={tk("Change email/mobile")} onPress={() => setCodeSent(false)} />
+            </>
+          )}
+        </AuthShell>
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 }}>
           <AppText variant="muted">{tk("Already have an account?")}</AppText>
           <Pressable accessibilityRole="link" onPress={() => router.replace(loginUrl)} hitSlop={8}>
             <AppText color={COLORS.primaryDark} bold>{tk("Sign in")}</AppText>

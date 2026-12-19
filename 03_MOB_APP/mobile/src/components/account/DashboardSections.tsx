@@ -52,7 +52,7 @@ export function FavoritesCard({ items, tk, culture, onAll, onBrowse, onOpen, onR
             // the design as well (react-native-web gives the press of a nested element to the enclosing one)
             const heartSide = isRtlCulture(culture) ? "left" : "right";
             return (
-              <View key={item.artworkId} style={{ width: "47%", flexGrow: 1, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface2 }}>
+              <View key={item.artworkId} style={{ width: "47%", flexGrow: 1, borderRadius: 16, overflow: "hidden", backgroundColor: COLORS.surface2 }}>
                 <Pressable accessibilityRole="button" onPress={() => onOpen(item.artworkId)}>
                   <AppImage uri={item.thumbnailUrl} style={{ width: "100%", height: 110 }} />
                   <View style={{ padding: 8, [heartSide === "left" ? "paddingLeft" : "paddingRight"]: 40 }}>
@@ -121,18 +121,18 @@ export function InviteCard({ code, invitedCount, earned, culture, tk, t, onCopie
   const text = t("طرح‌های پی‌رنگ را ببین!", "Check out Peyrang prints!", "شاهد تصاميم بي‌رنگ!", "¡Mira los diseños de Peyrang!");
   const open = (url: string) => void Linking.openURL(url);
   return (
-    <Card style={{ gap: 10, borderColor: COLORS.primary }}>
+    <Card style={{ gap: 10, backgroundColor: COLORS.primarySoft }}>
       <AppText variant="h3">{tk("Invite friends")}</AppText>
       <AppText variant="muted">{tk("Share your invite code; earn gift credit on their first purchase.")}</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={tk("Copy")} onPress={() => void copy()} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 12, borderRadius: 12, backgroundColor: COLORS.primary }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tk("Copy")} onPress={() => void copy()} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 12, borderRadius: 999, backgroundColor: COLORS.primary }}>
         <AppText variant="h2" color="#ffffff">{code}</AppText>
         <Ionicons name="copy-outline" size={20} color="#ffffff" />
       </Pressable>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="WhatsApp" onPress={() => open(`https://wa.me/?text=${encodeURIComponent(`${text}?ref=${code}\nhttps://peyrang.ir/%3Fref%3D${code}`)}`)} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.okSoft }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="WhatsApp" onPress={() => open(`https://wa.me/?text=${encodeURIComponent(`${text}?ref=${code}\nhttps://peyrang.ir/%3Fref%3D${code}`)}`)} hitSlop={8} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.okSoft, opacity: pressed ? 0.7 : 1 })}>
           <Ionicons name="logo-whatsapp" size={24} color={COLORS.ok} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Telegram" onPress={() => open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`)} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.primarySoft }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Telegram" onPress={() => open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`)} hitSlop={8} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", opacity: pressed ? 0.7 : 1 })}>
           <Ionicons name="paper-plane-outline" size={22} color={COLORS.primaryDark} />
         </Pressable>
       </View>
@@ -153,7 +153,7 @@ export function SpecialPicksCard({ items, tk, culture, onAll, onOpen }: { items:
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {items.map((item) => (
-            <Pressable key={item.id} accessibilityRole="button" onPress={() => onOpen(item.id)} style={{ width: "47%", flexGrow: 1, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface2 }}>
+            <Pressable key={item.id} accessibilityRole="button" onPress={() => onOpen(item.id)} style={{ width: "47%", flexGrow: 1, borderRadius: 16, overflow: "hidden", backgroundColor: COLORS.surface2 }}>
               <AppImage uri={item.thumbnailUrl} style={{ width: "100%", height: 120 }} />
               <AppText variant="caption" numberOfLines={1} style={{ padding: 8 }}>{cleanDesignTitle(item.title, culture)}</AppText>
             </Pressable>

@@ -50,8 +50,9 @@ export function useDirectionalIcons() {
     () => ({
       forward: (isRtl ? "arrow-back" : "arrow-forward") as IconName,
       back: (isRtl ? "arrow-forward" : "arrow-back") as IconName,
-      next: (isRtl ? "chevron-left" : "chevron-right") as IconName,
-      previous: (isRtl ? "chevron-right" : "chevron-left") as IconName,
+      // Ionicons names its side chevrons back/forward: there is no chevron-left or chevron-right
+      next: (isRtl ? "chevron-back" : "chevron-forward") as IconName,
+      previous: (isRtl ? "chevron-forward" : "chevron-back") as IconName,
     }),
     [isRtl]
   );

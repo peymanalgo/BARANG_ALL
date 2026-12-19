@@ -149,7 +149,7 @@ function toNetworkError(caught: unknown): ApiError {
 /** A failover attempt must answer quickly or not at all: an unreachable address must not hold the request for the full timeout. */
 const FAILOVER_TIMEOUT_MS = 12000;
 /** After a successful failover the working address is tried first for this long, so a dead primary is not hit by every request. */
-const STICKY_MS = 60000;
+const STICKY_MS = 5 * 60 * 1000;
 
 let preferred: { mode: ApiEndpointMode; base: string; until: number } | null = null;
 
@@ -174,6 +174,24 @@ function safeToReplay(method: HttpMethod, options: RequestOptions): boolean {
   return method === "GET" || Boolean(options.headers?.["Idempotency-Key"]);
 }
 
+/**
+ * The address a write that cannot be repeated travels by. A read of the same path goes first: it changes nothing on
+ * the server, and an address that answers it — with any status — can take the write. Otherwise the first write after
+ * a quiet while went to the first address of the build, which cannot complete its handshake on phones, and the
+ * customer saw a network error (the sign-in code, for example).
+ */
+async function firstAnsweringBase(path: string, bases: string[], extraHeaders: Record<string, string>): Promise<string | null> {
+  for (const base of bases) {
+    try {
+      await executeOnce("GET", path, { timeoutMs: FAILOVER_TIMEOUT_MS, token: null }, base, extraHeaders);
+      return base;
+    } catch {
+      // Nothing came back from this address at all: the next one is asked
+    }
+  }
+  return null;
+}
+
 async function request<T>(method: HttpMethod, path: string, requestOptions: RequestOptions = {}): Promise<T> {
   const mode = requestOptions.mode ?? activeMode;
   const configuredBase = resolveBaseUrl(mode, customGatewayUrl);
@@ -188,8 +206,19 @@ async function request<T>(method: HttpMethod, path: string, requestOptions: Requ
 
   const now = Date.now();
   const sticky = preferred && preferred.mode === mode && preferred.until > now ? preferred.base : null;
-  const startBase = sticky !== null && failoverBases(mode).includes(sticky) ? sticky : configuredBase;
-  const alternates = [configuredBase, ...failoverBases(mode)].filter((base, index, list) => base !== startBase && list.indexOf(base) === index);
+  let startBase = sticky !== null && failoverBases(mode).includes(sticky) ? sticky : configuredBase;
+  let alternates = [configuredBase, ...failoverBases(mode)].filter((base, index, list) => base !== startBase && list.indexOf(base) === index);
+
+  if (!safeToReplay(method, options) && sticky === null && alternates.length > 0) {
+    const base = await firstAnsweringBase(path, [startBase, ...alternates], extraHeaders);
+    if (base !== null) {
+      preferred = { mode, base, until: now + STICKY_MS };
+      if (base !== startBase) {
+        startBase = base;
+        alternates = [];
+      }
+    }
+  }
 
   const notifyUnauthorized = (err: ApiError) => {
     if (err.status === 401) UNAUTHORIZED_LISTENERS.forEach((listener) => listener(err));

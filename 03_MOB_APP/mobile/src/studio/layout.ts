@@ -3,8 +3,10 @@
  * The stage is a 300 x 340 coordinate space; the print area starts 8 cm (108 units) below the collar
  * and keeps the A-series proportions. Text has exactly three positions (above / on / below the design),
  * always centred, with a true 2 cm gap measured from the edge of the text block.
+ * The print area can be turned to landscape: its sides swap, the text stays upright and keeps its size.
  */
 export type PrintSizeCode = "A3" | "A4" | "A5";
+export type PrintOrientation = "portrait" | "landscape";
 export type TextPos = "top" | "middle" | "bottom";
 export type StudioMode = "bank" | "upload";
 export type PrintSide = "FRONT" | "BACK";
@@ -40,38 +42,52 @@ export const DEFAULT_TEXT_COLOR = "#1c1917";
 export const TEXT_SIZE = { min: 55, max: 150, default: 100 };
 export const TEXT_COLORS = ["#1c1917", "#ffffff", "#f6b23c", "#e11d48", "#2563eb", "#16a34a", "#8b5cf6", "#e879f9"];
 
+/** The size code as the geometry knows it, or null. Core returns the codes in lower case (a4) on some deployments. */
+export function printSizeCodeOf(code: string | null | undefined): PrintSizeCode | null {
+  const upper = String(code ?? "").trim().toUpperCase();
+  return upper === "A3" || upper === "A4" || upper === "A5" ? upper : null;
+}
+
 export function isPrintSize(code: string | null | undefined): code is PrintSizeCode {
-  return code === "A3" || code === "A4" || code === "A5";
+  return printSizeCodeOf(code) !== null;
 }
 
-export function szPx(code: string | null | undefined): Size {
-  return SZPX[String(code ?? "").toUpperCase() as PrintSizeCode] ?? SZPX.A4;
+function turned(size: Size, orientation: PrintOrientation | undefined): Size {
+  return orientation === "landscape" ? { w: size.h, h: size.w } : size;
 }
 
-export function szCm(code: string | null | undefined): Size {
-  return SZ[String(code ?? "").toUpperCase() as PrintSizeCode] ?? SZ.A4;
+/** Stage units of the print area; landscape swaps the sides. */
+export function szPx(code: string | null | undefined, orientation?: PrintOrientation): Size {
+  return turned(SZPX[printSizeCodeOf(code) ?? "A4"], orientation);
 }
 
-/** Print dimensions in cm recorded on the order's print operation (default A4). */
-export function printSizeCm(code: string | null | undefined): Dims {
-  const size = szCm(code);
+/** Centimetres of the print area; landscape swaps the sides. */
+export function szCm(code: string | null | undefined, orientation?: PrintOrientation): Size {
+  return turned(SZ[printSizeCodeOf(code) ?? "A4"], orientation);
+}
+
+/** Print dimensions in cm recorded on the order's print operation (default A4, portrait). */
+export function printSizeCm(code: string | null | undefined, orientation?: PrintOrientation): Dims {
+  const size = szCm(code, orientation);
   return { width: size.w, height: size.h };
 }
 
 /**
  * Print size shown for a recorded operation. B2C writes the size code (A3/A4/A5) into printMethodCode;
- * when Core did not accept it there, the size is read back from the recorded centimetres.
+ * when Core did not accept it there, the size is read back from the recorded centimetres (either orientation).
  * Anything else in printMethodCode (a real print method) is shown as it is.
  */
 export function printSizeOf(op: { printMethodCode?: string | null; width?: number | null; height?: number | null }): string {
   const code = (op.printMethodCode ?? "").trim();
-  if (/^A[345]$/i.test(code)) return code.toUpperCase();
+  const known = printSizeCodeOf(code);
+  if (known) return known;
   const width = Number(op.width);
   const height = Number(op.height);
   if (width > 0 && height > 0) {
+    const near = (a: number, b: number) => Math.abs(a - b) <= 0.6;
     const match = (["A3", "A4", "A5"] as const).find((size) => {
       const cm = SZ[size];
-      return Math.abs(cm.w - width) <= 0.6 && Math.abs(cm.h - height) <= 0.6;
+      return (near(cm.w, width) && near(cm.h, height)) || (near(cm.h, width) && near(cm.w, height));
     });
     if (match) return match;
   }
@@ -83,9 +99,9 @@ export function hasDims(dims: Dims | null | undefined): dims is Dims {
 }
 
 /** Size of the design fitted (contain) into the print area, in stage units. */
-export function designFit(code: string, dims: Dims | null | undefined): Size | null {
+export function designFit(code: string, dims: Dims | null | undefined, orientation?: PrintOrientation): Size | null {
   if (!hasDims(dims)) return null;
-  const S = szPx(code);
+  const S = szPx(code, orientation);
   const scale = Math.min(S.w / dims.width, S.h / dims.height);
   return { w: dims.width * scale, h: dims.height * scale };
 }
@@ -94,16 +110,17 @@ export function designFit(code: string, dims: Dims | null | undefined): Size | n
  * Vertical centre of the text block as a ratio of the print-area height (0..1).
  * With a design: 2 cm above the design edge, on its centre, or 2 cm below it.
  */
-export function textYFor(code: string, pos: TextPos, dims: Dims | null | undefined, textSize: number): number {
+export function textYFor(code: string, pos: TextPos, dims: Dims | null | undefined, textSize: number, orientation?: PrintOrientation): number {
   if (!hasDims(dims)) return pos === "top" ? 0.16 : pos === "bottom" ? 0.82 : 0.5;
-  const S = szPx(code);
-  const C = szCm(code);
+  const S = szPx(code, orientation);
+  const C = szCm(code, orientation);
   const scale = Math.min(S.w / dims.width, S.h / dims.height);
   const dh = Math.min(S.h, Math.max(12, dims.height * scale));
   const dy = (S.h - dh) / 2;
   const gap2cm = 2 * (S.h / C.h);
-  // half the text block (line-box of a Persian font is ~1.7x the font size), so the gap is edge to edge
-  const halfBlock = (textSize / 100) * S.w * 0.3 * 1.7 * 0.5;
+  // half the text block (line-box of a Persian font is ~1.7x the font size), so the gap is edge to edge;
+  // measured on the short side, because turning the area does not change the text
+  const halfBlock = (textSize / 100) * Math.min(S.w, S.h) * 0.3 * 1.7 * 0.5;
   const designTop = dy;
   const designBottom = dy + dh;
   // The 4% / 96% margins are ratios of the print height. B2C applies them to the pixel value before
@@ -129,6 +146,7 @@ export interface StageLayout {
 /** Everything the stage needs to draw one side, in stage units already multiplied by `scale`. */
 export function stageLayout(input: {
   printSize: string;
+  orientation?: PrintOrientation;
   sizeCode: string | null | undefined;
   zoom: number;
   designDims: Dims | null | undefined;
@@ -137,16 +155,17 @@ export function stageLayout(input: {
   textSize: number;
 }): StageLayout {
   const scale = (SIZE_SCALE[String(input.sizeCode ?? "").trim().toLowerCase()] ?? 1) * input.zoom;
-  const S = szPx(input.printSize);
+  const S = szPx(input.printSize, input.orientation);
   const print: Box = { x: (150 - S.w / 2) * scale, y: COLLAR_TOP * scale, w: S.w * scale, h: S.h * scale };
-  const fit = designFit(input.printSize, input.designDims);
+  const fit = designFit(input.printSize, input.designDims, input.orientation);
   const design: Box | null = fit
     ? { x: print.x + (print.w - fit.w * scale) / 2, y: print.y + (print.h - fit.h * scale) / 2, w: fit.w * scale, h: fit.h * scale }
     : null;
   if (!input.text.trim()) return { scale, print, design, text: null };
+  // The font does not depend on the area: turning the area only widens (or narrows) the line box
   const fontSize = stageFontSize(input.textSize) * scale;
   const lineHeight = 1.3;
-  const ratioY = textYFor(input.printSize, input.textPos, input.designDims, input.textSize);
+  const ratioY = textYFor(input.printSize, input.textPos, input.designDims, input.textSize, input.orientation);
   const boxW = print.w * 0.88;
   const boxH = fontSize * lineHeight * 3;
   const cx = print.x + print.w * 0.5;
@@ -166,8 +185,8 @@ export interface AuditTextRect {
  * Text rectangle for the design audit, relative to the print area. `measured` is the laid-out text
  * block in stage units (width x height); before it is known the block is estimated.
  */
-export function auditTextRect(code: string, ratioY: number, hex: string, measured?: Dims | null, textSize?: number): AuditTextRect {
-  const S = szPx(code);
+export function auditTextRect(code: string, ratioY: number, hex: string, measured?: Dims | null, textSize?: number, orientation?: PrintOrientation): AuditTextRect {
+  const S = szPx(code, orientation);
   const estimate: Dims = { width: S.w * 0.88, height: stageFontSize(textSize ?? TEXT_SIZE.default) * 1.3 };
   const block = hasDims(measured) ? (measured as Dims) : estimate;
   const round = (n: number) => Number(n.toFixed(3));

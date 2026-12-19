@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View } from "react-native";
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../config/theme";
 import { ENGLISH_STUDIO_FONTS, PERSIAN_STUDIO_FONTS } from "../../config/studioFonts";
@@ -11,8 +10,9 @@ import type { AuditResponse, ConceptItem, WizardConfig } from "../../api";
 import { CultureCode } from "../../i18n/types";
 import { useI18n } from "../../i18n/I18nContext";
 import { errorMessage } from "../../ui/hooks";
+import { DIALOG_MARGIN, dialogBodyMax } from "../../ui/primitives";
 import { cleanDesignTitle, formatMoney, formatPercent, toLocaleDigits } from "../../utils/format";
-import { TEXT_COLORS, TEXT_SIZE, type Dims, type TextPos } from "../../studio/layout";
+import { fabricHex, TEXT_COLORS, TEXT_SIZE, type Dims, type PrintOrientation, type TextPos } from "../../studio/layout";
 
 // Dark surfaces of the B2C wizard
 const C = {
@@ -42,43 +42,73 @@ const inputStyle: TextStyle = {
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Bottom sheet in the studio theme (the B2C popovers become bottom sheets on phones). */
+/** Centred dialog in the studio theme: the B2C popovers become dialogs in the middle of the phone screen. */
 export function StudioSheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
   const { tk } = useI18n();
+  const scale = React.useRef(new Animated.Value(1)).current;
+  const { height: windowHeight } = useWindowDimensions();
+  // The height the centring view has left above the keyboard; the whole window until it has been laid out
+  const [room, setRoom] = useState(windowHeight);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const bodyMax = dialogBodyMax(room, titleHeight);
+  // The body gets the lesser of its content and the cap as an exact height: with only a maximum, Android measures
+  // the content no taller than the body and the body then has nothing to scroll
+  const [contentHeight, setContentHeight] = useState(0);
+  React.useEffect(() => {
+    if (!visible) return;
+    scale.setValue(0.93);
+    Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== "web", friction: 8, tension: 70 }).start();
+  }, [visible, scale]);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,6,12,0.62)" }]} onPress={onClose} accessibilityLabel={tk("Close")} />
-      <View
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          maxHeight: "86%",
-          backgroundColor: C.panel,
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: insets.bottom + 16,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <Text style={{ color: C.ink, fontSize: 16, fontWeight: "800", flex: 1 }}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={tk("Close")} onPress={onClose} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: C.panel2 }}>
-            <Ionicons name="close" size={18} color={C.ink} />
-          </Pressable>
-        </View>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
-          {children}
-        </ScrollView>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={StyleSheet.absoluteFill}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,6,12,0.66)" }]} onPress={onClose} accessibilityLabel={tk("Close")} />
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <View onLayout={(event) => setRoom(event.nativeEvent.layout.height)} style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: DIALOG_MARGIN }}>
+          <Animated.View
+            style={{
+              width: "100%",
+              maxWidth: 460,
+              transform: [{ scale }],
+              shadowColor: "#000000",
+              shadowOpacity: 0.4,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 12 },
+              elevation: 24,
+            }}
+          >
+            <View style={{ borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: C.panel, overflow: "hidden" }}>
+            <View onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 8 }}>
+              <Text style={{ color: C.ink, fontSize: 17, fontWeight: "800", flex: 1 }}>{title}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tk("Close")}
+                onPress={onClose}
+                hitSlop={10}
+                style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: C.panel2, opacity: pressed ? 0.6 : 1 })}
+              >
+                <Ionicons name="close" size={19} color={C.ink} />
+              </Pressable>
+            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              onContentSizeChange={(_, height) => setContentHeight(height)}
+              style={contentHeight > 0 ? { height: Math.min(contentHeight, bodyMax) } : { maxHeight: bodyMax }}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 8 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+            </View>
+          </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
 }
 
-function Seg<T extends string>({ options, value, onChange }: { options: { value: T; label: string; disabled?: boolean }[]; value: T; onChange: (value: T) => void }) {
+function Seg<T extends string>({ options, value, onChange }: { options: { value: T; label: string; disabled?: boolean; glyph?: "portrait" | "landscape" }[]; value: T; onChange: (value: T) => void }) {
   return (
     <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
       {options.map((option) => {
@@ -90,14 +120,20 @@ function Seg<T extends string>({ options, value, onChange }: { options: { value:
             accessibilityState={{ selected: active }}
             disabled={option.disabled}
             onPress={() => onChange(option.value)}
-            style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 9, borderWidth: 1, borderColor: active ? C.acc : C.border, backgroundColor: active ? ACCENT_SOFT : C.panel2, opacity: option.disabled ? 0.4 : 1 }}
+            style={({ pressed }) => ({ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 9, borderWidth: 1, borderColor: active ? C.acc : C.border, backgroundColor: active ? ACCENT_SOFT : C.panel2, opacity: option.disabled ? 0.4 : pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: 8 })}
           >
+            {option.glyph ? <OrientationGlyph shape={option.glyph} color={active ? C.acc : C.ink} /> : null}
             <Text style={{ color: active ? C.acc : C.ink, fontWeight: "700", fontSize: 13.5 }}>{option.label}</Text>
           </Pressable>
         );
       })}
     </View>
   );
+}
+
+/** A small sheet outline: tall for portrait, wide for landscape. */
+function OrientationGlyph({ shape, color }: { shape: "portrait" | "landscape"; color: string }) {
+  return <View style={{ width: shape === "portrait" ? 10 : 14, height: shape === "portrait" ? 14 : 10, borderRadius: 2.5, borderWidth: 1.5, borderColor: color }} />;
 }
 
 function Caption({ children }: { children: React.ReactNode }) {
@@ -414,6 +450,8 @@ export interface TextSettings {
   font: string;
   textColor: string;
   textSize: number;
+  /** A turned print area is wider than it is tall; the text itself stays upright and keeps its size */
+  printOrientation?: PrintOrientation;
 }
 
 /** Colour names of the eight text colours, for the accessibility label (B2C COLOR_ARIA_I18N). */
@@ -463,6 +501,17 @@ export function TextPanel({ settings, onChange }: { settings: TextSettings; onCh
 
       <Caption>{tk("Text position")}</Caption>
       <Seg<TextPos> value={settings.textPos} onChange={(textPos) => withSample({ textPos })} options={[{ value: "top", label: tk("Top") }, { value: "middle", label: tk("Middle") }, { value: "bottom", label: tk("Bottom") }]} />
+
+      <Caption>{tk("Print area orientation")}</Caption>
+      <Seg<PrintOrientation>
+        value={settings.printOrientation === "landscape" ? "landscape" : "portrait"}
+        onChange={(printOrientation) => onChange({ printOrientation })}
+        options={[
+          { value: "portrait", label: tk("Portrait"), glyph: "portrait" },
+          { value: "landscape", label: tk("Landscape"), glyph: "landscape" },
+        ]}
+      />
+      <Text style={{ color: C.sub, fontSize: 12.5 }}>{tk("Portrait or landscape: the print area turns, the text stays upright.")}</Text>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Caption>{tk("Text size")}</Caption>
@@ -516,19 +565,25 @@ export function ProductPanel({ config, settings, onChange }: { config: WizardCon
   const product = config?.products.find((p) => p.id === settings.productId) ?? config?.products[0] ?? null;
   const variant = product?.variants.find((v) => v.id === settings.productVariantId) ?? product?.variants[0] ?? null;
 
-  const choose = (nextProduct: typeof product, sizeCode: string, colorCode: string | null) => {
+  // The colour belongs to the product (each product is one shirt colour), so only its size is chosen here;
+  // a size is matched in the current colour first, then among the ones in stock
+  const choose = (nextProduct: typeof product, sizeCode: string) => {
     if (!nextProduct) return;
+    const ofSize = nextProduct.variants.filter((v) => (v.sizeCode || "").toUpperCase() === sizeCode.toUpperCase());
+    const inStock = (v: { stock?: number | null }) => v.stock == null || v.stock > 0;
     const match =
-      nextProduct.variants.find((v) => v.sizeCode === sizeCode && v.colorCode === colorCode) ??
-      nextProduct.variants.find((v) => v.sizeCode === sizeCode) ??
+      ofSize.find((v) => v.colorCode === settings.colorCode && inStock(v)) ??
+      ofSize.find((v) => v.colorCode === settings.colorCode) ??
+      ofSize.find(inStock) ??
+      ofSize[0] ??
+      nextProduct.variants.find(inStock) ??
       nextProduct.variants[0];
-    onChange({ productId: nextProduct.id, productVariantId: match?.id ?? null, colorCode: match?.colorCode ?? colorCode });
+    onChange({ productId: nextProduct.id, productVariantId: match?.id ?? null, colorCode: match?.colorCode ?? settings.colorCode });
   };
 
-  // Sizes are the ones the variants of the current colour come in, smallest first (B2C renderSizes)
-  const ofColour = product ? product.variants.filter((v) => v.colorCode === variant?.colorCode) : [];
-  const sized = ofColour.length ? ofColour : (product?.variants ?? []);
-  const sizes = [...new Set(sized.map((v) => (v.sizeCode || "").trim()).filter(Boolean))].sort((a, b) => {
+  // Sizes are the ones the product comes in, smallest first (B2C renderSizes)
+  const variants = product?.variants ?? [];
+  const sizes = [...new Set(variants.map((v) => (v.sizeCode || "").trim()).filter(Boolean))].sort((a, b) => {
     const ia = SIZE_ORDER.indexOf(a.toUpperCase());
     const ib = SIZE_ORDER.indexOf(b.toUpperCase());
     if (ia >= 0 && ib >= 0) return ia - ib;
@@ -536,7 +591,9 @@ export function ProductPanel({ config, settings, onChange }: { config: WizardCon
     if (ib >= 0) return 1;
     return a.localeCompare(b);
   });
-  const stockOf = (size: string): number | null => sized.find((v) => (v.sizeCode || "").toUpperCase() === size.toUpperCase())?.stock ?? null;
+  const sizedVariant = (size: string) =>
+    variants.find((v) => (v.sizeCode || "").toUpperCase() === size.toUpperCase() && v.colorCode === variant?.colorCode) ?? variants.find((v) => (v.sizeCode || "").toUpperCase() === size.toUpperCase()) ?? null;
+  const stockOf = (size: string): number | null => sizedVariant(size)?.stock ?? null;
 
   return (
     <View style={{ gap: 14 }}>
@@ -546,17 +603,19 @@ export function ProductPanel({ config, settings, onChange }: { config: WizardCon
           const active = option.id === product?.id;
           const prices = option.variants.map((v) => v.price).filter((price): price is number => typeof price === "number");
           const price = option.salesPrice ?? (prices.length ? Math.min(...prices) : null);
+          const colorCode = option.variants[0]?.colorCode ?? "";
+          const dot = fabricHex(config?.colors.find((c) => c.code.toUpperCase() === colorCode.toUpperCase())?.name ?? null, colorCode);
           return (
-            <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => choose(option, variant?.sizeCode ?? "L", settings.colorCode)} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: active ? C.acc : C.border, backgroundColor: active ? ACCENT_SOFT : C.panel2, minWidth: 120, gap: 2 }}>
+            <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => choose(option, variant?.sizeCode ?? "L")} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: active ? C.acc : C.border, backgroundColor: active ? ACCENT_SOFT : C.panel2, minWidth: 120, gap: 4 }}>
               <Text style={{ color: active ? C.acc : C.ink, fontWeight: "700" }}>{option.name}</Text>
-              <Text style={{ color: C.sub, fontSize: 12 }}>{price != null ? formatMoney(price, culture, config?.currencyCode, tk("Toman")) : "—"}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)" }} />
+                <Text style={{ color: C.sub, fontSize: 12 }}>{price != null ? formatMoney(price, culture, config?.currencyCode, tk("Toman")) : "—"}</Text>
+              </View>
             </Pressable>
           );
         })}
       </ScrollView>
-
-      <Caption>{tk("Shirt color — live preview")}</Caption>
-      <Seg value={variant?.colorCode ?? ""} onChange={(colorCode) => choose(product, variant?.sizeCode ?? "", colorCode)} options={(config?.colors ?? []).map((color) => ({ value: color.code, label: color.name || color.code }))} />
 
       <Caption>{tk("Shirt size")}</Caption>
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
@@ -572,7 +631,7 @@ export function ProductPanel({ config, settings, onChange }: { config: WizardCon
               accessibilityLabel={stockText ? `${size} — ${stockText}` : size}
               accessibilityState={{ selected: active, disabled: !inStock }}
               disabled={!inStock}
-              onPress={() => choose(product, size, variant?.colorCode ?? null)}
+              onPress={() => choose(product, size)}
               style={{ minWidth: 60, paddingVertical: 10, borderRadius: 9, borderWidth: 1, alignItems: "center", borderColor: active ? C.acc : C.border, backgroundColor: active ? ACCENT_SOFT : C.panel2, opacity: inStock ? 1 : 0.45 }}
             >
               <Text style={{ color: active ? C.acc : C.ink, fontWeight: "800" }}>{size}</Text>

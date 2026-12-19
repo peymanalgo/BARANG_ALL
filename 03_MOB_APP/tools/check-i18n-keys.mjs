@@ -95,7 +95,7 @@ for (const file of files) {
 // so the string tables of every file with such a call are read from the syntax tree: the values of `const X = {…}`
 // and `const X = […]` are keys, except the properties that hold codes and the objects shaped { fa, en, ar, es }.
 const DYNAMIC_LOOKUP = /\b(?:tk|t|lookup)\(\s*[A-Za-z_(]/;
-const CODE_PROPS = new Set(["code", "icon", "key", "name", "id", "value", "pathname", "url", "uri", "href", "source", "family", "color", "side", "field", "path", "type", "unit", "lang", "culture", "method", "kind", "style", "weight", "align"]);
+const CODE_PROPS = new Set(["code", "icon", "key", "name", "id", "value", "pathname", "url", "uri", "href", "source", "family", "color", "tint", "side", "field", "path", "type", "unit", "lang", "culture", "method", "kind", "style", "weight", "align"]);
 const isText = (node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
 const propName = (prop) =>
   ts.isIdentifier(prop.name) ? prop.name.text : ts.isStringLiteral(prop.name) ? prop.name.text : null;

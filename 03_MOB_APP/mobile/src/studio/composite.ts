@@ -7,7 +7,7 @@
  * exists, so every generated image carries a tiny unique noise patch in its bottom corner.
  */
 import { Platform } from "react-native";
-import { szPx, textYFor, type Dims, type TextPos } from "./layout";
+import { szPx, textYFor, type Dims, type PrintOrientation, type TextPos } from "./layout";
 import { canvasSafeUrl } from "../config/endpoints";
 import type { UploadAsset } from "../api";
 
@@ -57,9 +57,11 @@ export interface TextInput {
 }
 
 /** Design on white with the text at the chosen position: the print file of a bank design plus text. */
-export function bankTextSpec(previewUrl: string, imageDims: Dims, printSize: string, text: TextInput): CompositeSpec {
-  const width = 1240;
-  const height = 1754;
+export function bankTextSpec(previewUrl: string, imageDims: Dims, printSize: string, text: TextInput, orientation: PrintOrientation = "portrait"): CompositeSpec {
+  // The sheet is A4 at 150 dpi; turned to landscape, its sides swap
+  const sheet = { width: 1240, height: 1754 };
+  const width = orientation === "landscape" ? sheet.height : sheet.width;
+  const height = orientation === "landscape" ? sheet.width : sheet.height;
   const maxW = width * 0.78;
   const maxH = height * 0.52;
   const scale = Math.min(maxW / imageDims.width, maxH / imageDims.height);
@@ -67,7 +69,7 @@ export function bankTextSpec(previewUrl: string, imageDims: Dims, printSize: str
   const dh = imageDims.height * scale;
   const dx = (width - dw) / 2;
   const dy = height * 0.06;
-  const ratioY = textYFor(printSize, text.textPos, imageDims, text.textSize);
+  const ratioY = textYFor(printSize, text.textPos, imageDims, text.textSize, orientation);
   return {
     width,
     height,
@@ -93,13 +95,14 @@ export function mockupSpec(input: {
   shirtImage: string | number | null;
   fabricHex: string;
   printSize: string;
+  orientation?: PrintOrientation;
   designSource: string | null;
   designDims: Dims | null;
   text: TextInput | null;
 }): CompositeSpec {
   const width = 600;
   const height = 680;
-  const S = szPx(input.printSize);
+  const S = szPx(input.printSize, input.orientation);
   const sc = width / 300;
   const px = S.w * sc;
   const py = S.h * sc;
@@ -115,7 +118,7 @@ export function mockupSpec(input: {
     images.push({ src: input.designSource, x: px0 + (px - dw) / 2, y: py0 + (py - dh) / 2, w: dw, h: dh });
   }
   const text = input.text?.text.trim() ? input.text : null;
-  const ratioY = text ? textYFor(input.printSize, text.textPos, input.designDims, text.textSize) : 0.5;
+  const ratioY = text ? textYFor(input.printSize, text.textPos, input.designDims, text.textSize, input.orientation) : 0.5;
 
   return {
     width,
@@ -131,7 +134,8 @@ export function mockupSpec(input: {
           cx: px0 + px * 0.5,
           cy: py0 + py * ratioY,
           maxWidth: px * 0.92,
-          fontSize: Math.max(12, Math.round((text.textSize / 100) * px * 0.3)),
+          // sized on the short side, so turning the area leaves the text at the same size
+          fontSize: Math.max(12, Math.round((text.textSize / 100) * Math.min(px, py) * 0.3)),
           lineHeight: 1.3,
         }
       : null,

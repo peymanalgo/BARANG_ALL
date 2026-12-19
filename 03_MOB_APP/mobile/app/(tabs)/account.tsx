@@ -1,14 +1,16 @@
 import React, { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { COLORS, RADIUS } from "@/config/theme";
+import { COLORS, GRADIENT, SHADOW, type TintName } from "@/config/theme";
 import { CatalogApi, CustomerApi, NotificationApi, OrderApi, type Address, type CatalogItem, type FavoriteItem, type NotificationItem, type OrderSummary } from "@/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { useAuth } from "@/state/AuthContext";
 import { useFeatures } from "@/state/FeaturesContext";
 import { errorMessage } from "@/ui/hooks";
-import { AppText, Button, Card, EmptyState, ErrorState, Screen, ScreenLoader, useToast } from "@/ui/primitives";
+import { AppText, Button, Card, EmptyState, ErrorState, IconTile, Screen, ScreenLoader, useToast, type IconName } from "@/ui/primitives";
 import { StoreHeader } from "@/components/StoreHeader";
 import { AccountMenuButton } from "@/components/AccountMenu";
 import { QuickLink } from "@/components/account/Dashboard";
@@ -187,17 +189,20 @@ export default function AccountHubScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(true); }} tintColor={COLORS.primary} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero */}
-        <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-          <View style={{ flex: 1, gap: 8 }}>
-            <AppText variant="h1">{`${tk("Hi")} ${displayName} 👋`}</AppText>
-            <AppText variant="muted">{tk("Welcome to the world of special designs and t-shirts!")}</AppText>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <Button label={tk("New order")} onPress={() => router.navigate("/studio?new=1")} />
-              <Button variant="secondary" label={tk("Browse designs")} onPress={() => router.push("/catalog")} />
+        {/* Greeting on the dark card; the buttons follow the welcome text */}
+        <View style={{ borderRadius: 26, overflow: "hidden", ...SHADOW.card }}>
+          <LinearGradient colors={GRADIENT.ink} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <View style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingHorizontal: 18, paddingTop: 18, paddingBottom: 14 }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <AppText color="#ffffff" style={{ fontSize: 22, fontWeight: "800", lineHeight: 32 }}>{`${tk("Hi")} ${displayName} 👋`}</AppText>
+              <AppText color="rgba(255,255,255,0.7)" style={{ fontSize: 13.5, lineHeight: 21 }}>{tk("Welcome to the world of special designs and t-shirts!")}</AppText>
             </View>
+            <Image source={MASCOT} style={{ width: 88, height: 112, borderTopLeftRadius: 44, borderTopRightRadius: 44, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderWidth: 3, borderColor: COLORS.primary }} contentFit="cover" accessibilityElementsHidden importantForAccessibility="no" />
           </View>
-          <Image source={MASCOT} style={{ width: 96, height: 120, borderRadius: 16 }} contentFit="cover" accessibilityElementsHidden importantForAccessibility="no" />
+          <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 18, paddingBottom: 18 }}>
+            <Button label={tk("New order")} icon="brush-outline" onPress={() => router.navigate("/studio?new=1")} style={{ flex: 1 }} />
+            <Button variant="secondary" label={tk("Browse designs")} onPress={() => router.push("/catalog")} style={{ flex: 1.2 }} />
+          </View>
         </View>
 
         {loading && !data ? (
@@ -206,13 +211,13 @@ export default function AccountHubScreen() {
           <ErrorState message={error} onRetry={() => load()} />
         ) : data ? (
           <>
-            {/* Stats */}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <Stat value={formatAmount(data.walletBalance, culture)} label={tk("Wallet credit (Toman)")} onPress={() => router.push("/account/wallet")} />
-              <Stat value={toLocaleDigits(data.inProgress, culture)} label={tk("In progress")} onPress={() => router.push("/account/orders")} />
-              <Stat value={toLocaleDigits(data.delivered, culture)} label={tk("Delivered orders")} onPress={() => router.push("/account/orders")} />
-              {features.enabled("favorites") ? <Stat value={toLocaleDigits(data.favorites.length, culture)} label={tk("Favorites")} onPress={() => router.push("/account/favorites")} /> : null}
-              <Stat value={toLocaleDigits(data.addresses.length, culture)} label={tk("Saved addresses")} onPress={() => router.push("/account/addresses")} />
+            {/* Stats: one card, three to a row */}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", backgroundColor: COLORS.surface, borderRadius: 22, padding: 6, ...SHADOW.card }}>
+              <Stat icon="wallet-outline" tint="green" value={formatAmount(data.walletBalance, culture)} label={tk("Wallet")} onPress={() => router.push("/account/wallet")} />
+              <Stat icon="time-outline" tint="blue" value={toLocaleDigits(data.inProgress, culture)} label={tk("In progress")} onPress={() => router.push("/account/orders")} />
+              <Stat icon="checkmark-done-outline" tint="orange" value={toLocaleDigits(data.delivered, culture)} label={tk("Delivered orders")} onPress={() => router.push("/account/orders")} />
+              {features.enabled("favorites") ? <Stat icon="heart-outline" tint="rose" value={toLocaleDigits(data.favorites.length, culture)} label={tk("Favorites")} onPress={() => router.push("/account/favorites")} /> : null}
+              <Stat icon="location-outline" tint="teal" value={toLocaleDigits(data.addresses.length, culture)} label={tk("Addresses")} onPress={() => router.push("/account/addresses")} />
             </View>
 
             {/* Left column of the dashboard grid */}
@@ -245,14 +250,14 @@ export default function AccountHubScreen() {
             <Card style={{ gap: 10 }}>
               <AppText variant="h3">{tk("My wallet")}</AppText>
               <AppText variant="h2">{`${formatAmount(data.walletBalance, culture)} ${tk("Toman")}`}</AppText>
-              <Button variant="secondary" compact label={tk("Transactions")} onPress={() => router.push("/account/wallet")} />
+              <Button variant="secondary" compact icon="list-outline" label={tk("Transactions")} onPress={() => router.push("/account/wallet")} />
             </Card>
 
-            <QuickLink title={tk("Quick order")} caption={tk("Pick a design and order in minutes.")} onPress={() => router.push("/catalog")} />
+            <QuickLink icon="flash-outline" tint="orange" title={tk("Quick order")} caption={tk("Pick a design and order in minutes.")} onPress={() => router.push("/catalog")} />
             {features.enabled("custom.designs") ? (
-              <QuickLink title={tk("Custom design")} caption={tk("Upload your own design.")} onPress={() => router.push("/account/custom-designs")} />
+              <QuickLink icon="color-palette-outline" tint="purple" title={tk("Custom design")} caption={tk("Upload your own design.")} onPress={() => router.push("/account/custom-designs")} />
             ) : null}
-            <QuickLink title={tk("Need help?")} caption={tk("Ask a question or share a suggestion.")} accent onPress={() => router.push("/account/feedback")} />
+            <QuickLink icon="chatbubble-ellipses-outline" tint="green" title={tk("Need help?")} caption={tk("Ask a question or share a suggestion.")} onPress={() => router.push("/account/feedback")} />
 
             {features.enabled("notifications") && data.notifications.length > 0 ? (
               <Card style={{ gap: 10 }}>
@@ -271,7 +276,7 @@ export default function AccountHubScreen() {
                     </View>
                   </View>
                 ))}
-                <Pressable accessibilityRole="button" onPress={() => router.push("/account/notifications")} hitSlop={6}>
+                <Pressable accessibilityRole="link" onPress={() => router.push("/account/notifications")} hitSlop={6}>
                   <AppText variant="label" color={COLORS.primaryDark}>{tk("All notifications →")}</AppText>
                 </Pressable>
               </Card>
@@ -280,10 +285,12 @@ export default function AccountHubScreen() {
             {/* Bottom row */}
             <SpecialPicksCard items={data.offers} tk={tk} culture={culture} onAll={() => router.push("/catalog")} onOpen={(itemId) => router.navigate(`/studio?design=${itemId}`)} />
             {features.enabled("custom.designs") ? (
-              <Pressable accessibilityRole="button" onPress={() => router.push("/account/custom-designs")} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: RADIUS.lg, borderStyle: "dashed", borderWidth: 1, borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft }}>
-                <AppText variant="h2" color={COLORS.primaryDark}>+</AppText>
+              <Pressable accessibilityRole="button" onPress={() => router.push("/account/custom-designs")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: COLORS.primarySoft, opacity: pressed ? 0.75 : 1 })}>
+                <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="add" size={24} color="#ffffff" />
+                </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="title">{tk("Add new design")}</AppText>
+                  <AppText style={{ fontSize: 15, fontWeight: "700" }}>{tk("Add new design")}</AppText>
                   <AppText variant="caption">{tk("Upload your custom design")}</AppText>
                 </View>
               </Pressable>
@@ -292,21 +299,26 @@ export default function AccountHubScreen() {
           </>
         ) : null}
 
-        <Button variant="secondary" icon="log-out-outline" label={tk("Sign out")} onPress={() => void signOut().then(() => router.replace("/"))} />
+        <Button variant="ghost" icon="log-out-outline" label={tk("Sign out")} onPress={() => void signOut().then(() => router.replace("/"))} />
       </ScrollView>
     </Screen>
   );
 }
 
-function Stat({ value, label, onPress }: { value: string; label: string; onPress: () => void }) {
+function Stat({ value, label, icon, tint, onPress }: { value: string; label: string; icon: IconName; tint: TintName; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ flexBasis: "47%", flexGrow: 1, padding: 14, gap: 4, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: pressed ? COLORS.surface2 : COLORS.surface })}
+      style={({ pressed }) => ({ width: "33.33%", alignItems: "center", gap: 7, paddingVertical: 14, paddingHorizontal: 4, borderRadius: 18, opacity: pressed ? 0.7 : 1 })}
     >
-      <AppText variant="h2" color={COLORS.primaryDark}>{value}</AppText>
-      <AppText variant="caption">{label}</AppText>
+      <IconTile name={icon} tint={tint} size={42} iconSize={21} />
+      <AppText style={{ fontSize: 17, fontWeight: "800", lineHeight: 24 }} numberOfLines={1}>
+        {value}
+      </AppText>
+      <AppText numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.muted }}>
+        {label}
+      </AppText>
     </Pressable>
   );
 }

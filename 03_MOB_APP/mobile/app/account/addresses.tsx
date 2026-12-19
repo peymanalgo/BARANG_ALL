@@ -7,7 +7,7 @@ import { CustomerApi, type Address, type AddressInput } from "@/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { useAuth } from "@/state/AuthContext";
 import { errorWithOverrides, useAsync, useRequireAuth } from "@/ui/hooks";
-import { AppText, Button, Card, Chip, Divider, EmptyState, ErrorState, Field, InlineAlert, Screen, ScreenLoader, ScrollBody, useToast } from "@/ui/primitives";
+import { AppText, Button, Card, Chip, Divider, EmptyState, ErrorState, Field, InlineAlert, Screen, ScreenLoader, ScrollBody, useToast, type IconName } from "@/ui/primitives";
 import { AccountAppBar } from "@/components/AccountMenu";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Sheet } from "@/components/Sheet";
@@ -71,9 +71,11 @@ export default function AddressesScreen() {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // B2C TypeLabel
+  // B2C TypeLabel; "shipping" is the type the wizard gives an address saved during checkout
   const typeLabel = (code: string): string =>
-    (({ home: tk("Home"), work: tk("Work"), other: tk("Other") }) as Record<string, string>)[code] ?? code;
+    (({ home: tk("Home"), work: tk("Work"), other: tk("Other"), shipping: tk("Shipping address") }) as Record<string, string>)[code] ?? code;
+  const typeIcon = (code: string): IconName =>
+    (({ home: "home-outline", work: "briefcase-outline", other: "location-outline", shipping: "cube-outline" }) as Record<string, IconName>)[code] ?? "location-outline";
 
   // The B2C page words the problem codes for this screen
   const pageError = (err: unknown) =>
@@ -206,7 +208,6 @@ export default function AddressesScreen() {
       ) : addresses.length === 0 ? (
         <ScrollBody>
           <Breadcrumbs items={crumbs} />
-          <AppText variant="h1" style={{ marginTop: 10 }}>{tk("My addresses")}</AppText>
           <EmptyState
             icon="location-outline"
             title={tk("No addresses yet; add your first one.")}
@@ -216,7 +217,6 @@ export default function AddressesScreen() {
       ) : (
         <ScrollBody contentStyle={{ gap: 12 }}>
           <Breadcrumbs items={crumbs} />
-          <AppText variant="h1">{tk("My addresses")}</AppText>
           {addresses.map((addr) => {
             const fullLine = [addr.provinceCode, addr.cityCode, addr.district, addr.addressLine1, addr.addressLine2].filter(Boolean).join("، ");
             const type = typeLabel(addr.addressTypeCode ?? "");
@@ -224,7 +224,8 @@ export default function AddressesScreen() {
               <Card key={addr.id} style={{ gap: 10 }}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                   <AppText variant="title" style={{ flex: 1 }}>{addr.title || type}</AppText>
-                  <Chip label={addr.isDefault ? tk("Default") : type} />
+                  {addr.isDefault ? <Chip label={tk("Default")} icon="checkmark-circle" tint="green" /> : null}
+                  <Chip label={type} icon={typeIcon(addr.addressTypeCode ?? "")} />
                 </View>
                 <AppText variant="muted">{fullLine}</AppText>
                 {addr.postalCode ? <AppText variant="caption" style={{ textAlign: "left" }}>{addr.postalCode}</AppText> : null}
@@ -247,7 +248,13 @@ export default function AddressesScreen() {
         </ScrollBody>
       )}
 
-      <Sheet visible={formOpen} onClose={() => !saving && setFormOpen(false)} title={editing ? tk("Edit") : tk("Add a new address")}>
+      {/* The action sits in the footer of the dialog, so the form can be sent without scrolling to its end */}
+      <Sheet
+        visible={formOpen}
+        onClose={() => !saving && setFormOpen(false)}
+        title={editing ? tk("Edit") : tk("Add a new address")}
+        footer={<Button label={editing ? tk("Save") : tk("Add address")} icon={editing ? "checkmark-outline" : "add"} loading={saving} onPress={() => void saveForm()} />}
+      >
         <View style={{ gap: 12, paddingVertical: 6 }}>
           {formError ? <InlineAlert kind="error" message={formError} /> : null}
           {!editing ? (
@@ -277,7 +284,6 @@ export default function AddressesScreen() {
               <AppText>{tk("Make this my default address")}</AppText>
             </Pressable>
           ) : null}
-          <Button label={editing ? tk("Save") : tk("Add address")} loading={saving} onPress={() => void saveForm()} />
         </View>
       </Sheet>
 

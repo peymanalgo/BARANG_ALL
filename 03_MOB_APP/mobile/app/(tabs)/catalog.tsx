@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { COLORS, RADIUS } from "@/config/theme";
 import { CatalogApi } from "@/api";
 import type { CatalogItem, ConceptItem } from "@/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { useFeatures } from "@/state/FeaturesContext";
 import { useAsync } from "@/ui/hooks";
-import { AppText, Button, CardSkeleton, Chip, ErrorState, Screen, useUiFont } from "@/ui/primitives";
+import { AppText, CardSkeleton, Chip, ErrorState, Pager, Screen, SearchButton, SearchField } from "@/ui/primitives";
 import { DesignGrid } from "@/components/DesignCard";
 import { StoreHeader } from "@/components/StoreHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { useDirectionalIcons } from "@/ui/rtl";
-import { formatAmount, toLocaleDigits } from "@/utils/format";
+import { formatAmount } from "@/utils/format";
 
 const PAGE_SIZE = 24;
 
@@ -33,8 +31,6 @@ interface CatalogData {
 /** Design catalog with semantic search, matching B2C Pages/Catalog. */
 export default function CatalogScreen() {
   const { culture, tk, t, mapError } = useI18n();
-  const font = useUiFont();
-  const icons = useDirectionalIcons();
   const features = useFeatures();
   const params = useLocalSearchParams<{ search?: string; category?: string; page?: string }>();
   const page = Math.max(1, Number(params.page) || 1);
@@ -62,8 +58,8 @@ export default function CatalogScreen() {
   return (
     <Screen>
       <StoreHeader />
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28, gap: 14 }}>
-        <View style={{ gap: 4 }}>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 28, gap: 16 }}>
+        <View style={{ gap: 2 }}>
           <AppText variant="h1">{tk("Design catalog")}</AppText>
           {data ? (
             <AppText variant="muted">
@@ -75,17 +71,8 @@ export default function CatalogScreen() {
         </View>
 
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={() => apply({ search: text.trim() })}
-            returnKeyType="search"
-            placeholder={tk("Concept search (semantic match)…")}
-            placeholderTextColor={COLORS.muted}
-            accessibilityLabel={tk("Concept search")}
-            style={{ flex: 1, minHeight: 48, fontFamily: font, fontSize: 15, color: COLORS.text, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: 14 }}
-          />
-          <Button label={tk("Search")} onPress={() => apply({ search: text.trim() })} />
+          <SearchField icon={false} value={text} onChangeText={setText} onSubmit={() => apply({ search: text.trim() })} placeholder={tk("Concept search (semantic match)…")} label={tk("Concept search")} />
+          <SearchButton onPress={() => apply({ search: text.trim() })} label={tk("Search")} />
         </View>
 
         {loading ? (
@@ -102,7 +89,7 @@ export default function CatalogScreen() {
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <AppText variant="h2">{tk("Concept search")}</AppText>
-              <Chip label={tk("sorted by semantic match")} />
+              <Chip label={tk("sorted by semantic match")} icon="sparkles-outline" />
             </View>
             {data.concept.length ? (
               <DesignGrid items={data.concept} culture={culture} showPrice={false} />
@@ -119,22 +106,18 @@ export default function CatalogScreen() {
             ) : (
               <AppText variant="muted">{tk("No designs match your search.")}</AppText>
             )}
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 6 }}>
-              {page > 1 ? (
-                <Button compact variant="secondary" icon={icons.previous} label={tk("Previous")} onPress={() => apply({ search, category, page: String(page - 1) })} />
-              ) : (
-                <View />
-              )}
-              <AppText variant="muted">{`${toLocaleDigits(page, culture)} / ${toLocaleDigits(totalPages, culture)}`}</AppText>
-              {page * PAGE_SIZE < total ? (
-                <Button compact variant="secondary" label={tk("Next")} onPress={() => apply({ search, category, page: String(page + 1) })} trailingIcon={icons.next} />
-              ) : (
-                <View />
-              )}
-            </View>
+            <Pager
+              page={page}
+              totalPages={totalPages}
+              culture={culture}
+              previousLabel={tk("Previous")}
+              nextLabel={tk("Next")}
+              onPrevious={() => apply({ search, category, page: String(page - 1) })}
+              onNext={() => apply({ search, category, page: String(page + 1) })}
+            />
           </>
         )}
-        <SiteFooter />
+        <SiteFooter style={{ marginTop: -4 }} />
       </ScrollView>
     </Screen>
   );

@@ -7,7 +7,7 @@ import { OrderApi, type OrderSummary } from "../../api";
 import { useI18n } from "../../i18n/I18nContext";
 import { useAuth } from "../../state/AuthContext";
 import { errorMessage, useAsync, useRequireAuth } from "../../ui/hooks";
-import { AppText, Button, Card, Chip, EmptyState, ErrorState, Field, Screen, ScreenLoader, ScrollBody, StatusChip } from "../../ui/primitives";
+import { AppText, Button, Card, Chip, EmptyState, ErrorState, Pager, SearchButton, SearchField, Screen, ScreenLoader, ScrollBody, StatusChip } from "../../ui/primitives";
 import { AccountAppBar } from "../AccountMenu";
 import { useDirectionalIcons } from "../../ui/rtl";
 import { formatAppDate } from "../../utils/jalali";
@@ -51,8 +51,6 @@ export function OrdersListScreen() {
 
   const items = orders.data?.items ?? [];
   const total = orders.data?.total ?? 0;
-  const hasPrev = page > 1;
-  const hasNext = page * PAGE_SIZE < total;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // The tabs only narrow the fetched page, without a round trip (B2C filters in the browser too)
   const visible = items.filter((item) => filter === "all" || item.status === filter);
@@ -79,16 +77,16 @@ export function OrdersListScreen() {
             <EmptyState icon="receipt-outline" title={tk("You have no orders yet.")} action={newOrder} />
           ) : (
             <>
-              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                <Field
-                  style={{ flex: 1 }}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <SearchField
+                  icon={false}
                   value={searchInput}
                   onChangeText={setSearchInput}
+                  onSubmit={applySearch}
                   placeholder={t("جست‌وجوی شماره سفارش…", "Search order number…", "ابحث برقم الطلب…", "Buscar número de pedido…")}
-                  returnKeyType="search"
-                  onSubmitEditing={applySearch}
+                  label={tk("Search")}
                 />
-                <Button compact label={tk("Search")} onPress={applySearch} />
+                <SearchButton onPress={applySearch} label={tk("Search")} />
               </View>
 
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -111,7 +109,7 @@ export function OrdersListScreen() {
                   {({ pressed }) => (
                     <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 }}>
                       <View style={{ flex: 1, gap: 4 }}>
-                        <AppText variant="title" style={{ textAlign: "left" }}>{ord.orderNumber || "—"}</AppText>
+                        <AppText variant="title">{ord.orderNumber || "—"}</AppText>
                         <AppText variant="caption">{formatAppDate(ord.createdAtUtc ?? ord.orderDate, culture)}</AppText>
                       </View>
                       <StatusChip status={ord.status} label={orderStatusShortLabel(ord.status, tk)} />
@@ -122,11 +120,15 @@ export function OrdersListScreen() {
               ))}
 
               {total > PAGE_SIZE ? (
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 6 }}>
-                  <Button compact variant="ghost" disabled={!hasPrev} label={`← ${t("قبلی", "Previous", "السابق", "Anterior")}`} onPress={() => setPage((p) => Math.max(1, p - 1))} />
-                  <AppText variant="caption">{toLocaleDigits(`${page} / ${totalPages}`, culture)}</AppText>
-                  <Button compact variant="ghost" disabled={!hasNext} label={`${t("بعدی", "Next", "التالي", "Siguiente")} →`} onPress={() => setPage((p) => p + 1)} />
-                </View>
+                <Pager
+                  page={page}
+                  totalPages={totalPages}
+                  culture={culture}
+                  previousLabel={t("قبلی", "Previous", "السابق", "Anterior")}
+                  nextLabel={t("بعدی", "Next", "التالي", "Siguiente")}
+                  onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+                  onNext={() => setPage((p) => p + 1)}
+                />
               ) : null}
             </>
           )}

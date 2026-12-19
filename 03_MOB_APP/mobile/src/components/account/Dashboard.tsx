@@ -1,38 +1,26 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS, RADIUS } from "@/config/theme";
-import { AppText } from "@/ui/primitives";
+import { COLORS, SHADOW, type TintName } from "@/config/theme";
+import { AppText, IconTile, SectionHeader, type IconName } from "@/ui/primitives";
 import { useDirectionalIcons } from "@/ui/rtl";
 
 /** Card heading with the "All →" style action of the B2C dashboard. */
 export function SectionHead({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-      <AppText variant="h3" style={{ flex: 1 }}>
-        {title}
-      </AppText>
-      {actionLabel && onAction ? (
-        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
-          <AppText variant="label" color={COLORS.primaryDark}>
-            {actionLabel}
-          </AppText>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+  return <SectionHeader title={title} action={actionLabel} onAction={onAction} />;
 }
 
 /** Four-dot progress of a mini order: placed, in production, shipped, delivered. */
 export function MiniTimeline({ step, labels }: { step: number; labels: string[] }) {
   return (
-    <View style={{ flexDirection: "row", marginTop: 8 }}>
+    <View style={{ flexDirection: "row", marginTop: 10, gap: 4 }}>
       {labels.map((label, index) => {
         const done = index + 1 <= step;
+        const current = index + 1 === step;
         return (
-          <View key={label} style={{ flex: 1, alignItems: "center", gap: 4 }}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: done ? COLORS.primary : COLORS.border }} />
-            <AppText variant="caption" color={done ? COLORS.primaryDark : COLORS.muted} center numberOfLines={1}>
+          <View key={label} style={{ flex: 1, alignItems: "center", gap: 5 }}>
+            <View style={{ width: current ? 12 : 9, height: current ? 12 : 9, borderRadius: 6, backgroundColor: done ? COLORS.primary : COLORS.border, borderWidth: current ? 2 : 0, borderColor: COLORS.primarySoft }} />
+            <AppText variant="caption" color={done ? COLORS.text : COLORS.muted} center numberOfLines={1} style={{ fontSize: 10.5 }}>
               {label}
             </AppText>
           </View>
@@ -42,8 +30,8 @@ export function MiniTimeline({ step, labels }: { step: number; labels: string[] 
   );
 }
 
-/** Full-width link tile with a bold title and a short caption. */
-export function QuickLink({ title, caption, accent, onPress }: { title: string; caption: string; accent?: boolean; onPress: () => void }) {
+/** Full-width link tile with a pastel icon, a bold title and a short caption. */
+export function QuickLink({ icon, tint = "orange", title, caption, onPress }: { icon?: IconName; tint?: TintName; title: string; caption: string; onPress: () => void }) {
   const icons = useDirectionalIcons();
   return (
     <Pressable
@@ -53,18 +41,22 @@ export function QuickLink({ title, caption, accent, onPress }: { title: string; 
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        padding: 14,
-        borderRadius: RADIUS.lg,
-        borderWidth: 1,
-        borderColor: accent ? COLORS.primary : COLORS.border,
-        backgroundColor: pressed ? COLORS.surface2 : accent ? COLORS.primarySoft : COLORS.surface,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 20,
+        backgroundColor: COLORS.surface,
+        opacity: pressed ? 0.8 : 1,
+        ...SHADOW.card,
       })}
     >
+      {icon ? <IconTile name={icon} tint={tint} size={44} iconSize={22} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="title">{title}</AppText>
-        <AppText variant="caption">{caption}</AppText>
+        <AppText style={{ fontSize: 15, fontWeight: "700" }}>{title}</AppText>
+        <AppText variant="caption" style={{ lineHeight: 17 }}>{caption}</AppText>
       </View>
-      <Ionicons name={icons.next} size={18} color={COLORS.muted} />
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: COLORS.surface2, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={icons.next} size={16} color={COLORS.text2} />
+      </View>
     </Pressable>
   );
 }

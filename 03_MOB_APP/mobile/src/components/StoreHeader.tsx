@@ -3,25 +3,31 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS, RADIUS } from "../config/theme";
+import { COLORS, SHADOW, type TintName } from "../config/theme";
 import { CULTURES } from "../i18n/types";
 import { useI18n } from "../i18n/I18nContext";
 import { useSite } from "../state/SiteContext";
 import { useFeatures } from "../state/FeaturesContext";
 import { useAuth } from "../state/AuthContext";
 import { useCart } from "../state/CartContext";
-import { AppText, Button, useUiFont } from "../ui/primitives";
+import { AppText, Button, IconTile, type IconName } from "../ui/primitives";
 import { useOpenLink } from "../ui/hooks";
-import { useSides } from "../ui/rtl";
+import { useDirectionalIcons } from "../ui/rtl";
 import { formatAmount, toLocaleDigits } from "../utils/format";
-import { Sheet, SheetRow } from "./Sheet";
+import { RowIcon, RowGroupTitle, Sheet, SheetRow } from "./Sheet";
 
 const LOGO = require("../../assets/images/logo-wordmark-final.png");
 
-function IconBtn({ name, label, onPress, children }: { name: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; children?: React.ReactNode }) {
+function IconBtn({ name, label, onPress, children }: { name: IconName; label: string; onPress: () => void; children?: React.ReactNode }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={{ width: 40, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" }}>
-      <Ionicons name={name} size={22} color={COLORS.text} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? COLORS.surface2 : "transparent" })}
+    >
+      <Ionicons name={name} size={23} color={COLORS.text} />
       {children}
     </Pressable>
   );
@@ -30,40 +36,36 @@ function IconBtn({ name, label, onPress, children }: { name: keyof typeof Ionico
 /** Count of drafts on the cart icon: hidden while the cart is empty, digits in the customer's script. */
 function CartBadge({ count }: { count: number }) {
   const { culture } = useI18n();
-  const sides = useSides();
-  const font = useUiFont();
   if (!count) return null;
   return (
-    <View
-      style={{
-        position: "absolute",
-        top: 2,
-        [sides.start === "right" ? "left" : "right"]: 0,
-        minWidth: 17,
-        height: 17,
-        paddingHorizontal: 4,
-        borderRadius: 9,
-        backgroundColor: COLORS.primary,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <AppText style={{ fontFamily: font, color: "#ffffff", fontSize: 10.5, fontWeight: "700", lineHeight: 13 }}>
-        {count > 99 ? "99+" : toLocaleDigits(count, culture)}
-      </AppText>
+    <View style={{ position: "absolute", top: 2, right: 2, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: COLORS.surface }}>
+      <AppText style={{ color: "#ffffff", fontSize: 10, fontWeight: "800", lineHeight: 12 }}>{count > 99 ? "99+" : toLocaleDigits(count, culture)}</AppText>
     </View>
   );
 }
 
+/** The picture that stands for a menu entry, picked from where it leads. */
+function menuIcon(href: string, cta?: boolean): { name: IconName; tint: TintName } {
+  if (cta || href.startsWith("/studio")) return { name: "brush", tint: "orange" };
+  if (href === "/" || href === "") return { name: "home", tint: "blue" };
+  if (href.startsWith("/catalog")) return { name: "grid", tint: "purple" };
+  if (href.startsWith("/?section=features")) return { name: "print", tint: "teal" };
+  if (/^\/blog(\/|$|\?)/.test(href)) return { name: "newspaper", tint: "rose" };
+  if (/about/i.test(href)) return { name: "information-circle", tint: "amber" };
+  if (/contact/i.test(href)) return { name: "chatbubble-ellipses", tint: "green" };
+  return { name: "document-text", tint: "slate" };
+}
+
 /**
- * Storefront header of the B2C layout: menu, wordmark (or the CMS logo), language, cart, orders, account.
+ * Storefront header: the wordmark (or the CMS logo) at the start, language, cart and the menu at the end.
  * The cart opens a short list of the drafts with a link to the cart page, like the B2C header dropdown.
  */
 export function StoreHeader() {
   const { culture, t, tk, setCulture } = useI18n();
+  const icons = useDirectionalIcons();
   const site = useSite();
   const features = useFeatures();
-  const { signedIn } = useAuth();
+  const { signedIn, user, customer } = useAuth();
   const cart = useCart();
   const openLink = useOpenLink();
   const { width } = useWindowDimensions();
@@ -72,8 +74,12 @@ export function StoreHeader() {
   const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
-    if (cartOpen) void cart.loadPreviews();
-  }, [cartOpen, cart.loadPreviews]);
+    // Every opening reads the drafts again, so the list and the count on the icon never disagree with the cart page
+    if (cartOpen) {
+      void cart.refresh();
+      void cart.loadPreviews();
+    }
+  }, [cartOpen, cart.refresh, cart.loadPreviews]);
 
   // B2C drops the blog entries of the CMS menu while the blog feature is off
   const blogOn = !features.loaded || features.enabled("blog");
@@ -90,24 +96,21 @@ export function StoreHeader() {
           { title: tk("Contact"), href: "/page/contact" },
           ...(blogOn ? [{ title: tk("Blog"), href: "/blog" }] : []),
         ];
+  const displayName = customer?.displayName || user?.displayName || user?.username || "";
+
+  const accountRow = signedIn ? { title: tk("My account"), href: "/account" } : { title: tk("Sign in"), href: "/auth/login?returnUrl=%2Faccount" };
 
   return (
     <>
-      <View style={{ backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingHorizontal: 8, height: 60, flexDirection: "row", alignItems: "center", gap: 2 }}>
-        <IconBtn name="menu" label={tk("Menu")} onPress={() => setMenuOpen(true)} />
-        <Pressable accessibilityRole="link" accessibilityLabel={site.brandName} onPress={() => router.push("/")} style={{ flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" }}>
-          <Image source={site.settings?.logoUrl ? { uri: site.settings.logoUrl } : LOGO} style={{ height: 36, width: "100%", maxWidth: 150 }} contentFit="contain" />
+      <View style={{ backgroundColor: COLORS.surface, height: 60, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, ...SHADOW.header }}>
+        <Pressable accessibilityRole="link" accessibilityLabel={site.brandName} onPress={() => router.push("/")} style={{ flex: 1, minWidth: 0, height: "100%", alignItems: "flex-start", justifyContent: "center", paddingHorizontal: 8 }}>
+          <Image source={site.settings?.logoUrl ? { uri: site.settings.logoUrl } : LOGO} style={{ height: 34, width: "100%", maxWidth: 150 }} contentFit="contain" />
         </Pressable>
         <IconBtn name="language" label={tk("Language")} onPress={() => setLangOpen(true)} />
         <IconBtn name="bag-outline" label={tk("Cart")} onPress={() => (signedIn ? setCartOpen(true) : router.push("/cart"))}>
           <CartBadge count={cart.count} />
         </IconBtn>
-        <IconBtn name="receipt-outline" label={tk("My orders")} onPress={() => router.push("/account/orders")} />
-        <IconBtn
-          name={signedIn ? "person" : "person-outline"}
-          label={tk("Account")}
-          onPress={() => router.push(signedIn ? "/account" : { pathname: "/auth/login", params: { returnUrl: "/account" } })}
-        />
+        <IconBtn name="menu" label={tk("Menu")} onPress={() => setMenuOpen(true)} />
         {!signedIn && width >= 560 ? <Button compact label={tk("Sign in")} onPress={() => router.push("/auth/login")} style={{ marginStart: 6 }} /> : null}
       </View>
 
@@ -115,14 +118,14 @@ export function StoreHeader() {
         {CULTURES.map((c) => (
           <SheetRow
             key={c.code}
-            icon={<AppText style={{ fontSize: 20 }}>{c.flag}</AppText>}
-            label={c.nativeName}
+            icon={<IconTile name="globe-outline" tint={c.code === culture ? "orange" : "slate"} size={38} iconSize={19} />}
+            label={`${c.flag}  ${c.nativeName}`}
             selected={c.code === culture}
             onPress={() => {
               setLangOpen(false);
               void setCulture(c.code);
             }}
-            trailing={c.code === culture ? <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} /> : undefined}
+            trailing={c.code === culture ? <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} /> : undefined}
           />
         ))}
       </Sheet>
@@ -134,6 +137,7 @@ export function StoreHeader() {
         footer={
           <Button
             label={tk("View cart")}
+            icon="bag-handle-outline"
             onPress={() => {
               setCartOpen(false);
               router.push("/cart");
@@ -142,16 +146,17 @@ export function StoreHeader() {
         }
       >
         {cart.previews.length === 0 ? (
-          <AppText variant="muted" style={{ paddingVertical: 10 }}>
+          <AppText variant="muted" center style={{ paddingVertical: 22 }}>
             {cart.previewsLoaded ? t("سبد خرید خالی است", "Your cart is empty", "سلتك فارغة", "Tu carrito está vacío") : tk("Loading…")}
           </AppText>
         ) : (
           cart.previews.map((preview) => (
-            <View key={preview.orderId} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 }}>
+            <View key={preview.orderId} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 8 }}>
+              <IconTile name="shirt-outline" tint="orange" size={38} iconSize={18} />
               <AppText style={{ flex: 1 }} numberOfLines={1}>
                 {preview.title}
               </AppText>
-              <AppText bold>
+              <AppText bold color={COLORS.primaryDark}>
                 {formatAmount(preview.amount, culture)} {tk("Toman")}
               </AppText>
             </View>
@@ -160,27 +165,47 @@ export function StoreHeader() {
       </Sheet>
 
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={tk("Main menu")}>
-        {menu.map((entry, index) => (
-          <Pressable
-            key={`${entry.href}-${index}`}
-            accessibilityRole="link"
-            onPress={() => {
-              setMenuOpen(false);
-              openLink(entry.href);
-            }}
-            style={({ pressed }) => ({
-              minHeight: 48,
-              borderRadius: RADIUS.md,
-              paddingHorizontal: 12,
-              justifyContent: "center",
-              backgroundColor: entry.cta ? COLORS.primarySoft : pressed ? COLORS.surface2 : "transparent",
-            })}
-          >
-            <AppText bold={entry.cta} color={entry.cta ? COLORS.primaryDark : COLORS.text}>
-              {entry.title}
-            </AppText>
-          </Pressable>
-        ))}
+        {menu.map((entry, index) => {
+          const picture = menuIcon(entry.href, entry.cta);
+          return (
+            <SheetRow
+              key={`${entry.href}-${index}`}
+              icon={<RowIcon name={picture.name} tint={picture.tint} />}
+              label={entry.title}
+              onPress={() => {
+                setMenuOpen(false);
+                openLink(entry.href);
+              }}
+            />
+          );
+        })}
+        <RowGroupTitle label={tk("My account")} />
+        <SheetRow
+          icon={<RowIcon name="receipt-outline" tint="blue" />}
+          label={tk("My orders")}
+          onPress={() => {
+            setMenuOpen(false);
+            router.push("/account/orders");
+          }}
+        />
+        <SheetRow
+          icon={<RowIcon name={signedIn ? "person" : "log-in-outline"} tint={signedIn ? "green" : "slate"} />}
+          label={accountRow.title}
+          sublabel={signedIn && displayName ? displayName : undefined}
+          onPress={() => {
+            setMenuOpen(false);
+            openLink(accountRow.href);
+          }}
+        />
+        <SheetRow
+          icon={<RowIcon name="language" tint="teal" />}
+          label={tk("Language")}
+          onPress={() => {
+            setMenuOpen(false);
+            setLangOpen(true);
+          }}
+          trailing={<Ionicons name={icons.next} size={16} color={COLORS.muted} />}
+        />
       </Sheet>
     </>
   );

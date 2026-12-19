@@ -5,21 +5,27 @@
 export const COLORS = {
   // Storefront light warm theme
   primary: "#f97316",
-  primaryDark: "#ea580c",
-  primarySoft: "#fff3ea",
-  bg: "#faf7f2",
+  primaryDark: "#cf4a0e",
+  primarySoft: "#fff1e6",
+  bg: "#f7f2ea",
   surface: "#ffffff",
-  surface2: "#f5efe6",
-  border: "#eae2d6",
-  text: "#191512",
-  text2: "#6b6257",
-  muted: "#9a9184",
+  surface2: "#f2ebe1",
+  border: "#ece4d8",
+  text: "#1c1713",
+  text2: "#6b6158",
+  muted: "#9c9286",
   ok: "#16a34a",
   okSoft: "#ecfdf5",
   err: "#dc2626",
   errSoft: "#fef2f2",
   warn: "#d97706",
   warnSoft: "#fffbeb",
+
+  /** Deep warm ink for the few dark surfaces of the storefront (greeting card, mascot card, toasts). */
+  ink: "#1f1a24",
+  ink2: "#2d2633",
+  /** Filled text inputs on white cards. */
+  field: "#f5f0e8",
 
   // Account panel dark/cream theme
   panelDark: "#191920",
@@ -47,10 +53,10 @@ export const COLORS = {
   studioBorder: "rgba(255,255,255,0.10)",
 
   // AI Assistant
-  aiFrom: "#fb923c",
+  aiFrom: "#ff9d3c",
   aiMid: "#f97316",
-  aiTo: "#ea580c",
-  aiOnline: "#4ade80",
+  aiTo: "#ef5e0c",
+  aiOnline: "#34d399",
 
   // Gateway
   gwFrom: "#10243e",
@@ -75,13 +81,47 @@ export const COLORS = {
   statusDraft: "#64748b",
 } as const;
 
+/** Brand gradients, light edge first (top-left on a control). */
+export const GRADIENT = {
+  /** Main call to action. */
+  primary: ["#ffa14a", "#f97316", "#f0630d"],
+  /** Wide surfaces: greeting card, hero card. */
+  primarySoft: ["#ff8a3d", "#f2680f"],
+  ink: ["#2b2433", "#1a1620"],
+} as const;
+
+export type TintName = "orange" | "green" | "blue" | "purple" | "rose" | "teal" | "amber" | "slate";
+
+/** Pastel tile backgrounds with the colour of the icon and of a text placed on them. */
+export const TINT: Record<TintName, { soft: string; strong: string; text: string }> = {
+  orange: { soft: "#ffe8d6", strong: "#f97316", text: "#c2410c" },
+  green: { soft: "#ddf3e5", strong: "#22a55e", text: "#15803d" },
+  blue: { soft: "#ddeafb", strong: "#3b82f6", text: "#1d4ed8" },
+  purple: { soft: "#ebe4fb", strong: "#8b5cf6", text: "#6d28d9" },
+  rose: { soft: "#fde3ec", strong: "#ec4899", text: "#be185d" },
+  teal: { soft: "#d8f3f1", strong: "#14b8a6", text: "#0f766e" },
+  amber: { soft: "#fdefcc", strong: "#f59e0b", text: "#b45309" },
+  slate: { soft: "#ecebf0", strong: "#6b7280", text: "#374151" },
+};
+
 export const RADIUS = {
-  sm: 9,
-  md: 12,
-  lg: 16,
-  xl: 20,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 24,
   pill: 999,
 } as const;
+
+type Shadow = { shadowColor: string; shadowOpacity: number; shadowRadius: number; shadowOffset: { width: number; height: number }; elevation: number };
+
+/** Soft depth for raised surfaces on the warm background: the iOS shadow and the Android elevation of the same look. */
+export const SHADOW: Record<"card" | "button" | "floating" | "tabbar" | "header", Shadow> = {
+  card: { shadowColor: "#7a5230", shadowOpacity: 0.09, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  button: { shadowColor: "#ea580c", shadowOpacity: 0.34, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
+  floating: { shadowColor: "#3b2a1a", shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  tabbar: { shadowColor: "#3b2a1a", shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 14 },
+  header: { shadowColor: "#7a5230", shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+};
 
 export const FONT_FAMILY = {
   regular: "BarangStore",

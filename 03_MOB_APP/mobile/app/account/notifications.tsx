@@ -99,7 +99,7 @@ export default function NotificationsScreen() {
     <Screen>
       <AccountAppBar
         title={tk("My notifications")}
-        right={<Button compact variant="secondary" label={`✓ ${tk("Mark all read")}`} loading={markingAll} onPress={() => void markAllRead()} />}
+        right={<Button compact variant="secondary" icon="checkmark-done-outline" label={tk("Mark all read")} loading={markingAll} onPress={() => void markAllRead()} />}
       />
       <ScrollView
         style={{ flex: 1 }}
