@@ -561,7 +561,11 @@ export const FileApi = {
 };
 
 export const LookupApi = {
-  branches: () => api.get<{ id: string }[]>("/client/branches"),
+  // Core only publishes public-safe branch fields to storefront clients (no notes/manager/email)
+  branches: () =>
+    api.get<{ id: string; code?: string; displayName?: string; city?: string; address?: string; phone?: string }[]>(
+      "/client/branches",
+    ),
   cancellationReasons: (culture: string) =>
     api.get<LookupOption[]>("/client/lookups/order.cancellation.reason/options", { culture }),
 };
