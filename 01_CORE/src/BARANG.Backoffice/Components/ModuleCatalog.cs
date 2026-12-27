@@ -75,7 +75,6 @@ public static class ModuleCatalog
         Direct("Nav_Quality","quality","/workspace/quality","qc.read","quality"),
         Direct("Nav_Logistics","truck","/workspace/logistics","logistics.read","logistics"),
         Direct("Nav_ShipmentReturns","truck","/workspace/logistics/returns","logistics.read","logistics"),
-        Direct("Nav_ReturnRequests","inbox","/workspace/logistics/return-requests","delivery.manage","logistics"),
         Direct("Nav_WarehouseResponsibility","warehouse","/workspace/inventory/warehouse-responsibility","inventory.read","inventory.purchasing"),
         Direct("Nav_Notifications","bell","/workspace/notifications","notification.read"),
         Direct("Nav_ManagementDashboard","chart","/workspace/management","audit.read","management.dashboard"),

@@ -133,12 +133,12 @@ namespace BARANG.Core.Infrastructure.Persistence.Migrations
                 FROM barang.lookup_values lv
                 JOIN barang.lookup_types lt ON lt.id=lv.lookup_type_id AND lt.code='order.return.reason'
                 JOIN (VALUES
-                  ('DAMAGED','fa','کالای آسیب‌دیده'),('DAMAGED','en','Damaged item'),
-                  ('WRONG_ITEM','fa','کالای اشتباه'),('WRONG_ITEM','en','Wrong item'),
-                  ('QUALITY','fa','کیفیت نامطلوب'),('QUALITY','en','Quality issue'),
-                  ('INCOMPLETE','fa','ناقص/فاقد قطعه'),('INCOMPLETE','en','Incomplete/Missing parts'),
-                  ('CUSTOMER_REMORSE','fa','انصراف مشتری'),('CUSTOMER_REMORSE','en','Customer changed mind'),
-                  ('LATE_DELIVERY','fa','تحویل دیرهنگام'),('LATE_DELIVERY','en','Late delivery')
+                  ('DAMAGED','fa','کالای آسیب‌دیده'),('DAMAGED','en','Damaged item'),('DAMAGED','ar','صنف تالف'),('DAMAGED','de','Beschädigter Artikel'),('DAMAGED','es','Artículo dañado'),('DAMAGED','fr','Article endommagé'),('DAMAGED','it','Articolo danneggiato'),('DAMAGED','nl','Beschadigd artikel'),('DAMAGED','pt','Item danificado'),
+                  ('WRONG_ITEM','fa','کالای اشتباه'),('WRONG_ITEM','en','Wrong item'),('WRONG_ITEM','ar','صنف خاطئ'),('WRONG_ITEM','de','Falscher Artikel'),('WRONG_ITEM','es','Artículo equivocado'),('WRONG_ITEM','fr','Mauvais article'),('WRONG_ITEM','it','Articolo sbagliato'),('WRONG_ITEM','nl','Verkeerd artikel'),('WRONG_ITEM','pt','Item errado'),
+                  ('QUALITY','fa','کیفیت نامطلوب'),('QUALITY','en','Quality issue'),('QUALITY','ar','مشكلة في الجودة'),('QUALITY','de','Qualitätsproblem'),('QUALITY','es','Problema de calidad'),('QUALITY','fr','Problème de qualité'),('QUALITY','it','Problema di qualità'),('QUALITY','nl','Kwaliteitsprobleem'),('QUALITY','pt','Problema de qualidade'),
+                  ('INCOMPLETE','fa','ناقص/فاقد قطعه'),('INCOMPLETE','en','Incomplete/Missing parts'),('INCOMPLETE','ar','ناقص/أجزاء مفقودة'),('INCOMPLETE','de','Unvollständig/Teile fehlen'),('INCOMPLETE','es','Incompleto/Piezas faltantes'),('INCOMPLETE','fr','Incomplet/Pièces manquantes'),('INCOMPLETE','it','Incompleto/Parti mancanti'),('INCOMPLETE','nl','Onvolledig/Onderdelen ontbreken'),('INCOMPLETE','pt','Incompleto/Peças faltando'),
+                  ('CUSTOMER_REMORSE','fa','انصراف مشتری'),('CUSTOMER_REMORSE','en','Customer changed mind'),('CUSTOMER_REMORSE','ar','تغيير رأي العميل'),('CUSTOMER_REMORSE','de','Kunde hat es sich anders überlegt'),('CUSTOMER_REMORSE','es','El cliente cambió de opinión'),('CUSTOMER_REMORSE','fr','Le client a changé d’avis'),('CUSTOMER_REMORSE','it','Il cliente ha cambiato idea'),('CUSTOMER_REMORSE','nl','Klant bedenkt zich'),('CUSTOMER_REMORSE','pt','Cliente mudou de ideia'),
+                  ('LATE_DELIVERY','fa','تحویل دیرهنگام'),('LATE_DELIVERY','en','Late delivery'),('LATE_DELIVERY','ar','تسليم متأخر'),('LATE_DELIVERY','de','Verspätete Lieferung'),('LATE_DELIVERY','es','Entrega tardía'),('LATE_DELIVERY','fr','Livraison en retard'),('LATE_DELIVERY','it','Consegna in ritardo'),('LATE_DELIVERY','nl','Late levering'),('LATE_DELIVERY','pt','Entrega atrasada')
                 ) AS t(code,culture,name) ON t.code=lv.code
                 WHERE NOT EXISTS(SELECT 1 FROM barang.lookup_value_translations tr WHERE tr.lookup_value_id=lv.id AND tr.culture=t.culture);
                 """ );

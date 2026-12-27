@@ -4,32 +4,32 @@
 @inject IStringLocalizer<AppStrings> L
 
 <section class="crud-card">
- <header class="section-header"><h2>@T("مسئولان انبار","مسؤولو المستودع","Warehouse responsible users")</h2></header>
+ <header class="section-header"><h2>@L["ResponsibleTitle"]</h2></header>
  <div class="crud-toolbar">
   <label class="search-box" style="min-width:280px;">
    <BarangIcon Name="database" />
    <select value="@WarehouseId" @onchange="(e)=>WarehouseChanged(e.Value?.ToString() ?? string.Empty)">
-    <option value="">@T("انتخاب انبار…","اختر المستودع…","Choose warehouse…")</option>
+    <option value="">@L["WarehouseChoosePlaceholder"]</option>
     @foreach(var w in Warehouses){<option value="@w.Id">@w.Code — @w.Name</option>}
    </select>
   </label>
  </div>
  @if(WarehouseId.Length==0){
-  <div class="state-box">@T("برای مشاهدهٔ مسئولان، یک انبار انتخاب کنید.","اختر مستودعاً لعرض المسؤولين.","Choose a warehouse to view its responsible users.")</div>
+  <div class="state-box">@L["ResponsibleChooseFirst"]</div>
  } else {
   <div class="crud-toolbar" style="margin-bottom:10px;">
    <SearchableSelect Name="resp-user" Options="@CandidateOptions" Value="@NewUserName" ValueChanged="@(v=>NewUserName=v)" Placeholder="@L["ResponsibleCandidates"]" SearchChanged="SearchCandidates" />
-   <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
-   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
+   <input @bind="NewDisplayName" placeholder="@L["ResponsibleDisplayName"]" style="min-width:180px;" />
+   <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @L["ResponsibleAdd"]</button>
   </div>
   <div class="crud-toolbar">
-   <label class="search-box"><BarangIcon Name="search" /><input @bind="Search" @bind:event="oninput" placeholder="@T("جستجو بر اساس نام…","البحث بالاسم…","Search by name…")" /></label>
+   <label class="search-box"><BarangIcon Name="search" /><input @bind="Search" @bind:event="oninput" placeholder="@L["ResponsibleSearchByName"]" /></label>
   </div>
-  @if(Loading){<BarangLoadingState Text="@T("در حال بارگذاری…","جارٍ التحميل…","Loading…")" />}
+  @if(Loading){<BarangLoadingState Text="@L["ResponsibleLoading"]" />}
   else if(Filtered.Count()==0){<CrudEmptyState />}
   else{
    <div class="data-grid-wrap"><table class="data-grid">
-    <thead><tr><th>@T("کاربر","المستخدم","User")</th><th>@T("نام نمایشی","الاسم المعروض","Display name")</th><th>@T("وضعیت","الحالة","Status")</th><th>@T("عملیات","الإجراءات","Actions")</th></tr></thead>
+    <thead><tr><th>@L["ResponsibleUser"]</th><th>@L["ResponsibleDisplayName"]</th><th>@L["ResponsibleStatus"]</th><th>@L["ResponsibleActions"]</th></tr></thead>
     <tbody>
      @foreach(var row in Filtered){
       <tr>
@@ -37,7 +37,7 @@
        <td>@row.DisplayName</td>
        <td><StatusBadge Active="row.IsActive" /></td>
        <td><BarangActionMenu>
-        <BarangIconButton Icon="power" Label="@(row.IsActive?T("غیرفعال‌سازی","تعطيل","Deactivate"):T("فعال‌سازی","تفعيل","Activate"))" Semantic="@(row.IsActive?"warning":"success")" Clicked="@(()=>Toggle(row))" />
+        <BarangIconButton Icon="power" Label="@(row.IsActive?L["ResponsibleDeactivate"]:L["ResponsibleActivate"])" Semantic="@(row.IsActive?"warning":"success")" Clicked="@(()=>Toggle(row))" />
        </BarangActionMenu></td>
       </tr>
      }
@@ -118,15 +118,15 @@
  }
 
  private async Task Add(){var s=await Session();if(s is null)return;
-  if(string.IsNullOrWhiteSpace(NewUserName)){Success=false;Message=T("نام کاربری الزامی است.","اسم المستخدم مطلوب.","Username is required.");return;}
+  if(string.IsNullOrWhiteSpace(NewUserName)){Success=false;Message=L["ResponsibleUsernameRequired"];return;}
   var r=await Core.SendAsync(HttpMethod.Post,$"api/v1/inventory/warehouses/{WarehouseId}/responsibilities",new{userName=NewUserName.Trim()},s.Value.Token,s.Value.Company,default);
-  Success=r.IsSuccess;Message=r.IsSuccess?T("مسئول ثبت شد.","تم تسجيل المسؤول.","Responsibility added."):T("ثبت مسئول ممکن نیست.","تعذر تسجيل المسؤول.","Cannot add responsibility.");
+  Success=r.IsSuccess;Message=r.IsSuccess?L["ResponsibleAdded"]:L["ResponsibleAddFailed"];
   if(r.IsSuccess){NewUserName="";NewDisplayName="";await Load();}
  }
 
  private async Task Toggle(Row row){var s=await Session();if(s is null)return;
   var r=await Core.SendAsync(HttpMethod.Put,$"api/v1/inventory/warehouse-responsibilities/{row.Id}/activation",new{isActive=!row.IsActive,version=row.Version},s.Value.Token,s.Value.Company,default);
-  Success=r.IsSuccess;Message=r.IsSuccess?T("وضعیت تغییر کرد.","تم تغيير الحالة.","Status changed."):(r.Failure==ApiFailure.Conflict?T("تغییر همزمانی؛ دوباره تلاش کنید.","تعارض التزامن.","Concurrency conflict; retry."):L["LastResponsible"].Value);
+  Success=r.IsSuccess;Message=r.IsSuccess?L["ResponsibleStatusChanged"]:(r.Failure==ApiFailure.Conflict?L["ResponsibleConcurrency"]:L["LastResponsible"].Value);
   if(r.IsSuccess)await Load();
  }
 

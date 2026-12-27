@@ -1,8 +1,9 @@
 @page "/workspace/inventory/warehouse-responsibility"
 @rendermode InteractiveServer
 @attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@inject IStringLocalizer<AppStrings> L
+@inject IStringLocalizer<CrudStrings> T
 @using BARANG.Backoffice.Components
-<PageTitle>@T("مسئولان انبار","مسؤولو المستودعات","Warehouse responsibility")</PageTitle>
-<nav class="breadcrumbs"><a href="/workspace/inventory">@T("موجودی و خرید","المخزون والمشتريات","Inventory & Purchasing")</a></nav>
+<PageTitle>@L["WarehouseResponsibility"] · BARANG</PageTitle>
+<nav class="breadcrumbs"><span>@T["Inventory"]</span><span aria-hidden="true">/</span><a href="/workspace/inventory/warehouse-responsibility">@L["WarehouseResponsibility"]</a></nav>
 <WarehouseResponsibilitySection />
-@code { private string T(string fa,string ar,string en)=>System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch { "fa"=>fa,"ar"=>ar,"es"=>EsGlossary.Tr(en),_=>en}; }

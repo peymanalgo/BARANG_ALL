@@ -156,6 +156,9 @@
     private Dictionary<string, decimal> Quantities = new();
 
     private decimal SummaryTotal, SummaryRefund;
+    private JsonElement[] PendingRequests = [];
+    private string BusyRequest = "";
+    private string RequestDecisionText = "";
     private long SummaryPending;
 
     protected override async Task OnInitializedAsync()
@@ -192,6 +195,8 @@
             SummaryTotal = Dec2(r.Value, "totalReturns");
             SummaryRefund = Dec2(r.Value, "totalRefundAmount");
             SummaryPending = Convert.ToInt64(Dec2(r.Value, "pendingCustomerRequests"));
+            var pr = await Core.GetAsync("api/v1/logistics/return-requests/pending", token, company, default);
+            PendingRequests = pr.IsSuccess && pr.Value.ValueKind == JsonValueKind.Array ? pr.Value.EnumerateArray().ToArray() : [];
             StateHasChanged();
         }
     }
@@ -293,6 +298,17 @@
     {
         foreach (var it in ReturnItems) if (Gv(it, "orderItemId") == itemId) return string.IsNullOrWhiteSpace(Gv(it, "uomCode")) ? "PCS" : Gv(it, "uomCode");
         return "PCS";
+    }
+
+    private async Task DecideRequest(JsonElement r, bool approve)
+    {
+        if (await Session() is not (string token, Guid company)) return;
+        BusyRequest = Gv(r, "id");
+        var body = new { approve, decisionReason = string.IsNullOrWhiteSpace(RequestDecisionText) ? null : RequestDecisionText.Trim(), version = Convert.ToInt64(Sv(r, "version"), System.Globalization.CultureInfo.InvariantCulture) };
+        var res = await Core.SendAsync(HttpMethod.Post, $"api/v1/logistics/return-requests/{Gv(r, "id")}/decision", body, token, company, default);
+        BusyRequest = "";
+        Success = res.IsSuccess; Message = res.IsSuccess ? L["OperationSucceeded"].Value : L["OperationFailed"].Value;
+        if (res.IsSuccess) { await LoadSummary(); await Load(); }
     }
 
     private async Task SetDisposition(JsonElement r, string disposition)
