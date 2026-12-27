@@ -54,10 +54,10 @@ foreach ($proj in $projects) {
 
 Write-Host '== 4/5 اجرای سرویس‌ها ==' -ForegroundColor Cyan
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
-Start-Process -FilePath "$root\01_CORE\src\BARANG.Core.Api\bin\Debug\net10.0\BARANG.Core.Api.exe" -ArgumentList '--urls http://localhost:8080' -WorkingDirectory "$root\01_CORE\src\BARANG.Core.Api\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-api.log" -RedirectStandardError "$env:TEMP\barang-api.err.log"
-Start-Process -FilePath "$root\01_CORE\src\BARANG.Backoffice\bin\Debug\net10.0\BARANG.Backoffice.exe" -ArgumentList '--urls http://localhost:5100' -WorkingDirectory "$root\01_CORE\src\BARANG.Backoffice\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-bo.log" -RedirectStandardError "$env:TEMP\barang-bo.err.log"
+Start-Process -FilePath "$root\01_CORE\src\BARANG.Core.Api\bin\Debug\net10.0\BARANG.Core.Api.exe" -ArgumentList '--urls http://127.0.0.1:8080' -WorkingDirectory "$root\01_CORE\src\BARANG.Core.Api\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-api.log" -RedirectStandardError "$env:TEMP\barang-api.err.log"
+Start-Process -FilePath "$root\01_CORE\src\BARANG.Backoffice\bin\Debug\net10.0\BARANG.Backoffice.exe" -ArgumentList '--urls http://127.0.0.1:5100' -WorkingDirectory "$root\01_CORE\src\BARANG.Backoffice\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-bo.log" -RedirectStandardError "$env:TEMP\barang-bo.err.log"
 if (-not $ApiOnly) {
-  Start-Process -FilePath "$root\02_WebAPP_B2C\BARANG.B2C.Web\bin\Debug\net10.0\BARANG.B2C.Web.exe" -ArgumentList '--urls http://localhost:5170' -WorkingDirectory "$root\02_WebAPP_B2C\BARANG.B2C.Web\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-b2c.log" -RedirectStandardError "$env:TEMP\barang-b2c.err.log"
+  Start-Process -FilePath "$root\02_WebAPP_B2C\BARANG.B2C.Web\bin\Debug\net10.0\BARANG.B2C.Web.exe" -ArgumentList '--urls http://127.0.0.1:5170' -WorkingDirectory "$root\02_WebAPP_B2C\BARANG.B2C.Web\bin\Debug\net10.0" -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\barang-b2c.log" -RedirectStandardError "$env:TEMP\barang-b2c.err.log"
 }
 
 Write-Host '== 5/5 صحت‌سنجی ==' -ForegroundColor Cyan
