@@ -1,6 +1,7 @@
 @using System.Globalization
 @inject ICoreApiClient Core
 @inject AuthenticationStateProvider AuthState
+@inject IStringLocalizer<AppStrings> L
 
 <section class="crud-card">
  <header class="section-header"><h2>@T("مسئولان انبار","مسؤولو المستودع","Warehouse responsible users")</h2></header>
@@ -17,7 +18,7 @@
   <div class="state-box">@T("برای مشاهدهٔ مسئولان، یک انبار انتخاب کنید.","اختر مستودعاً لعرض المسؤولين.","Choose a warehouse to view its responsible users.")</div>
  } else {
   <div class="crud-toolbar" style="margin-bottom:10px;">
-   <input @bind="NewUserName" placeholder="@T("نام کاربری مسئول","اسم المستخدم المسؤول","Responsible username")" style="min-width:220px;" />
+   <SearchableSelect Name="resp-user" Options="@CandidateOptions" Value="@NewUserName" ValueChanged="@(v=>NewUserName=v)" Placeholder="@L["ResponsibleCandidates"]" SearchChanged="SearchCandidates" />
    <input @bind="NewDisplayName" placeholder="@T("نام نمایشی","الاسم المعروض","Display name")" style="min-width:180px;" />
    <button type="button" class="btn btn-primary" @onclick="Add"><BarangIcon Name="plus" /> @T("افزودن","إضافة","Add")</button>
   </div>
@@ -51,6 +52,36 @@
  private sealed record WarehouseRow(Guid Id,string Code,string Name,bool IsActive);
  private List<WarehouseRow> Warehouses=[];
  private List<Row> Rows=[];
+    private List<(string Id, string Label)> CandidateRows=[];
+    private IReadOnlyList<SearchableSelectOption> WarehouseSelectOptions => Warehouses.Select(w => new SearchableSelectOption(w.Id.ToString(), w.Code + " — " + w.Name)).ToArray();
+    private IReadOnlyList<SearchableSelectOption> CandidateOptions => CandidateRows.Select(c => new SearchableSelectOption(c.Id, c.Label)).ToArray();
+    private CancellationTokenSource? CandidateDelay;
+    private string LastCandidateQuery = "";
+    private async Task SearchCandidates(string? query)
+    {
+        LastCandidateQuery = query ?? "";
+        CandidateDelay?.Cancel();
+        CandidateDelay = new CancellationTokenSource();
+        var token = CandidateDelay.Token;
+        try
+        {
+            await Task.Delay(280, token);
+            if (token.IsCancellationRequested || await Session() is not (string t, Guid c)) return;
+            var r = await Core.GetAsync($"api/v1/inventory/responsible-candidates?search={Uri.EscapeDataString(LastCandidateQuery.Trim())}&take=20", t, c, default);
+            if (!token.IsCancellationRequested && r.IsSuccess && r.Value.ValueKind == JsonValueKind.Array)
+                CandidateRows = r.Value.EnumerateArray().Select(x => (x.GetProperty("userId").GetString() ?? "", (x.GetProperty("displayName").GetString() ?? "") + " · " + x.GetProperty("userName").GetString())).ToList();
+        }
+        catch (TaskCanceledException) { }
+    }
+    // انبارهای بدون مسئول — هشدار بن‌بست تسک خروج از انبار
+    private List<(string Code, string Name)> GapWarehouses = [];
+    private async Task LoadGaps()
+    {
+        if (await Session() is not (string t, Guid c)) return;
+        var r = await Core.GetAsync("api/v1/inventory/warehouses-without-responsible", t, c, default);
+        if (r.IsSuccess && r.Value.ValueKind == JsonValueKind.Array)
+            GapWarehouses = r.Value.EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "")).ToList();
+    }
  private string WarehouseId="",NewUserName="",NewDisplayName="",Search="";
  private string? Message; private bool Success,Loading;
  private string Lang=>CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
@@ -95,7 +126,7 @@
 
  private async Task Toggle(Row row){var s=await Session();if(s is null)return;
   var r=await Core.SendAsync(HttpMethod.Put,$"api/v1/inventory/warehouse-responsibilities/{row.Id}/activation",new{isActive=!row.IsActive,version=row.Version},s.Value.Token,s.Value.Company,default);
-  Success=r.IsSuccess;Message=r.IsSuccess?T("وضعیت تغییر کرد.","تم تغيير الحالة.","Status changed."):T("تغییر وضعیت انجام نشد.","تعذر تغيير الحالة.","Status change failed.");
+  Success=r.IsSuccess;Message=r.IsSuccess?T("وضعیت تغییر کرد.","تم تغيير الحالة.","Status changed."):(r.Failure==ApiFailure.Conflict?T("تغییر همزمانی؛ دوباره تلاش کنید.","تعارض التزامن.","Concurrency conflict; retry."):L["LastResponsible"].Value);
   if(r.IsSuccess)await Load();
  }
 

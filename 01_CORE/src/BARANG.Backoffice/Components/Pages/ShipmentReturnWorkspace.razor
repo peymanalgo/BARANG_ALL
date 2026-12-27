@@ -1,15 +1,19 @@
 @page "/workspace/logistics/returns"
 @rendermode InteractiveServer
 @attribute [Authorize(Policy=AuthPolicies.CompanySelected)]
+@using System.Text.Json
 @inject IStringLocalizer<AppStrings> L
+@inject IStringLocalizer<CrudStrings> T
 @inject AuthenticationStateProvider AuthState
 @inject ICoreApiClient Core
 @inject BARANG.Backoffice.Localization.ILocaleDateService Dates
 
 <PageTitle>@L["ShipmentReturns"] · BARANG</PageTitle>
-<nav class="breadcrumbs"><span>@L["Module_logistics"]</span><span>/</span><span>@L["ShipmentReturns"]</span></nav>
-<header class="crud-header"><div><h1>@L["ShipmentReturns"]</h1><p>@L["ReturnsHint"]</p></div>
-<div><button type="button" class="btn btn-primary" @onclick="OpenAdd"><BarangIcon Name="plus" /> @L["NewReturn"]</button></div></header>
+<nav class="breadcrumbs"><span>@L["Module_logistics"]</span><span>/</span><a href="/workspace/logistics/returns">@L["ShipmentReturns"]</a></nav>
+<header class="crud-header">
+ <div><h1>@L["ShipmentReturns"]</h1><p>@L["ReturnsHint"]</p></div>
+ <div><button type="button" class="btn btn-primary" @onclick="OpenAdd"><BarangIcon Name="plus" /> @L["NewReturn"]</button></div>
+</header>
 
 <section class="crud-card">
  <div class="crud-toolbar">
@@ -19,7 +23,7 @@
 
  @if (Loading)
  {
-  <BarangLoadingState Text="@L["Loading"]" />
+  <BarangLoadingState Text="@T["Loading"]" />
  }
  else if (Rows.Length == 0)
  {
@@ -28,19 +32,30 @@
  else
  {
   <div class="data-grid-wrap"><table class="data-grid">
-   <thead><tr><th>@L["OrderNumber"]</th><th>@L["Quantity"]</th><th>@L["Uom"]</th><th>@L["Reason"]</th><th>@L["Date"]</th><th>@L["Actions"]</th></tr></thead>
+   <thead><tr><th>@L["OrderNumber"]</th><th>@L["Shipment"]</th><th>@L["Quantity"]</th><th>@L["Uom"]</th><th>@L["Reason"]</th><th>@L["RefundAmount"]</th><th>@L["RestockStatus"]</th><th>@L["Date"]</th><th>@L["Actions"]</th></tr></thead>
    <tbody>
     @foreach (var r in Rows)
     {
      <tr>
       <td dir="ltr">@Sv(r, "orderNumber")</td>
+      <td dir="ltr"><span class="code-pill">@Sv(r, "shipmentNumber")</span></td>
       <td>@Sv(r, "quantity")</td>
       <td dir="ltr">@Sv(r, "uomCode")</td>
       <td><code>@Sv(r, "reasonCode")</code></td>
+      <td>@FmtAmount(Sv(r, "refundAmount"))</td>
+      <td>@RestockLabel(Sv(r, "restockStatus"))</td>
       <td dir="ltr">@FmtDate(Sv(r, "recordedAtUtc"))</td>
       <td>
        <BarangActionMenu>
-        <BarangIconButton Icon="link" Label="@L["Shipment"]" Semantic="info" Href="/workspace/logistics" />
+        @if (Sv(r, "disposition") == "Pending")
+        {
+         <BarangIconButton Icon="check" Label="@L["AcceptToSellable"]" Semantic="success" Clicked="@(() => SetDisposition(r, "Accepted"))" />
+         <BarangIconButton Icon="trash" Label="@L["Scrap"]" Semantic="danger" Clicked="@(() => SetDisposition(r, "Scrapped"))" />
+        }
+        else
+        {
+         <span class="muted">@DispositionLabel(Sv(r, "disposition"))</span>
+        }
        </BarangActionMenu>
       </td>
      </tr>
@@ -53,7 +68,7 @@
    <button type="button" class="btn btn-secondary" disabled="@(Rows.Length<PageSize||Loading)" @onclick="Next">@L["Next"]</button>
   </div>
  }
- @if (Message is not null) { <div class="@(Success ? "inline-success" : "inline-error")">@L[Message]</div> }
+ @if (Message is not null) { <div class="@(Success ? "inline-success" : "inline-error")">@Message</div> }
 </section>
 
 @if (AddOpen)
@@ -62,16 +77,58 @@
   <section class="crud-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation>
    <header><h2>@L["NewReturn"]</h2><button type="button" class="dialog-close" @onclick="CloseAdd">✕</button></header>
    <div class="form-grid">
-    <label><span>@L["EntityId"] — Shipment GUID</span><input @bind="ShipmentId" dir="ltr" /></label>
-    <label><span>@L["Wizard_Items"] — OrderItem GUID</span><input @bind="OrderItemId" dir="ltr" /></label>
-    <label><span>@L["Quantity"]</span><input type="number" step="1" min="1" @bind="Quantity" /></label>
-    <label><span>@L["Uom"]</span><input @bind="UomCode" dir="ltr" /></label>
-    <label><span>@L["ReasonCode"]</span><input @bind="ReasonCode" dir="ltr" /></label>
-    <label><span>@L["Reason"]</span><input @bind="ReasonText" /></label>
-    <label><span>@L["IdempotencyHint"]</span><input @bind="IdempotencyKey" dir="ltr" /></label>
+    <label class="span-2"><span>@L["SearchShipment"]</span>
+     <input value="@ReturnableSearch" @oninput="ReturnableSearchChanged" placeholder="@L["SearchByOrderOrShipment"]" />
+    </label>
+   </div>
+   @if (Returnables.Length > 0)
+   {
+    <div class="data-grid-wrap" style="max-height:220px;overflow:auto;">
+     <table class="data-grid">
+      <thead><tr><th>@L["OrderNumber"]</th><th>@L["Shipment"]</th><th>@L["Status"]</th><th></th></tr></thead>
+      <tbody>
+       @foreach (var sh in Returnables)
+       {
+        <tr class="@(ReturnShipmentId == Gv(sh,"shipmentId") ? "is-selected" : null)">
+         <td dir="ltr">@Gv(sh, "orderNumber")</td>
+         <td dir="ltr"><span class="code-pill">@Gv(sh, "shipmentNumber")</span></td>
+         <td>@Gv(sh, "status")</td>
+         <td><button type="button" class="btn btn-secondary btn-small" @onclick="@( () => PickReturnable(sh) )">@L["Choose"]</button></td>
+        </tr>
+       }
+      </tbody>
+     </table>
+    </div>
+   }
+   @if (ReturnItems.Length > 0)
+   {
+    <div class="data-grid-wrap" style="max-height:220px;overflow:auto;">
+     <table class="data-grid">
+      <thead><tr><th>@T["Name"]</th><th>@L["Quantity"]</th><th>@L["Returned"]</th><th>@L["Quantity"] (@L["Return"])</th><th>@L["Uom"]</th></tr></thead>
+      <tbody>
+       @foreach (var it in ReturnItems)
+       {
+        var remaining = Dec(it, "remainingQty");
+        <tr>
+         <td>@Gv(it, "productTitle")</td>
+         <td>@Gv(it, "shippedQty")</td>
+         <td>@Gv(it, "returnedQty")</td>
+         <td><input type="number" min="0" max="@remaining" step="1" value="@ItemQty(Gv(it,"orderItemId"))" @onchange="@(e=>SetItemQty(Gv(it,"orderItemId"), e.Value?.ToString()))" /></td>
+         <td dir="ltr">@Gv(it, "uomCode")</td>
+        </tr>
+       }
+      </tbody>
+     </table>
+    </div>
+   }
+   <div class="form-grid" style="margin-top:12px;">
+    <label><span>@L["Reason"] (@L["ReturnReason"])*</span>
+     <ReferenceSelect TypeCode="order.return.reason" UseCode="true" @bind-Value="ReasonCode" />
+    </label>
+    <label class="span-2"><span>@L["ReasonText"]</span><input @bind="ReasonText" /></label>
    </div>
    <div class="form-actions">
-    <button type="button" class="btn btn-primary" @onclick="PostReturn">@L["Save"]</button>
+    <button type="button" class="btn btn-primary" @onclick="PostReturn" disabled="@Posting">@L["Save"]</button>
     <button type="button" class="btn btn-secondary" @onclick="CloseAdd">@L["Cancel"]</button>
    </div>
   </section>
@@ -80,7 +137,7 @@
 
 @code {
     private JsonElement[] Rows = [];
-    private bool Loading, Success, AddOpen;
+    private bool Loading, Success, AddOpen, Posting;
     private string? Message;
     private string Search = "";
     private int Page = 1;
@@ -88,53 +145,162 @@
     private long Total;
     private CancellationTokenSource? SearchCancellation;
     private int LoadGeneration;
-    private string ShipmentId = "", OrderItemId = "", UomCode = "PCS", ReasonCode = "CUSTOMER_RETURN", ReasonText = "", IdempotencyKey = "";
-    private decimal Quantity = 1;
+
+    // فرم جدید: جستجوی مرسولهٔ قابل مرجوع + انتخاب اقلام با مقدار (بدون GUID خام)
+    private JsonElement[] Returnables = [];
+    private JsonElement[] ReturnItems = [];
+    private string ReturnableSearch = "";
+    private string ReturnShipmentId = "";
+    private string ReasonCode = "";
+    private string ReasonText = "";
+    private Dictionary<string, decimal> Quantities = new();
+
+    private decimal SummaryTotal, SummaryRefund;
+    private long SummaryPending;
 
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out _)) { Message = "LoadFailed"; return; }
         await Load();
+        await LoadSummary();
     }
 
-    private async Task SearchInput(string value) { Search = value; SearchCancellation?.Cancel(); SearchCancellation = new CancellationTokenSource(); var token = SearchCancellation.Token; try { await Task.Delay(400, token); await Load(token); } catch (TaskCanceledException) { } }
+    private string Sv(JsonElement e, string n) => e.TryGetProperty(n, out var p) && p.ValueKind != JsonValueKind.Null ? p.ToString() : "";
+    private string Gv(JsonElement e, string n) => e.TryGetProperty(n, out var p) ? p.ToString() : "";
+    private decimal Dec(JsonElement e, string n) => e.TryGetProperty(n, out var p) && p.ValueKind == JsonValueKind.Number ? p.GetDecimal() : 0m;
+    private decimal Dec2(JsonElement e, string n) => Dec(e, n);
+    private string FmtDate(string s) => DateTimeOffset.TryParse(s, out var d) ? Dates.Format(d, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) : "—";
+    private string FmtAmount(string s) => decimal.TryParse(s, out var d) ? d.ToString("N0", System.Globalization.CultureInfo.CurrentUICulture) : "—";
+    private string RestockLabel(string s) => s switch { "Restocked" => L["Restocked"].Value, "SkippedNoReturnsWarehouse" => L["NoReturnsWarehouse"].Value, _ => L["Pending"].Value };
+    private string DispositionLabel(string s) => s switch { "Accepted" => L["Accepted"].Value, "Scrapped" => L["Scrapped"].Value, _ => L["Pending"].Value };
+    private decimal ItemQty(string id) => Quantities.TryGetValue(id, out var q) ? q : 0m;
+    private void SetItemQty(string id, string? value) { if (decimal.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var q)) Quantities[id] = q; }
 
-    private async Task Load(CancellationToken? ct = null)
+    private async Task<(string Token, Guid Company)?> Session()
     {
-        int generation = ++LoadGeneration; Loading = true;
-        var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) { Loading = false; return; }
-        string path = $"api/v1/logistics/shipments/returns/list?page={Page}&pageSize={PageSize}";
-        if (Search.Trim().Length > 0) path += $"&search={Uri.EscapeDataString(Search.Trim())}";
-        var result = await Core.GetAsync(path, token, company, ct ?? default);
-        if (generation != LoadGeneration) return;
-        if (!result.IsSuccess) { Message = "LoadFailed"; Success = false; Loading = false; return; }
-        var arr = result.Value.TryGetProperty("items", out var items) ? items.EnumerateArray().ToArray() : (result.Value.ValueKind == System.Text.Json.JsonValueKind.Array ? result.Value.EnumerateArray().ToArray() : Array.Empty<JsonElement>());
-        Rows = arr; Total = result.Value.TryGetProperty("total", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.Number ? t.GetInt64() : arr.Length;
-        Message = null; Loading = false;
+        var u = (await AuthState.GetAuthenticationStateAsync()).User;
+        return Guid.TryParse(u.FindFirst(AuthClaimTypes.CompanyId)?.Value, out var c) && u.FindFirst(AuthClaimTypes.AccessToken)?.Value is string t ? (t, c) : null;
     }
 
-    private Task Prev() { if (Page > 1) { Page--; return Load(); } return Task.CompletedTask; }
-    private Task Next() { Page++; return Load(); }
-    private void OpenAdd() { AddOpen = true; }
-    private void CloseAdd() { AddOpen = false; }
+    private async Task LoadSummary()
+    {
+        if (await Session() is not (string token, Guid company)) return;
+        var r = await Core.GetAsync("api/v1/logistics/shipments/returns/summary", token, company, default);
+        if (r.IsSuccess)
+        {
+            SummaryTotal = Dec2(r.Value, "totalReturns");
+            SummaryRefund = Dec2(r.Value, "totalRefundAmount");
+            SummaryPending = Convert.ToInt64(Dec2(r.Value, "pendingCustomerRequests"));
+            StateHasChanged();
+        }
+    }
+
+    private async Task Load()
+    {
+        int generation = ++LoadGeneration;
+        Loading = true;
+        try
+        {
+            if (await Session() is not (string token, Guid company)) return;
+            var result = await Core.GetAsync($"api/v1/logistics/shipments/returns/list?search={Uri.EscapeDataString(Search.Trim())}&page={Page}&pageSize={PageSize}", token, company, default);
+            if (generation != LoadGeneration) return;
+            if (result.IsSuccess && result.Value.ValueKind == JsonValueKind.Object && result.Value.TryGetProperty("items", out var items))
+            {
+                Rows = items.EnumerateArray().ToArray();
+                Total = result.Value.TryGetProperty("total", out var t) && t.TryGetInt64(out var tl) ? tl : 0;
+            }
+            else { Rows = []; Total = 0; }
+        }
+        finally { if (generation == LoadGeneration) Loading = false; }
+    }
+
+    private async Task SearchInput(string value)
+    {
+        Search = value;
+        SearchCancellation?.Cancel();
+        SearchCancellation?.Dispose();
+        SearchCancellation = new CancellationTokenSource();
+        var token = SearchCancellation.Token;
+        try { await Task.Delay(300, token); if (!token.IsCancellationRequested) { Page = 1; await Load(); } }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task Prev() { if (Page > 1) { Page--; await Load(); } }
+    private async Task Next() { if (Rows.Length >= PageSize) { Page++; await Load(); } }
+
+    private void OpenAdd()
+    {
+        AddOpen = true; Success = false; Message = null;
+        Returnables = []; ReturnItems = []; ReturnShipmentId = ""; ReturnableSearch = "";
+        Quantities.Clear(); ReasonCode = ""; ReasonText = "";
+    }
+
+    private void CloseAdd() => AddOpen = false;
+
+    private CancellationTokenSource? ReturnableCancellation;
+    private async Task ReturnableSearchChanged(Microsoft.AspNetCore.Components.ChangeEventArgs e) => await ReturnableSearchInput(e.Value?.ToString() ?? string.Empty);
+    private async Task ReturnableSearchInput(string value)
+    {
+        ReturnableSearch = value;
+        ReturnableCancellation?.Cancel();
+        ReturnableCancellation = new CancellationTokenSource();
+        var token = ReturnableCancellation.Token;
+        try
+        {
+            await Task.Delay(300, token);
+            if (token.IsCancellationRequested || await Session() is not (string t, Guid c)) return;
+            var r = await Core.GetAsync($"api/v1/logistics/shipments/returnable?search={Uri.EscapeDataString(ReturnableSearch.Trim())}&take=10", t, c, default);
+            if (!token.IsCancellationRequested && r.IsSuccess && r.Value.ValueKind == JsonValueKind.Array) Returnables = r.Value.EnumerateArray().ToArray();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private void PickReturnable(JsonElement sh)
+    {
+        ReturnShipmentId = Gv(sh, "shipmentId");
+        if (sh.TryGetProperty("items", out var its) && its.ValueKind == JsonValueKind.Array)
+        {
+            ReturnItems = its.EnumerateArray().ToArray();
+            Quantities.Clear();
+            foreach (var it in ReturnItems) Quantities[Gv(it, "orderItemId")] = 0m;
+        }
+    }
 
     private async Task PostReturn()
     {
-        var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        if (user.FindFirst(AuthClaimTypes.AccessToken)?.Value is not string token || !Guid.TryParse(user.FindFirst(AuthClaimTypes.CompanyId)?.Value, out Guid company)) return;
-        if (!Guid.TryParse(ShipmentId.Trim(), out Guid shipmentId)) { Message = "ValidationError"; Success = false; return; }
-        var body = new { orderItemId = Guid.TryParse(OrderItemId.Trim(), out var oi) ? oi : Guid.Empty, quantity = Quantity, uomCode = string.IsNullOrWhiteSpace(UomCode) ? "PCS" : UomCode.Trim(), reasonCode = ReasonCode, reasonText = ReasonText, idempotencyKey = Guid.TryParse(IdempotencyKey.Trim(), out _) ? IdempotencyKey.Trim() : Guid.NewGuid().ToString("N") };
-        var result = await Core.SendAsync(HttpMethod.Post, $"api/v1/logistics/shipments/{shipmentId}/returns", body, token, company, default);
-        if (result.IsSuccess) { AddOpen = false; Success = true; Message = "OperationSucceeded"; Page = 1; await Load(); }
-        else { Success = false; Message = "OperationFailed"; }
+        if (await Session() is not (string token, Guid company)) return;
+        if (!Guid.TryParse(ReturnShipmentId, out var shipmentId)) { Success = false; Message = L["ChooseShipment"].Value; return; }
+        if (string.IsNullOrWhiteSpace(ReasonCode)) { Success = false; Message = L["ReasonRequired"].Value; return; }
+        var targets = Quantities.Where(x => x.Value > 0).ToArray();
+        if (targets.Length == 0) { Success = false; Message = L["ReturnQuantityRequired"].Value; return; }
+        Posting = true;
+        try
+        {
+            foreach (var (itemId, qty) in targets)
+            {
+                var body = new { orderItemId = Guid.Parse(itemId), quantity = qty, uomCode = UomFor(itemId), reasonCode = ReasonCode, reasonText = ReasonText, idempotencyKey = Guid.NewGuid().ToString("N") };
+                var r = await Core.SendAsync(HttpMethod.Post, $"api/v1/logistics/shipments/{shipmentId}/returns", body, token, company, default);
+                if (!r.IsSuccess) { Success = false; Message = L["OperationFailed"].Value; return; }
+            }
+            AddOpen = false; Success = true; Message = L["OperationSucceeded"].Value; Page = 1;
+            await Load(); await LoadSummary();
+        }
+        finally { Posting = false; }
     }
 
-    private static string Sv(JsonElement row, string name) => row.TryGetProperty(name, out var v) && v.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined ? v.ToString() : "—";
-    private string FmtDate(string iso)
+    private string UomFor(string itemId)
     {
-        if (string.IsNullOrWhiteSpace(iso) || iso == "—") return "—";
-        return Localization.BarangIsoDate.FormatIso(iso, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        foreach (var it in ReturnItems) if (Gv(it, "orderItemId") == itemId) return string.IsNullOrWhiteSpace(Gv(it, "uomCode")) ? "PCS" : Gv(it, "uomCode");
+        return "PCS";
+    }
+
+    private async Task SetDisposition(JsonElement r, string disposition)
+    {
+        if (await Session() is not (string token, Guid company)) return;
+        var body = new { disposition, targetWarehouseId = (Guid?)null, version = Convert.ToInt64(Sv(r, "version"), System.Globalization.CultureInfo.InvariantCulture) };
+        var res = await Core.SendAsync(HttpMethod.Put, $"api/v1/logistics/shipments/returns/{Sv(r, "id")}/disposition", body, token, company, default);
+        Success = res.IsSuccess; Message = res.IsSuccess ? L["OperationSucceeded"].Value : L["OperationFailed"].Value;
+        if (res.IsSuccess) { await Load(); await LoadSummary(); }
     }
 }

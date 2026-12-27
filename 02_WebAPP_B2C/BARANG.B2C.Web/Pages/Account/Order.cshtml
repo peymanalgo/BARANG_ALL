@@ -563,6 +563,60 @@ else
         </form>
     </section>
 }
+@if (Model.OrderStatus is "Delivered" or "Returned")
+{
+    <section class="account-card" style="margin-top:18px;max-width:640px;margin-inline:auto;">
+        <h2 style="font-size:16px;margin-bottom:10px;">@CRChange("درخواست مرجوعی", "Return request", "طلب إرجاع", "Solicitud de devolución")</h2>
+        @if (ViewData["RrSent"] as string == "1")
+        {
+            <p style="color:#4d7c0f;">@CRChange("درخواست مرجوعی شما ثبت شد و پس از بررسی به شما اطلاع داده می‌شود.", "Your return request was submitted; you will be notified after review.", "تم إرسال طلب الإرجاع؛ سيتم إبلاغك بعد المراجعة.", "Solicitud enviada; se le notificará tras la revisión.")</p>
+        }
+        else if (!string.IsNullOrEmpty(ViewData["RrError"] as string))
+        {
+            <p style="color:#b42318;">@CRChange("ثبت درخواست مرجوعی ناموفق بود", "Submitting the return request failed", "فشل إرسال طلب الإرجاع", "Error al enviar la solicitud") (@ViewData["RrError"])</p>
+        }
+        @if (Model.ReturnRequestsList.Count > 0)
+        {
+            <table style="width:100%;font-size:13px;border-collapse:collapse;margin-bottom:12px;">
+                <thead><tr><th style="text-align:start;padding:6px;">@CRChange("قلم", "Item", "الصنف", "Artículo")</th><th style="text-align:start;padding:6px;">@CRChange("مقدار", "Qty", "الكمية", "Cant.")</th><th style="text-align:start;padding:6px;">@CRChange("وضعیت", "Status", "الحالة", "Estado")</th></tr></thead>
+                <tbody>
+                @foreach (var x in Model.ReturnRequestsList)
+                {
+                    <tr>
+                        <td style="padding:6px;border-top:1px solid #e6e9f2;">@x.ItemName</td>
+                        <td style="padding:6px;border-top:1px solid #e6e9f2;">@x.Quantity</td>
+                        <td style="padding:6px;border-top:1px solid #e6e9f2;">@x.Status @(string.IsNullOrEmpty(x.DecisionReason) ? "" : "· " + x.DecisionReason)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+        <form method="post" asp-page-handler="ReturnRequest" style="display:grid;gap:10px;">
+            <label style="display:grid;gap:4px;"><span>@CRChange("قلم", "Item", "الصنف", "Artículo")</span>
+                <select asp-for="ReturnOrderItemId" style="padding:8px;border:1px solid #d5d9e2;border-radius:8px;">
+                    @foreach (var it in Model.Items)
+                    {
+                        <option value="@it.Id">@it.Product @(string.IsNullOrEmpty(it.Variant) ? "" : " · " + it.Variant) (@it.Quantity @it.Uom)</option>
+                    }
+                </select>
+            </label>
+            <label style="display:grid;gap:4px;"><span>@CRChange("تعداد", "Quantity", "الكمية", "Cantidad")</span>
+                <input asp-for="ReturnQuantity" type="number" min="1" step="1" style="padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            </label>
+            <label style="display:grid;gap:4px;"><span>@CRChange("دلیل مرجوعی", "Return reason", "سبب الإرجاع", "Motivo")</span>
+                <select asp-for="ReturnReasonCode" style="padding:8px;border:1px solid #d5d9e2;border-radius:8px;">
+                    @foreach (var r in Model.ReturnReasons)
+                    {
+                        <option value="@r.Code">@r.Name</option>
+                    }
+                </select>
+            </label>
+            <input asp-for="ReturnReasonText" placeholder="@CRChange("توضیح (اختیاری)", "Details (optional)", "التفاصيل (اختياري)", "Detalles (opcional)")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
+            <button type="submit" style="justify-self:start;padding:9px 18px;border-radius:9px;background:#2f38ff;color:#fff;border:0;">@CRChange("ارسال درخواست مرجوعی", "Send return request", "إرسال طلب الإرجاع", "Enviar solicitud")</button>
+        </form>
+        <p class="muted" style="font-size:12px;margin-top:8px;">@CRChange("مهلت درخواست مرجوعی: ۷ روز پس از تحویل سفارش.", "Return window: 7 days after delivery.", "مهلة الإرجاع: ٧ أيام بعد التسليم.", "Ventana de devolución: 7 días tras la entrega.")</p>
+    </section>
+}
 @functions {
     private static string CRChange(string fa, string en, string ar, string es)
     {

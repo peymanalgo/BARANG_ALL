@@ -283,6 +283,7 @@
   <data name="StatusPlanned"><value>Gepland</value></data>
   <data name="StatusReady"><value>Gereed</value></data>
   <data name="StatusSubmitted"><value>Geregistreerd</value></data>
+  <data name="StatusDelivered"><value>Bezorgd</value></data>
   <data name="StatusSuspended"><value>Opgeschort</value></data>
   <data name="Actions"><value>Acties</value></data>
   <data name="All"><value>Alle</value></data>
@@ -442,4 +443,5 @@
   <data name="Back"><value>Terug</value></data>
   <data name="OrderNumber"><value>Bestelnummer</value></data>
   <data name="Download"><value>Downloaden</value></data>
+<data name="RefundAmount"><value>Terugbetalingsbedrag</value></data><data name="RestockStatus"><value>Herinboeking</value></data><data name="Restocked"><value>Herboekt</value></data><data name="NoReturnsWarehouse"><value>Geen retourmagazijn</value></data><data name="Pending"><value>In behandeling</value></data><data name="Accepted"><value>Geaccepteerd</value></data><data name="Scrapped"><value>Gesloopt</value></data><data name="AcceptToSellable"><value>Accepteer naar verkoopmagazijn</value></data><data name="SearchShipment"><value>Zoek retourneerbare zending</value></data><data name="SearchByOrderOrShipment"><value>Order- of zendingsnummer…</value></data><data name="ReturnReason"><value>Retourreden</value></data><data name="ChooseShipment"><value>Kies eerst een zending</value></data><data name="ReturnQuantityRequired"><value>Vul een hoeveelheid in voor minstens één artikel</value></data><data name="Returned"><value>Retour</value></data><data name="ReturnRequests"><value>Retourverzoeken</value></data><data name="ReturnRequestsHint"><value>Klantretourverzoeken; goedkeuring boekt de echte retour.</value></data><data name="Nav_ReturnRequests"><value>Retourverzoeken</value></data><data name="WarehouseResponsibility"><value>Magazijnverantwoordelijkheid</value></data><data name="ResponsibleUsers"><value>Magazijnverantwoordelijken</value></data><data name="ResponsibleCandidates"><value>Gebruiker zoeken</value></data><data name="LastResponsible"><value>Kan de laatste actieve verantwoordelijke niet uitschakelen</value></data><data name="NoResponsibleWarehouses"><value>Magazijnen zonder verantwoordelijke</value></data><data name="Returned2"><value>Retour</value></data>
 </root>

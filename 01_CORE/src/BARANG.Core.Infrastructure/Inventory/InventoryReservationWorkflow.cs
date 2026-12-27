@@ -3,6 +3,7 @@ using BARANG.Core.Application.Inventory;
 using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
+using BARANG.Core.Domain.Organization;
 namespace BARANG.Core.Infrastructure.Inventory;
 public sealed partial class InventoryAdministration
 {
@@ -11,7 +12,8 @@ public sealed partial class InventoryAdministration
  {
   ReserveOrderInventoryCommand c=command; CancellationToken ct=cancellationToken;
   if(c.OrderId==Guid.Empty||c.WarehouseId==Guid.Empty||string.IsNullOrWhiteSpace(c.IdempotencyKey))return Result.Failure<ReserveOrderInventoryResult>(InventoryErrors.InvalidData);
-  if(!await db.Warehouses.AnyAsync(x=>x.CompanyId==Company&&x.Id==c.WarehouseId&&x.IsActive,ct))return Result.Failure<ReserveOrderInventoryResult>(Error.NotFound("inventory.warehouse.not_eligible"));
+  // انبار مرجع رزرو باید عملیاتی باشد؛ رزرو از انبار مرجوعی/ضایعات/حمل معنا ندارد
+if(!await db.Warehouses.AnyAsync(x=>x.CompanyId==Company&&x.Id==c.WarehouseId&&x.IsActive&&x.Type!=WarehouseType.Returns&&x.Type!=WarehouseType.Scrap&&x.Type!=WarehouseType.Shipping,ct))return Result.Failure<ReserveOrderInventoryResult>(Error.NotFound("inventory.warehouse.not_eligible"));
   var items=await db.OrderItems.Where(x=>x.CompanyId==Company&&x.OrderId==c.OrderId&&x.IsActive).OrderBy(x=>x.Id).ToListAsync(ct);if(items.Count==0)return Result.Failure<ReserveOrderInventoryResult>(Error.NotFound("order.not_found"));
   var prepared=new List<(Guid Item,Guid Variant,string Uom,decimal Quantity)>();foreach(var item in items){if(item.ProductVariantId==Guid.Empty||!await db.ProductVariants.AnyAsync(x=>x.CompanyId==Company&&x.Id==item.ProductVariantId&&x.IsActive,ct))return Result.Failure<ReserveOrderInventoryResult>(Error.NotFound("inventory.variant_not_found"));prepared.Add((item.Id,item.ProductVariantId,await Uom(item.ProductVariantId,ct),item.Quantity));}
   string prefix=c.IdempotencyKey.Trim()+":";var existing=await db.StockReservations.Where(x=>x.CompanyId==Company&&x.IdempotencyKey.StartsWith(prefix)).OrderBy(x=>x.OrderItemId).ToListAsync(ct);if(existing.Count>0){if(existing.Count!=items.Count||existing.Any(x=>x.WarehouseId!=c.WarehouseId)||prepared.Any(i=>existing.SingleOrDefault(x=>x.OrderItemId==i.Item) is not{ } x||x.RequestedQuantity!=i.Quantity||x.ProductVariantId!=i.Variant||x.UomCode!=i.Uom))return Result.Failure<ReserveOrderInventoryResult>(Error.Conflict("inventory.reservation.request_mismatch"));return Result.Success(new ReserveOrderInventoryResult(c.OrderId,c.WarehouseId,c.IdempotencyKey,existing.Select(ReservationView).ToArray(),[]));}

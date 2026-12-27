@@ -69,6 +69,7 @@ public sealed class WorkflowAdministration(CoreDbContext db,ITransactionExecutor
    var pNow = hist.CreateParameter(); pNow.ParameterName = "@now"; pNow.Value = Now; hist.Parameters.Add(pNow);
    var pSummary = hist.CreateParameter(); pSummary.ParameterName = "@summary"; pSummary.Value = "SLA overdue: " + row.NodeKey; hist.Parameters.Add(pSummary);
    var pId = hist.CreateParameter(); pId.ParameterName = "@id"; pId.Value = row.Id; hist.Parameters.Add(pId);
+   var pHistCompany = hist.CreateParameter(); pHistCompany.ParameterName = "@company"; pHistCompany.Value = Company; hist.Parameters.Add(pHistCompany);
    await hist.ExecuteNonQueryAsync(t);
    await notifications.PublishBusinessEventInsideTransactionAsync("workflow.sla.escalated", row.Id.ToString("N"), "workflow.sla.escalated", new { taskId = row.Id, nodeKey = row.NodeKey, positionUnstaffed = row.Holders == 0 }, row.Holders == 0 ? SecurityPermissions.WorkflowManage : escalation.TargetPermissionCode, t);
    count++;

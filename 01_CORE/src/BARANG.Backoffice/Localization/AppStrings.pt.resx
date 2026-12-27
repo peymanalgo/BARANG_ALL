@@ -283,6 +283,7 @@
   <data name="StatusPlanned"><value>Planejado</value></data>
   <data name="StatusReady"><value>Pronto</value></data>
   <data name="StatusSubmitted"><value>Registrado</value></data>
+  <data name="StatusDelivered"><value>Entregue</value></data>
   <data name="StatusSuspended"><value>Suspenso</value></data>
   <data name="Actions"><value>Ações</value></data>
   <data name="All"><value>Todos</value></data>
@@ -442,4 +443,5 @@
   <data name="Back"><value>Voltar</value></data>
   <data name="OrderNumber"><value>Número do pedido</value></data>
   <data name="Download"><value>Baixar</value></data>
+<data name="RefundAmount"><value>Valor reembolsado</value></data><data name="RestockStatus"><value>Reposição</value></data><data name="Restocked"><value>Reposto</value></data><data name="NoReturnsWarehouse"><value>Sem armazém de devoluções</value></data><data name="Pending"><value>Pendente</value></data><data name="Accepted"><value>Aceito</value></data><data name="Scrapped"><value>Sucateado</value></data><data name="AcceptToSellable"><value>Aceitar no armazém vendável</value></data><data name="SearchShipment"><value>Pesquisar remessa devolvível</value></data><data name="SearchByOrderOrShipment"><value>N.º pedido ou remessa…</value></data><data name="ReturnReason"><value>Motivo da devolução</value></data><data name="ChooseShipment"><value>Escolha uma remessa primeiro</value></data><data name="ReturnQuantityRequired"><value>Informe quantidade para pelo menos um item</value></data><data name="Returned"><value>Devolvido</value></data><data name="ReturnRequests"><value>Pedidos de devolução</value></data><data name="ReturnRequestsHint"><value>Pedidos de clientes; aprovar registra a devolução real.</value></data><data name="Nav_ReturnRequests"><value>Pedidos de devolução</value></data><data name="WarehouseResponsibility"><value>Responsabilidade de armazém</value></data><data name="ResponsibleUsers"><value>Responsáveis de armazém</value></data><data name="ResponsibleCandidates"><value>Buscar usuário</value></data><data name="LastResponsible"><value>Não é possível desativar o último responsável ativo</value></data><data name="NoResponsibleWarehouses"><value>Armazéns sem responsável</value></data><data name="Returned2"><value>Devolução</value></data>
 </root>

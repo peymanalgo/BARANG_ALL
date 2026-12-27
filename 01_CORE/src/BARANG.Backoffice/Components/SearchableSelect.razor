@@ -65,7 +65,8 @@
     private void OpenList()
     {
         CancelBlur();
-        Query = Options.FirstOrDefault(option => option.Value == Value)?.Label ?? "";
+        // An empty value is the "not specified" entry: its caption must not become the search text, or the list opens showing that entry alone
+        Query = string.IsNullOrEmpty(Value) ? "" : Options.FirstOrDefault(option => option.Value == Value)?.Label ?? "";
         Highlighted = 0;
         Open = true;
     }

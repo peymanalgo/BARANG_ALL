@@ -841,6 +841,9 @@
   <data name="StatusSubmitted" xml:space="preserve">
     <value>Registrado</value>
   </data>
+  <data name="StatusDelivered" xml:space="preserve">
+    <value>Entregado</value>
+  </data>
   <data name="StatusSuspended" xml:space="preserve">
     <value>Suspendido</value>
   </data>
@@ -1315,4 +1318,5 @@
   <data name="OrderNumber" xml:space="preserve">
     <value>Número de pedido</value>
   </data>
-<data name="Download"><value>Descargar</value></data></root>
+<data name="Download"><value>Descargar</value></data><data name="RefundAmount"><value>Importe reembolsado</value></data><data name="RestockStatus"><value>Reingreso</value></data><data name="Restocked"><value>Reingresado</value></data><data name="NoReturnsWarehouse"><value>Sin almacén de devoluciones</value></data><data name="Pending"><value>Pendiente</value></data><data name="Accepted"><value>Aceptado</value></data><data name="Scrapped"><value>Descartado</value></data><data name="AcceptToSellable"><value>Aceptar a almacén vendible</value></data><data name="SearchShipment"><value>Buscar envío devolvable</value></data><data name="SearchByOrderOrShipment"><value>N.º de pedido o envío…</value></data><data name="ReturnReason"><value>Motivo de devolución</value></data><data name="ChooseShipment"><value>Elija un envío primero</value></data><data name="ReturnQuantityRequired"><value>Introduzca cantidad para al menos un artículo</value></data><data name="Returned"><value>Devuelto</value></data><data name="ReturnRequests"><value>Solicitudes de devolución</value></data><data name="ReturnRequestsHint"><value>Solicitudes de clientes; aprobar registra la devolución real.</value></data><data name="Nav_ReturnRequests"><value>Solicitudes de devolución</value></data><data name="WarehouseResponsibility"><value>Responsabilidad de almacén</value></data><data name="ResponsibleUsers"><value>Responsables de almacén</value></data><data name="ResponsibleCandidates"><value>Buscar usuario</value></data><data name="LastResponsible"><value>No se puede desactivar al último responsable activo</value></data><data name="NoResponsibleWarehouses"><value>Almacenes sin responsable</value></data><data name="Returned2"><value>Devolución</value></data>
+</root>

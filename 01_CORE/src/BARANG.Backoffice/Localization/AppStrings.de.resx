@@ -283,6 +283,7 @@
   <data name="StatusPlanned"><value>Geplant</value></data>
   <data name="StatusReady"><value>Bereit</value></data>
   <data name="StatusSubmitted"><value>Registriert</value></data>
+  <data name="StatusDelivered"><value>Zugestellt</value></data>
   <data name="StatusSuspended"><value>Ausgesetzt</value></data>
   <data name="Actions"><value>Aktionen</value></data>
   <data name="All"><value>Alle</value></data>
@@ -442,4 +443,5 @@
   <data name="Back"><value>Zurück</value></data>
   <data name="OrderNumber"><value>Bestellnummer</value></data>
   <data name="Download"><value>Herunterladen</value></data>
+<data name="RefundAmount"><value>Erstattungsbetrag</value></data><data name="RestockStatus"><value>Wiedereinlagerung</value></data><data name="Restocked"><value>Eingelagert</value></data><data name="NoReturnsWarehouse"><value>Kein Retourenlager</value></data><data name="Pending"><value>Ausstehend</value></data><data name="Accepted"><value>Angenommen</value></data><data name="Scrapped"><value>Entsorgt</value></data><data name="AcceptToSellable"><value>Freigabe für Verkaufslager</value></data><data name="SearchShipment"><value>Retourenfähige Sendung suchen</value></data><data name="SearchByOrderOrShipment"><value>Bestell- oder Sendungsnummer…</value></data><data name="ReturnReason"><value>Retourengrund</value></data><data name="ChooseShipment"><value>Zuerst Sendung wählen</value></data><data name="ReturnQuantityRequired"><value>Menge für mindestens einen Artikel eingeben</value></data><data name="Returned"><value>Zurückgesendet</value></data><data name="ReturnRequests"><value>Retouranfragen</value></data><data name="ReturnRequestsHint"><value>Kunden-Retouranfragen; Genehmigung bucht die tatsächliche Retoure.</value></data><data name="Nav_ReturnRequests"><value>Retouranfragen</value></data><data name="WarehouseResponsibility"><value>Lagerverantwortung</value></data><data name="ResponsibleUsers"><value>Lagerverantwortliche</value></data><data name="ResponsibleCandidates"><value>Benutzer suchen</value></data><data name="LastResponsible"><value>Letzter aktiver Verantwortlicher kann nicht deaktiviert werden</value></data><data name="NoResponsibleWarehouses"><value>Lager ohne Verantwortliche</value></data><data name="Returned2"><value>Retoure</value></data>
 </root>

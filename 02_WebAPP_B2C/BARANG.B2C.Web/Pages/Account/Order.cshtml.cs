@@ -8,8 +8,13 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace BARANG.B2C.Web.Pages.Account;
 
 [Authorize(Policy = "LoggedIn")]
-public sealed class OrderModel(CoreApiClient core) : PageModel
+public sealed class OrderModel(CoreApiClient core, BARANG.B2C.Web.Services.CustomerContext customers) : PageModel
 {
+    private async Task<Guid> CurrentCustomerId()
+    {
+        var c = await customers.CurrentAsync();
+        return c is { } cv && cv.TryGetProperty("id", out var cid) && Guid.TryParse(cid.GetString(), out var cg) ? cg : Guid.Empty;
+    }
     public Guid Id { get; private set; }
     public string? OrderNumber { get; private set; }
     public string OrderStatus { get; private set; } = "";
@@ -51,10 +56,12 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
         return RedirectToPage("/Account/Login", new { returnUrl = $"/account/orders/{Id}" });
     }
 
-    public async Task<IActionResult> OnGetAsync(Guid id, string? error, string? paid, string? payerror)
+    public async Task<IActionResult> OnGetAsync(Guid id, string? error, string? paid, string? payerror, string? rr)
     {
         ViewData["CrSent"] = Request.Query["cr"].ToString()=="sent" ? "1" : "";
         ViewData["CrError"] = Request.Query["cr"].ToString() is { Length: > 0 } v && v != "sent" ? v : "";
+        ViewData["RrSent"] = rr=="sent" ? "1" : "";
+        ViewData["RrError"] = rr is { Length: > 0 } && rr != "sent" ? rr : "";
         Id = id;
         Error = error;
         Paid = paid;
@@ -64,6 +71,17 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
         if (order is not JsonElement o || o.ValueKind != JsonValueKind.Object) return NotFound();
         Found = true;
         ParseOrder(o);
+        // درخواست‌های مرجوعی قبلی این سفارش
+        var rrList = await core.GetAsync($"api/v1/client/orders/{id}/return-requests?customerId=" + (await CurrentCustomerId()).ToString("N"));
+        if (rrList is JsonElement rra && rra.ValueKind == JsonValueKind.Array)
+        {
+            ReturnRequestsList = rra.EnumerateArray().Select(x => (
+                x.TryGetProperty("id", out var rid) && Guid.TryParse(rid.GetString(), out var rg) ? rg : Guid.Empty,
+                x.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "",
+                x.TryGetProperty("decisionReason", out var dr) && dr.ValueKind == JsonValueKind.String ? dr.GetString() : null,
+                x.TryGetProperty("productTitle", out var pt) ? pt.GetString() ?? "" : "",
+                x.TryGetProperty("quantity", out var qt) && qt.ValueKind == JsonValueKind.Number ? qt.GetDecimal() : 0m)).ToList();
+        }
         // گالری طرح/ماکاپ از endpoint کلاینت (توکن مشتری به endpoint کارمندی /orders/360 دسترسی ندارد)
         var g360 = await core.GetAsync($"api/v1/client/orders/{id}/designs");
         if (g360 is JsonElement g && g.ValueKind == JsonValueKind.Array)
@@ -128,6 +146,21 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
         (bool ok, _, string? problem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{id}/change-requests",
             new { changeType = type, reason = string.IsNullOrWhiteSpace(ChangeReason) ? "درخواست تغییر از سمت مشتری" : ChangeReason.Trim(), requestedChangesJson = changesJson });
         return RedirectToPage(new { cr = ok ? "sent" : problem ?? "change-request-failed" });
+    }
+
+    [BindProperty] public Guid ReturnOrderItemId { get; set; }
+    [BindProperty] public decimal ReturnQuantity { get; set; } = 1;
+    [BindProperty] public string ReturnReasonCode { get; set; } = "";
+    [BindProperty] public string? ReturnReasonText { get; set; }
+
+    // درخواست مرجوعی از سمت مشتری — سرور Core مالکیت سفارش، مهلت ۷ روزه از تحویل و سقف مقدار را کنترل می‌کند
+    public async Task<IActionResult> OnPostReturnRequestAsync(Guid id)
+    {
+        var customerId = await CurrentCustomerId();
+        if (customerId == Guid.Empty) return RedirectToPage(new { rr = "profile-required" });
+        (bool ok, _, string? problem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{id}/return-requests",
+            new { customerId, orderItemId = ReturnOrderItemId, quantity = ReturnQuantity, reasonCode = ReturnReasonCode, reasonText = ReturnReasonText ?? "" });
+        return RedirectToPage(new { rr = ok ? "sent" : problem ?? "return-request-failed" });
     }
 
     public async Task<IActionResult> OnPostCancelAsync(Guid id)
@@ -248,6 +281,12 @@ public sealed class OrderModel(CoreApiClient core) : PageModel
     public sealed record GalleryRow(string SourceType, string? Position, string OrderItemId, Guid FileId, Guid FileVersionId, string FileName, string MediaType);
 
     public IReadOnlyList<GalleryRow> DesignEntries { get; private set; } = [];
+    public IReadOnlyList<(Guid Id, string Status, string? DecisionReason, string ItemName, decimal Quantity)> ReturnRequestsList { get; private set; } = [];
+    public IReadOnlyList<(string Code, string Name)> ReturnReasons { get; private set; } =
+    [
+        ("DAMAGED", "کالای آسیب‌دیده"), ("WRONG_ITEM", "کالای اشتباه"), ("QUALITY", "کیفیت نامطلوب"),
+        ("INCOMPLETE", "ناقص/فاقد قطعه"), ("CUSTOMER_REMORSE", "انصراف مشتری"), ("LATE_DELIVERY", "تحویل دیرهنگام")
+    ];
     public IReadOnlyList<GalleryRow> MockupEntries { get; private set; } = [];
 
     // پروکسی فایل طرح/ماکاپ — مشتری فقط به فایل‌های سفارش خودش دسترسی دارد

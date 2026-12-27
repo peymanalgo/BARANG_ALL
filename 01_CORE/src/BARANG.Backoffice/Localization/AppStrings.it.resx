@@ -283,6 +283,7 @@
   <data name="StatusPlanned"><value>Pianificato</value></data>
   <data name="StatusReady"><value>Pronto</value></data>
   <data name="StatusSubmitted"><value>Registrato</value></data>
+  <data name="StatusDelivered"><value>Consegnato</value></data>
   <data name="StatusSuspended"><value>Sospeso</value></data>
   <data name="Actions"><value>Azioni</value></data>
   <data name="All"><value>Tutti</value></data>
@@ -442,4 +443,5 @@
   <data name="Back"><value>Indietro</value></data>
   <data name="OrderNumber"><value>Numero ordine</value></data>
   <data name="Download"><value>Scarica</value></data>
+<data name="RefundAmount"><value>Importo rimborsato</value></data><data name="RestockStatus"><value>Reinserimento</value></data><data name="Restocked"><value>Reinserito</value></data><data name="NoReturnsWarehouse"><value>Nessun magazzino resi</value></data><data name="Pending"><value>In attesa</value></data><data name="Accepted"><value>Accettato</value></data><data name="Scrapped"><value>Avviato</value></data><data name="AcceptToSellable"><value>Accetta al magazzino vendibile</value></data><data name="SearchShipment"><value>Cerca spedizione restituibile</value></data><data name="SearchByOrderOrShipment"><value>N. ordine o spedizione…</value></data><data name="ReturnReason"><value>Motivo reso</value></data><data name="ChooseShipment"><value>Seleziona prima una spedizione</value></data><data name="ReturnQuantityRequired"><value>Inserisci quantità per almeno un articolo</value></data><data name="Returned"><value>Restituito</value></data><data name="ReturnRequests"><value>Richieste di reso</value></data><data name="ReturnRequestsHint"><value>Richieste clienti; approvare registra il reso effettivo.</value></data><data name="Nav_ReturnRequests"><value>Richieste di reso</value></data><data name="WarehouseResponsibility"><value>Responsabilità magazzino</value></data><data name="ResponsibleUsers"><value>Responsabili magazzino</value></data><data name="ResponsibleCandidates"><value>Cerca utente</value></data><data name="LastResponsible"><value>Impossibile disattivare l’ultimo responsabile attivo</value></data><data name="NoResponsibleWarehouses"><value>Magazzini senza responsabile</value></data><data name="Returned2"><value>Reso</value></data>
 </root>

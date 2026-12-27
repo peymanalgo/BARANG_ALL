@@ -560,6 +560,18 @@ export const FileApi = {
   },
 };
 
+// درخواست مرجوعی مشتری‌سو — سرور مالکیت سفارش، مهلت ۷ روزه از تحویل و سقف مقدار را کنترل می‌کند
+export const ReturnRequestApi = {
+  list: (orderId: string, customerId: string) =>
+    api.get<
+      { id: string; status: string; decisionReason?: string; productTitle?: string; quantity: number }[]
+    >(`/client/orders/${orderId}/return-requests`, { customerId }),
+  create: (
+    orderId: string,
+    body: { customerId: string; orderItemId: string; quantity: number; reasonCode: string; reasonText?: string },
+  ) => api.post<{ id: string; status: string }>(`/client/orders/${orderId}/return-requests`, body),
+};
+
 export const LookupApi = {
   // Core only publishes public-safe branch fields to storefront clients (no notes/manager/email)
   branches: () =>
