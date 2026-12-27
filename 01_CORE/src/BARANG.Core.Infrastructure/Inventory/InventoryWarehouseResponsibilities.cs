@@ -30,7 +30,7 @@ public sealed partial class InventoryAdministration
         Guid id = Guid.NewGuid();
         await using (DbCommand insert = ResponsibilityCommand("insert into barang.warehouse_responsibilities(id,company_id,warehouse_id,application_user_id,is_active,created_at_utc,updated_at_utc,version) values(@id,@company,@warehouse,@user,true,@now,@now,1)", ("id", id), ("company", Company), ("warehouse", command.WarehouseId), ("user", userId), ("now", Now)))
         {
-            try { await insert.ExecuteNonQueryAsync(t); } catch (DbException) { return Result.Failure<WarehouseResponsibilityView>(Error.Conflict("inventory.warehouse_responsibility.duplicate")); }
+            try { await insert.ExecuteNonQueryAsync(t); audit.Write(new BARANG.Core.Application.Auditing.AuditWriteRequest("inventory.responsibility.added", "warehouse_responsibility", id.ToString(), BARANG.Core.Application.Auditing.AuditOutcome.Success, null, Company, null, null, null, null, userId, "User")); } catch (DbException) { return Result.Failure<WarehouseResponsibilityView>(Error.Conflict("inventory.warehouse_responsibility.duplicate")); }
         }
         await using DbCommand read = ResponsibilityCommand("select r.id,r.warehouse_id,r.application_user_id,u.username,u.display_name,r.is_active,r.version from barang.warehouse_responsibilities r join barang.application_users u on u.id=r.application_user_id where r.company_id=@company and r.id=@id", ("company", Company), ("id", id));
         await using DbDataReader reader = await read.ExecuteReaderAsync(t); await reader.ReadAsync(t);
@@ -52,7 +52,7 @@ public sealed partial class InventoryAdministration
             }
         }
         await using DbCommand q = ResponsibilityCommand("update barang.warehouse_responsibilities set is_active=@active,updated_at_utc=@now,version=version+1 where company_id=@company and id=@id and version=@version", ("active", active), ("now", Now), ("company", Company), ("id", id), ("version", version));
-        return await q.ExecuteNonQueryAsync(t) == 1 ? Result.Success() : Result.Failure(Error.Concurrency("inventory.warehouse_responsibility.concurrency"));
+        if (await q.ExecuteNonQueryAsync(t) != 1) return Result.Failure(Error.Concurrency("inventory.warehouse_responsibility.concurrency")); audit.Write(new BARANG.Core.Application.Auditing.AuditWriteRequest(active ? "inventory.responsibility.activated" : "inventory.responsibility.deactivated", "warehouse_responsibility", id.ToString(), BARANG.Core.Application.Auditing.AuditOutcome.Success, null, Company, null, null, null, null, null, "User")); return Result.Success();
     }, cancellationToken);
 
     private DbCommand ResponsibilityCommand(string sql, params (string Name, object? Value)[] values)

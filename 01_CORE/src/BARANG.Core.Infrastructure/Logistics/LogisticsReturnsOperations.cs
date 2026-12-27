@@ -4,6 +4,7 @@ using BARANG.Core.Domain.Common;
 using BARANG.Core.Domain.Logistics;
 using BARANG.Core.Domain.Orders;
 using BARANG.Core.Domain.Organization;
+using BARANG.Core.Infrastructure.Finance;
 using Microsoft.EntityFrameworkCore;
 
 namespace BARANG.Core.Infrastructure.Logistics;
@@ -11,6 +12,8 @@ namespace BARANG.Core.Infrastructure.Logistics;
 // عملیات تکمیلی مرجوعی: مرسولات قابل مرجوع (فرم ثبت)، درخواست‌های مرجوعی مشتری، وضعیت بازرسی (پذیرش/اسکراپ) و خلاصهٔ گزارشی
 public sealed partial class LogisticsAdministration
 {
+    private BARANG.Core.Application.Finance.IOnlinePaymentGateway Gateway => gateway;
+
     // مرسولات تحویل‌شده/برگشتی با اقلام و ماندهٔ قابل مرجوع هر قلم — منبع فرم ثبت مرجوعی
     public async Task<Result<IReadOnlyList<ReturnableShipmentView>>> ReturnableShipmentsAsync(string? search, int take, CancellationToken cancellationToken)
     {
@@ -109,8 +112,9 @@ public sealed partial class LogisticsAdministration
                 if (shipped - returned >= request.Quantity) { target = sh; break; }
             }
             if (target is null) return Result.Failure(Error.BusinessRule("logistics.return_request.no_capacity"));
+            string refundMode = request.Kind == CustomerReturnKind.Exchange ? "Exchange" : (request.RefundToSource ? "GatewaySource" : "Wallet");
             Result<ShipmentReturnView> posted = await CreateReturnAsync(target.Id, new CreateShipmentReturnCommand(
-                request.OrderItemId, request.Quantity, request.UomCode, request.ReasonCode, request.ReasonText, $"req:{requestId:N}"), cancellationToken);
+                request.OrderItemId, request.Quantity, request.UomCode, request.ReasonCode, request.ReasonText, $"req:{requestId:N}", refundMode), cancellationToken);
             if (posted.IsSuccess) postedReturnId = posted.Value.Id;
             else return Result.Failure(Error.BusinessRule("logistics.return_request.post_failed"));
         }
@@ -233,7 +237,7 @@ public sealed partial class LogisticsAdministration
         decimal alreadyReturned = await db.Set<ShipmentReturn>().AsNoTracking().Where(x => x.OrderId == orderId && x.OrderItemId == command.OrderItemId).SumAsync(x => (decimal?)x.Quantity, t) ?? 0m;
         decimal pendingQty = await db.Set<CustomerReturnRequest>().AsNoTracking().Where(x => x.OrderItemId == command.OrderItemId && x.Status == CustomerReturnRequestStatus.Pending).SumAsync(x => (decimal?)x.Quantity, t) ?? 0m;
         if (command.Quantity + alreadyReturned + pendingQty > shipped) return Result.Failure<CustomerReturnRequestView>(LogisticsErrors.OverPackaged);
-        Result<CustomerReturnRequest> made = CustomerReturnRequest.Create(Company, command.CustomerId, orderId, command.OrderItemId, command.Quantity, item.SnapshotUomCode ?? "pcs", command.ReasonCode, command.ReasonText, Actor, Now);
+        Result<CustomerReturnRequest> made = CustomerReturnRequest.Create(Company, command.CustomerId, orderId, command.OrderItemId, command.Quantity, item.SnapshotUomCode ?? "pcs", command.ReasonCode, command.ReasonText, Actor, Now, command.Exchange, command.RefundToSource);
         if (made.IsFailure) return Result.Failure<CustomerReturnRequestView>(made.Error);
         db.Set<CustomerReturnRequest>().Add(made.Value);
         await db.SaveChangesAsync(t);
@@ -256,4 +260,94 @@ public sealed partial class LogisticsAdministration
         List<CustomerReturnRequestView> views = rows.Select(x => new CustomerReturnRequestView(x.Id, customerId, "—", orderId, "—", x.OrderItemId, items.TryGetValue(x.OrderItemId, out var it) ? it : "—", x.Quantity, x.UomCode, x.ReasonCode, x.ReasonText, x.Status.ToString(), x.DecisionReason, x.RequestedAtUtc, x.DecidedAtUtc, x.Version)).ToList();
         return Result.Success<IReadOnlyList<CustomerReturnRequestView>>(views);
     }
+}
+
+public sealed partial class LogisticsAdministration
+{
+    // تسویهٔ بازپرداخت مرجوعی: تبضید → اعتبار جایگزین؛ RefundToSource → برگشت به درگاه + مابقی کیف پول؛ پیش‌فرض → کیف پول
+    // در برگشتِ کاملِ کل سفارش، هزینهٔ ارسالِ اسنپ‌شات هم به بازپرداخت اضافه می‌شود
+    private async Task<decimal> SettleReturnRefundInsideTransactionAsync(ShipmentReturn r, Guid orderId, OrderItem item, string? refundMode, CancellationToken t)
+    {
+        decimal itemShare = 0m;
+        var itemPrice = await (from its in db.OrderItemPriceSnapshots.AsNoTracking()
+                               join os in db.OrderPriceSnapshots.AsNoTracking() on new { C = its.CompanyId, S = its.OrderPriceSnapshotId } equals new { C = os.CompanyId, S = os.Id }
+                               where its.OrderItemId == r.OrderItemId && os.IsCurrent && os.IsFinalized
+                               select (decimal?)its.FinalTotal).FirstOrDefaultAsync(t);
+        var itemQty = await db.OrderItems.AsNoTracking().Where(x => x.Id == r.OrderItemId).Select(x => (decimal?)x.Quantity).FirstOrDefaultAsync(t);
+        if (itemPrice is { } && itemQty is { } && itemQty > 0) itemShare = System.Math.Round(itemPrice.Value * r.Quantity / itemQty.Value, 0);
+
+        decimal shippingShare = 0m;
+        if (await OrderFullyReturnedAfterAsync(orderId, r, t))
+        {
+            var shipping = await (from os in db.OrderPriceSnapshots.AsNoTracking()
+                                  where os.CompanyId == Company && os.OrderId == orderId && os.IsCurrent && os.IsFinalized
+                                  select (decimal?)os.ShippingTotal).FirstOrDefaultAsync(t);
+            shippingShare = shipping ?? 0m;
+        }
+        decimal total = itemShare + shippingShare;
+        if (total <= 0) return 0m;
+
+        string mode = string.IsNullOrWhiteSpace(refundMode) ? "Wallet" : refundMode;
+        if (mode == "Exchange")
+        {
+            Result<Domain.Customers.CustomerWalletTransaction> credit = Domain.Customers.CustomerWalletTransaction.Create(
+                Guid.NewGuid(), Company, await CustomerOfOrderAsync(orderId, t), Domain.Customers.CustomerWalletDirection.Credit, total,
+                BARANG.Core.Application.Customers.WalletPolicy.CurrencyCode, "exchange_credit", $"rma:{r.Id:N}", orderId, Now);
+            if (credit.IsFailure) { Log("logistics.return.refund_failed", r.Id); return 0m; }
+            db.Add(credit.Value);
+            Log("logistics.return.exchange_credit", r.Id);
+            return total;
+        }
+        if (mode == "GatewaySource")
+        {
+            var reversalResult = await FinanceAdministration.ReverseGatewayPaymentsPartialInsideTransactionAsync(db, orderId, total, $"rma:{r.Id:N}", Actor, Now, t);
+            decimal refundedViaGateway = reversalResult.IsSuccess ? reversalResult.Value.Total : 0m;
+            var reversedList = reversalResult.IsSuccess ? reversalResult.Value.Reversed : [];
+            foreach (var (method, reference, amount) in reversedList)
+            {
+                if (method != "zarinpal" || string.IsNullOrWhiteSpace(reference)) continue;
+                try
+                {
+                    var receipt = await Gateway.RefundAsync(reference, amount, t);
+                    Log(receipt.IsSuccess ? "logistics.return.gateway_refunded" : "logistics.return.gateway_refund_http_failed", r.Id);
+                }
+                catch (Exception) { Log("logistics.return.gateway_refund_http_failed", r.Id); }
+            }
+            decimal remainder = total - refundedViaGateway;
+            if (remainder > 0)
+            {
+                Result<Domain.Customers.CustomerWalletTransaction> rest = Domain.Customers.CustomerWalletTransaction.Create(
+                    Guid.NewGuid(), Company, await CustomerOfOrderAsync(orderId, t), Domain.Customers.CustomerWalletDirection.Credit, remainder,
+                    BARANG.Core.Application.Customers.WalletPolicy.CurrencyCode, "rma_refund", $"rma:{r.Id:N}", orderId, Now);
+                if (rest.IsSuccess) db.Add(rest.Value);
+            }
+            return total;
+        }
+        Result<Domain.Customers.CustomerWalletTransaction> wallet = Domain.Customers.CustomerWalletTransaction.Create(
+            Guid.NewGuid(), Company, await CustomerOfOrderAsync(orderId, t), Domain.Customers.CustomerWalletDirection.Credit, total,
+            BARANG.Core.Application.Customers.WalletPolicy.CurrencyCode, "rma_refund", $"rma:{r.Id:N}", orderId, Now);
+        if (wallet.IsFailure) { Log("logistics.return.refund_failed", r.Id); return 0m; }
+        db.Add(wallet.Value);
+        return total;
+    }
+
+    // آیا پس از این مرجوعی، همهٔ اقلام سفارش به‌طور کامل برگشته‌اند؟
+    private async Task<bool> OrderFullyReturnedAfterAsync(Guid orderId, ShipmentReturn current, CancellationToken t)
+    {
+        var items = await db.OrderItems.AsNoTracking().Where(x => x.CompanyId == Company && x.OrderId == orderId && x.IsActive).Select(x => new { x.Id, x.Quantity }).ToListAsync(t);
+        foreach (var it in items)
+        {
+            decimal shipped = await (from sp in db.ShipmentPackages.AsNoTracking()
+                                     join p in db.PackageItems.AsNoTracking() on new { C = sp.CompanyId, P = sp.PackageId } equals new { C = p.CompanyId, P = p.PackageId }
+                                     join sh in db.Shipments.AsNoTracking() on sp.ShipmentId equals sh.Id
+                                     where sh.CompanyId == Company && sh.OrderId == orderId && p.OrderItemId == it.Id
+                                     select p.Quantity).SumAsync(t);
+            decimal returned = await db.Set<ShipmentReturn>().AsNoTracking().Where(x => x.OrderId == orderId && x.OrderItemId == it.Id).SumAsync(x => (decimal?)x.Quantity, t) ?? 0m;
+            decimal effective = it.Id == current.OrderItemId ? returned : returned;
+            if (shipped > 0 && effective < shipped) return false;
+        }
+        return items.Count > 0;
+    }
+
+    private async Task<Guid> CustomerOfOrderAsync(Guid orderId, CancellationToken t) => await db.Orders.AsNoTracking().Where(x => x.CompanyId == Company && x.Id == orderId).Select(x => x.CustomerId).FirstOrDefaultAsync(t);
 }

@@ -25,6 +25,20 @@ public static class HelpCatalog
 
     public static readonly IReadOnlyList<HelpNode> Roots =
     [
+        N("logistics-returns", "مرجوعی مرسوله‌ها", "Shipment returns", "مرتجعات الشحنات", "/workspace/logistics/returns",
+            "ثبت مرجوعی اقلام سفارش‌های تحویل‌شده؛ موجودی به انبار مرجوعی برمی‌گردد و مبلغ تناسبی به کیف پول مشتری بازپرداخت می‌شود. درخواست‌های مشتری از B2C/موبایل در «درخواست‌های مرجوعی» تأیید می‌شوند.",
+            "Post per-item returns for delivered orders; stock returns to the returns warehouse and the proportional amount is refunded to the customer wallet. Customer requests arrive via the return-requests inbox.",
+            "تسجيل مرتجعات الأصناف للطلبات المسلَّمة؛ يعود المخزون لمستودع المرتجعات ويُعاد المبلغ لمحفظة العميل.",
+            "• جستجوی سفارش/مرسوله و انتخاب اقلام با مقدار\n• بازپرداخت کیف پولی، اعتبار تبضید یا برگشت به درگاه\n• پذیرش به انبار فروش یا اسکراپ پس از بازرسی",
+            "• Search order/shipment and pick per-item quantities\n• Wallet, exchange-credit or gateway refund\n• Accept to sellable or scrap after inspection",
+            "• البحث عن الطلب/الشحنة واختيار الكميات\n• استرداد المحفظة أو الائتمان أو البوابة\n• القبول للمستودع القابل للبيع أو الخردة"),
+        N("warehouse-responsibility", "مسئولیت انبارها", "Warehouse responsibility", "مسؤولية المستودعات", "/workspace/inventory/warehouse-responsibility",
+            "تعیین مسئولان فعال هر انبار؛ تنها این مسئولان می‌توانند تسک خروج کالا از انبار را در کارتابل ببینند و پیش ببرند. انبار بدون مسئول یعنی سفارش‌هایش در مرحله انبار قفل می‌شود.",
+            "Assign active responsibles per warehouse; only they can see and advance warehouse-issue tasks in the cartable. A warehouse without a responsible blocks its orders at the inventory stage.",
+            "تعيين المسؤولين النشطين لكل مستودع؛ فقط هؤلاء يمكنهم رؤية مهام صرف المستودع وتنفيذها.",
+            "• افزودن مسئول با جستجوی کاربر\n• فعال/غیرفعال با محافظت از آخرین مسئول\n• هشدار انبارهای بدون مسئول",
+            "• Add responsibles via user search\n• Activate/deactivate with last-responsible protection\n• Warning list of warehouses without responsibles",
+            "• إضافة المسؤولين عبر البحث\n• التفعيل/التعطيل مع حماية آخر مسؤول\n• قائمة المستودعات بدون مسؤول"),
         N("home", "خانه", "Home", "الرئيسية", "/",
             "صفحه شروع روزکاری هر کاربر. به‌محض ورود، همه کارهایی که منتظر اقدام شماست، آخرین فعالیت‌ها، اعلان‌های تازه و میان‌برهای داده‌های پایه یک‌جا در مقابل شماست.",
             "Every user's daily landing page: everything awaiting your action, recent activity, fresh notifications and reference-data shortcuts in one place.",

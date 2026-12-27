@@ -86,4 +86,34 @@ public sealed partial class ZarinpalGateway(HttpClient http, IConfiguration conf
     [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "zarinpal {Operation} failed for {Authority}")]
     private partial void LogGatewayFailure(System.Exception ex, string operation, string authority);
 
+    // استرداد وجه (reverse) — مسیر v4؛ در سندباکس ممکن است پشتیبانی نشود و خطا به‌صورت Result برگردد
+    public async Task<Result<GatewayRefundReceipt>> RefundAsync(string paymentReference, decimal amount, CancellationToken ct)
+    {
+        if (!IsConfigured || string.IsNullOrWhiteSpace(paymentReference))
+            return Result.Failure<GatewayRefundReceipt>(Error.Validation("finance.gateway.not_configured"));
+        try
+        {
+            using HttpResponseMessage response = await http.PostAsJsonAsync(BaseUrl + "/reverse", new
+            {
+                merchant_id = MerchantId,
+                authority = paymentReference,
+                amount = (long)(amount * AmountFactor)
+            }, ct);
+            string payload = await response.Content.ReadAsStringAsync(ct);
+            bool ok = (int)response.StatusCode >= 200 && (int)response.StatusCode < 300 && payload.Contains("\"code\":100", StringComparison.Ordinal);
+            LogRefundResult((int)response.StatusCode, paymentReference, payload);
+            return ok
+                ? Result.Success(new GatewayRefundReceipt(Name, paymentReference, amount, "Reversed"))
+                : Result.Failure<GatewayRefundReceipt>(Error.BusinessRule("finance.gateway.refund_rejected"));
+        }
+        catch (Exception ex)
+        {
+            LogGatewayFailure(ex, "reverse", paymentReference);
+            return Result.Failure<GatewayRefundReceipt>(Error.Unexpected("finance.gateway.refund_failed"));
+        }
+    }
+
+    [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Information, Message = "zarinpal reverse status {Status} for {Reference}: {Payload}")]
+    private partial void LogRefundResult(int status, string reference, string payload);
+
 }

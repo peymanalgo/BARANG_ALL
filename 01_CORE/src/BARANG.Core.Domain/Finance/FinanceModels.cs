@@ -64,7 +64,7 @@ public sealed class Invoice
 {
     private Invoice() { }
     public Guid Id { get; private set; } public Guid CompanyId { get; private set; } public Guid OrderId { get; private set; } public Guid PriceSnapshotId { get; private set; } public string InvoiceNumber { get; private set; }=string.Empty; public InvoiceType InvoiceType { get; private set; } public InvoiceStatus Status { get; private set; } public DateTimeOffset IssuedAtUtc { get; private set; } public Guid CreatedByUserId { get; private set; } public long Version { get; private set; }
-    public static Invoice Create(Guid company,Guid order,Guid priceSnapshot,string number,InvoiceType type,Guid actor,DateTimeOffset now)=>new(){Id=Guid.NewGuid(),CompanyId=company,OrderId=order,PriceSnapshotId=priceSnapshot,InvoiceNumber=number,InvoiceType=type,Status=InvoiceStatus.Issued,IssuedAtUtc=now,CreatedByUserId=actor,Version=1};
+    public Guid? ShipmentReturnId{get;private set;} public static Invoice Create(Guid company,Guid order,Guid priceSnapshot,string number,InvoiceType type,Guid actor,DateTimeOffset now,Guid? shipmentReturnId=null)=>new(){Id=Guid.NewGuid(),CompanyId=company,OrderId=order,PriceSnapshotId=priceSnapshot,InvoiceNumber=number,InvoiceType=type,Status=InvoiceStatus.Issued,IssuedAtUtc=now,CreatedByUserId=actor,ShipmentReturnId=shipmentReturnId,Version=1};
 }
 
 public sealed class InvoiceSnapshot
@@ -72,6 +72,8 @@ public sealed class InvoiceSnapshot
     private InvoiceSnapshot() { }
     public Guid Id { get; private set; } public Guid CompanyId { get; private set; } public Guid InvoiceId { get; private set; } public string OrderNumber { get; private set; }=string.Empty; public string CustomerCode { get; private set; }=string.Empty; public string CustomerName { get; private set; }=string.Empty; public string CurrencyCode { get; private set; }=string.Empty; public decimal RawProductTotal { get; private set; } public decimal PrintTotal { get; private set; } public decimal AdditionalServiceTotal { get; private set; } public decimal PackagingTotal { get; private set; } public decimal ShippingTotal { get; private set; } public decimal Subtotal { get; private set; } public decimal DiscountTotal { get; private set; } public decimal TaxTotal { get; private set; } public decimal FinalTotal { get; private set; }
     public static InvoiceSnapshot Create(Guid company,Guid invoice,string orderNumber,string customerCode,string customerName,OrderPriceSnapshot p)=>new(){Id=Guid.NewGuid(),CompanyId=company,InvoiceId=invoice,OrderNumber=orderNumber,CustomerCode=customerCode,CustomerName=customerName,CurrencyCode=p.CurrencyCode,RawProductTotal=p.RawProductTotal,PrintTotal=p.PrintTotal,AdditionalServiceTotal=p.AdditionalServiceTotal,PackagingTotal=p.PackagingTotal,ShippingTotal=p.ShippingTotal,Subtotal=p.Subtotal,DiscountTotal=p.DiscountTotal,TaxTotal=p.TaxTotal,FinalTotal=p.FinalTotal};
+    // سند اعتباری مرجوعیِ قلمی: فقط مبلغ بازپرداخت‌شده در اسنپ‌شات می‌نشیند (قلم محصول؛ سایر اجزا صفر)
+    public static InvoiceSnapshot CreateForAmount(Guid company,Guid invoice,string orderNumber,string customerCode,string customerName,OrderPriceSnapshot p,decimal amount)=>new(){Id=Guid.NewGuid(),CompanyId=company,InvoiceId=invoice,OrderNumber=orderNumber,CustomerCode=customerCode,CustomerName=customerName,CurrencyCode=p.CurrencyCode,RawProductTotal=amount,PrintTotal=0m,AdditionalServiceTotal=0m,PackagingTotal=0m,ShippingTotal=0m,Subtotal=amount,DiscountTotal=0m,TaxTotal=0m,FinalTotal=amount};
 }
 
 public sealed class InvoiceItemSnapshot

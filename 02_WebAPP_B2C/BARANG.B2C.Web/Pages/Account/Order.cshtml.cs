@@ -152,6 +152,8 @@ public sealed class OrderModel(CoreApiClient core, BARANG.B2C.Web.Services.Custo
     [BindProperty] public decimal ReturnQuantity { get; set; } = 1;
     [BindProperty] public string ReturnReasonCode { get; set; } = "";
     [BindProperty] public string? ReturnReasonText { get; set; }
+    [BindProperty] public string ReturnKind { get; set; } = "Refund";
+    [BindProperty] public bool RefundToSource { get; set; }
 
     // درخواست مرجوعی از سمت مشتری — سرور Core مالکیت سفارش، مهلت ۷ روزه از تحویل و سقف مقدار را کنترل می‌کند
     public async Task<IActionResult> OnPostReturnRequestAsync(Guid id)
@@ -159,7 +161,7 @@ public sealed class OrderModel(CoreApiClient core, BARANG.B2C.Web.Services.Custo
         var customerId = await CurrentCustomerId();
         if (customerId == Guid.Empty) return RedirectToPage(new { rr = "profile-required" });
         (bool ok, _, string? problem) = await core.PostRawWithBodyAsync($"api/v1/client/orders/{id}/return-requests",
-            new { customerId, orderItemId = ReturnOrderItemId, quantity = ReturnQuantity, reasonCode = ReturnReasonCode, reasonText = ReturnReasonText ?? "" });
+            new { customerId, orderItemId = ReturnOrderItemId, quantity = ReturnQuantity, reasonCode = ReturnReasonCode, reasonText = ReturnReasonText ?? "", exchange = ReturnKind == "Exchange", refundToSource = ReturnKind == "Refund" && RefundToSource });
         return RedirectToPage(new { rr = ok ? "sent" : problem ?? "return-request-failed" });
     }
 

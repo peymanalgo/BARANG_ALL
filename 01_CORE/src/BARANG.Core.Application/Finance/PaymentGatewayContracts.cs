@@ -5,11 +5,14 @@ namespace BARANG.Core.Application.Finance;
 // درگاه پرداخت آنلاین واقعی (زرین‌پال و مشابه). قرارداد مستقل از درگاه:
 // CreatePayment مبلغ را ریال می‌گیرد (واحد درگاه) و Authority/URL بازگشتی می‌دهد؛
 // Verify پاسخ درگاه را با مبلغ می‌سنجد و کد پیگیری برمی‌گرداند.
+public sealed record GatewayRefundReceipt(string Gateway, string? Reference, decimal Amount, string Status);
+
 public interface IOnlinePaymentGateway
 {
     string Name { get; }
     Task<Result<GatewayPaymentRequest>> CreatePaymentAsync(GatewayPaymentInput input, CancellationToken ct);
     Task<Result<GatewayVerification>> VerifyAsync(string authority, decimal amount, CancellationToken ct);
+    Task<Result<GatewayRefundReceipt>> RefundAsync(string paymentReference, decimal amount, CancellationToken ct);
 }
 
 public sealed record GatewayPaymentInput(Guid OrderId, decimal Amount, string CurrencyCode, string CallbackUrl, string Description);

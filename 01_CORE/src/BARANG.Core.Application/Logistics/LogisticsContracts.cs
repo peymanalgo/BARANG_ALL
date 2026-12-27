@@ -9,7 +9,7 @@ public sealed record CreateShipmentCommand(Guid OrderId,IReadOnlyList<Guid>Packa
 public sealed record RegisterTrackingCommand(string TrackingCode,long Version);
 public sealed record LogisticsReasonCommand(string ReasonCode,string ReasonText,long Version);
 public sealed record ReturnShipmentCommand(Guid WarehouseId,string ReasonCode,string ReasonText,long Version);
-public sealed record CreateShipmentReturnCommand(Guid OrderItemId,decimal Quantity,string UomCode,string ReasonCode,string ReasonText,string? IdempotencyKey=null);
+public sealed record CreateShipmentReturnCommand(Guid OrderItemId,decimal Quantity,string UomCode,string ReasonCode,string ReasonText,string? IdempotencyKey=null,string? RefundMode=null);
 public sealed record PackageItemView(Guid Id,Guid OrderItemId,decimal Quantity);
 public sealed record PackageView(Guid Id,Guid OrderId,string PackageNumber,string PackageTypeCode,decimal WeightKg,decimal LengthCm,decimal WidthCm,decimal HeightCm,PackageStatus Status,DateTimeOffset?CompletedAtUtc,long Version,IReadOnlyList<PackageItemView>Items);
 public sealed record HandoffView(Guid Id,Guid PackageId,Guid WarehouseId,ShippingHandoffStatus Status,DateTimeOffset ReceivedAtUtc,DateTimeOffset?ReleasedAtUtc,long Version);
@@ -26,7 +26,7 @@ public sealed record LogisticsShipmentPage(IReadOnlyList<LogisticsShipmentListIt
 public sealed record ReturnableItemView(Guid OrderItemId,string ProductTitle,decimal ShippedQty,decimal ReturnedQty,decimal RemainingQty,string UomCode);
 public sealed record ReturnableShipmentView(Guid ShipmentId,Guid OrderId,string ShipmentNumber,string OrderNumber,string Status,DateTimeOffset?DeliveredAtUtc,IReadOnlyList<ReturnableItemView> Items);
 public sealed record CustomerReturnRequestView(Guid Id,Guid CustomerId,string? CustomerName,Guid OrderId,string? OrderNumber,Guid OrderItemId,string? ProductTitle,decimal Quantity,string UomCode,string ReasonCode,string ReasonText,string Status,string?DecisionReason,DateTimeOffset RequestedAtUtc,DateTimeOffset?DecidedAtUtc,long Version);
-public sealed record CreateCustomerReturnRequestCommand(Guid CustomerId,Guid OrderItemId,decimal Quantity,string ReasonCode,string ReasonText);
+public sealed record CreateCustomerReturnRequestCommand(Guid CustomerId,Guid OrderItemId,decimal Quantity,string ReasonCode,string ReasonText,bool Exchange=false,bool RefundToSource=false);
 public sealed record DecideReturnRequestCommand(bool Approve,string?DecisionReason,long Version);
 public sealed record ReturnDispositionCommand(string Disposition,Guid? TargetWarehouseId,long Version);
 public sealed record ReturnsSummaryView(long TotalReturns,decimal TotalRefundAmount,string?TopReasonCode,long PendingCustomerRequests);

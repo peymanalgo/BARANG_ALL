@@ -611,6 +611,13 @@ else
                     }
                 </select>
             </label>
+                        <label style="display:grid;gap:4px;"><span>@CRChange("نحوهٔ تسویه", "Settlement", "نم التسوية", "Liquidación")</span>
+                <select asp-for="ReturnKind" style="padding:8px;border:1px solid #d5d9e2;border-radius:8px;">
+                    <option value="Refund">@CRChange("بازپرداخت کیف پولی", "Wallet refund", "استرداد کیف پول", "Reembolso de billetera")</option>
+                    <option value="Exchange">@CRChange("تبضید (اعتبار جایگزین)", "Exchange (store credit)", "استبدال (رصيد)", "Cambio (crédito)")</option>
+                </select>
+            </label>
+            <label style="display:flex;gap:6px;align-items:center;"><input asp-for="RefundToSource" type="checkbox" /> @CRChange("بازپرداخت به کارت بانکی (درگاه)", "Refund to bank card (gateway)", "استرداد إلى البطاقة", "Reembolso a tarjeta")</label>
             <input asp-for="ReturnReasonText" placeholder="@CRChange("توضیح (اختیاری)", "Details (optional)", "التفاصيل (اختياري)", "Detalles (opcional)")" style="width:100%;padding:8px;border:1px solid #d5d9e2;border-radius:8px;" />
             <button type="submit" style="justify-self:start;padding:9px 18px;border-radius:9px;background:#2f38ff;color:#fff;border:0;">@CRChange("ارسال درخواست مرجوعی", "Send return request", "إرسال طلب الإرجاع", "Enviar solicitud")</button>
         </form>
