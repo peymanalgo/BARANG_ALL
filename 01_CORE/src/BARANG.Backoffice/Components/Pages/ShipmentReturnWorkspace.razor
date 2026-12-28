@@ -74,7 +74,7 @@
 @if (AddOpen)
 {
  <div class="dialog-backdrop" @onclick="CloseAdd">
-  <section class="crud-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation>
+  <section class="crud-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation style="width:min(960px,96vw);max-height:calc(100vh - 2rem);">
    <header><h2>@L["NewReturn"]</h2><button type="button" class="dialog-close" @onclick="CloseAdd">✕</button></header>
    <div class="form-grid">
     <label class="span-2"><span>@L["SearchShipment"]</span>
