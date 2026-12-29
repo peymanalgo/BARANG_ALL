@@ -1,0 +1,9 @@
+# Only used when the whole project folder is the document root (e.g. DirectAdmin public_html = project root).
+# Preferred layout: point the domain's document root at the "public" folder instead (see DEPLOY-DirectAdmin.md).
+DirectoryIndex public/index.php
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

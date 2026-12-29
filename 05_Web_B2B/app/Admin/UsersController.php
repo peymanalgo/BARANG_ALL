@@ -1,0 +1,181 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Admin;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Core\Router;
+
+/** Control-panel users (administrators/editors). Public site visitors have no accounts. */
+final class UsersController extends Controller
+{
+    protected string $perm = 'user';
+    protected string $title = 'کاربران';
+    protected string $nav = 'users';
+
+    private const PER_PAGE = 30;
+    public const STATUS = ['active' => 'فعال', 'inactive' => 'غیرفعال (بسته‌شده)'];
+
+    public function routes(Router $router): void
+    {
+        $router->get('/users', fn () => $this->index());
+        $router->get('/users/new', fn () => $this->form(null));
+        $router->post('/users', fn () => $this->save(null));
+        $router->get('/users/{id:\d+}', fn (array $p) => $this->form((int) $p['id']));
+        $router->post('/users/{id:\d+}', fn (array $p) => $this->save((int) $p['id']));
+        $router->post('/users/{id:\d+}/delete', fn (array $p) => $this->delete((int) $p['id']));
+    }
+
+    private function index(): void
+    {
+        $this->protect();
+        $q = trim((string) $this->req->query('q', ''));
+        $role = (int) $this->req->query('role', 0);
+        $status = (string) $this->req->query('status', '');
+        $where = [];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(u.name LIKE ? OR u.username LIKE ? OR u.email LIKE ?)';
+            array_push($params, "%$q%", "%$q%", "%$q%");
+        }
+        if ($role) {
+            $where[] = 'u.role_id = ?';
+            $params[] = $role;
+        }
+        if (isset(self::STATUS[$status])) {
+            $where[] = 'u.status = ?';
+            $params[] = $status;
+        } else {
+            $status = '';
+        }
+        $w = $where ? implode(' AND ', $where) : '1=1';
+        [$page, $offset] = $this->paging(self::PER_PAGE);
+        $total = (int) Database::value('SELECT COUNT(*) FROM users u WHERE ' . $w, $params);
+        $rows = Database::fetchAll('SELECT u.*, r.name AS role_name, r.slug AS role_slug, r.is_super FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE ' . $w . ' ORDER BY u.id LIMIT ' . self::PER_PAGE . ' OFFSET ' . $offset, $params);
+        $this->render('users/index', ['rows' => $rows, 'total' => $total, 'page' => $page, 'perPage' => self::PER_PAGE, 'q' => $q, 'role' => $role, 'status' => $status,
+            'statuses' => self::STATUS, 'roles' => $this->roles()]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function roles(): array
+    {
+        return Database::fetchAll('SELECT * FROM roles ORDER BY id');
+    }
+
+    private function form(?int $id): void
+    {
+        $this->protect();
+        $row = $id ? Database::fetch('SELECT u.*, r.name AS role_name, r.slug AS role_slug, r.is_super FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ?', [$id]) : null;
+        if ($id && !$row) {
+            HttpException::abort(404, 'کاربر پیدا نشد.');
+        }
+        if ($row && !self::mayManage($row)) {
+            $this->require('role.edit'); // 403 unless super administrator
+        }
+        $this->title = $row ? 'ویرایش کاربر: ' . (string) $row['name'] : 'کاربر جدید';
+        $this->render('users/form', ['row' => $row, 'roles' => $this->roles(), 'statuses' => self::STATUS, 'activity' => $row ? Database::fetchAll('SELECT action, subject, subject_id, ip, created_at FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 8', [$id]) : []]);
+    }
+
+    /** A super administrator may manage anyone; others may not touch super administrators. */
+    private static function mayManage(array $target): bool
+    {
+        return Auth::isSuper() || empty($target['is_super']);
+    }
+
+    private function save(?int $id): void
+    {
+        $this->protect('edit');
+        $body = $this->body();
+        $isNew = $id === null;
+        $row = $id ? Database::fetch('SELECT u.*, r.is_super FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ?', [$id]) : null;
+        if ($id && !$row) {
+            HttpException::abort(404, 'کاربر پیدا نشد.');
+        }
+        if ($row && !self::mayManage($row)) {
+            $this->require('role.edit');
+        }
+        $roleId = (int) ($body['role_id'] ?? 0);
+        $role = Database::fetch('SELECT * FROM roles WHERE id = ?', [$roleId]);
+        if (!$role) {
+            $this->back('نقش انتخاب‌شده معتبر نیست.', [], $body);
+        }
+        if (!Auth::isSuper() && $role['is_super']) {
+            $this->back('فقط مدیر کل سامانه می‌تواند کاربری با نقش «مدیر کل» بسازد.', [], $body);
+        }
+        $password = (string) ($body['password'] ?? '');
+        $rules = ['name' => 'required|max:120', 'username' => 'required|max:60', 'email' => 'nullable|email|max:190'] + ($isNew ? ['password' => 'required|min:8|max:100'] : ['password' => 'nullable|min:8|max:100']);
+        [$ok, $d, $errors] = $this->validate($body, $rules, ['name' => 'نام و نام خانوادگی', 'username' => 'نام کاربری', 'email' => 'ایمیل', 'password' => 'رمز عبور']);
+        $username = strtolower(trim((string) $d['username']));
+        if (!preg_match('/^[a-z0-9][a-z0-9_.-]{2,59}$/', $username)) {
+            $ok = false;
+            $errors['username'] = 'نام کاربری باید با حروف کوچک انگلیسی یا عدد شروع شود و فقط شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد (حداقل ۳ نویسه).';
+        }
+        $dup = 'SELECT id FROM users WHERE username = ?' . ($id ? ' AND id <> ?' : '');
+        if (Database::fetch($dup, $id ? [$username, $id] : [$username])) {
+            $ok = false;
+            $errors['username'] = 'این نام کاربری قبلاً ثبت شده است.';
+        }
+        $email = strtolower(trim((string) ($d['email'] ?? '')));
+        if ($email !== '') {
+            $dupE = 'SELECT id FROM users WHERE email = ?' . ($id ? ' AND id <> ?' : '');
+            if (Database::fetch($dupE, $id ? [$email, $id] : [$email])) {
+                $ok = false;
+                $errors['email'] = 'این ایمیل قبلاً برای کاربر دیگری ثبت شده است.';
+            }
+        }
+        if (!$ok) {
+            $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $body);
+        }
+        $status = (string) ($body['status'] ?? 'active');
+        $status = isset(self::STATUS[$status]) ? $status : 'active';
+        if ($id === Auth::id() && $status !== 'active') {
+            $this->back('شما نمی‌توانید حساب کاربری خودتان را غیرفعال کنید.');
+        }
+        $data = [
+            'name' => $d['name'], 'username' => $username, 'email' => $email ?: null, 'role_id' => $roleId, 'status' => $status, 'updated_at' => now(),
+        ];
+        if ($password !== '') {
+            $data['password'] = password_hash($password, PASSWORD_DEFAULT);
+            \App\Core\PasswordReset::purge($id ?? 0); // any recovery link sent earlier stops working
+        }
+        try {
+            $avatar = $this->upload('avatar_file', 'image');
+        } catch (HttpException $e) {
+            $this->back('تصویر پروفایل: ' . $e->getMessage(), [], $body);
+        }
+        if ($avatar === '' && array_key_exists('avatar', $body)) {
+            $avatar = mb_substr(trim((string) $body['avatar']), 0, 500);
+        }
+        $data['avatar'] = $avatar !== '' ? $avatar : null;
+        if ($id) {
+            Database::update('users', $data, 'id = ?', [$id]);
+            $action = 'update';
+        } else {
+            $data['created_at'] = now();
+            $id = Database::insert('users', $data);
+            $action = 'create';
+        }
+        $this->audit($action, 'user', (string) $id, ['username' => $username, 'role' => $role['slug']]);
+        $this->redirect(admin_url('users/' . $id), $isNew ? 'کاربر جدید ساخته شد.' : 'کاربر ذخیره شد.');
+    }
+
+    private function delete(int $id): void
+    {
+        $this->protect('edit');
+        $row = Database::fetch('SELECT u.*, r.is_super FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ?', [$id]);
+        if (!$row) {
+            HttpException::abort(404, 'کاربر پیدا نشد.');
+        }
+        if ($id === Auth::id()) {
+            $this->back('شما نمی‌توانید حساب کاربری خودتان را حذف کنید.');
+        }
+        if (!self::mayManage($row)) {
+            $this->require('role.edit');
+        }
+        Database::delete('users', 'id = ?', [$id]);
+        $this->audit('delete', 'user', (string) $id, ['username' => $row['username']]);
+        $this->redirect(admin_url('users'), 'کاربر حذف شد.');
+    }
+}

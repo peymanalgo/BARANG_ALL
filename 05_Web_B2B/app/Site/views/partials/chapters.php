@@ -1,0 +1,6 @@
+<?php
+/** @var App\Site\SiteData $sd @var bool $isHome */
+$ch = $sd->chapters();
+$count = count($sd->sections);
+?>
+<nav aria-label="<?= e($sd->tx('chapters', 'rail_aria')) ?>" class="chapter-rail"><?php foreach ($sd->sections as $i => $s): ?><a aria-label="<?= e($ch['names'][$i]) ?>" href="#<?= e($s['anchor'] ?: $s['slug']) ?>" title="<?= e($ch['names'][$i]) ?>"><i></i><span><?= e($ch['names'][$i]) ?></span></a><?php endforeach; ?></nav><div class="chapter-indicator"><button aria-label="<?= e($sd->tx('chapters', 'prev_aria')) ?>" class="chapter-prev" title="<?= e($sd->tx('chapters', 'prev_aria')) ?>" type="button"><?= e($sd->s('chapters', 'prev_text', '↑')) ?></button><button aria-label="<?= e($sd->tx('chapters', 'index_aria')) ?>" class="chapter-open" title="<?= e($sd->tx('chapters', 'index_aria')) ?>" type="button"><b>01 / <?= e(str_pad((string) $count, 2, '0', STR_PAD_LEFT)) ?></b><span><?= e($ch['names'][0] ?? '') ?></span></button><button aria-label="<?= e($sd->tx('chapters', 'next_aria')) ?>" class="chapter-next-btn" title="<?= e($sd->tx('chapters', 'next_aria')) ?>" type="button"><?= e($sd->s('chapters', 'next_text', '↓')) ?></button><button aria-pressed="true" class="motion-toggle" title="<?= e($sd->tx('chapters', 'motion_title')) ?>" type="button"><?= e($sd->tx('chapters', 'motion_on')) ?></button></div>

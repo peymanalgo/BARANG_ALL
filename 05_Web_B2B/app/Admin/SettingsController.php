@@ -1,0 +1,160 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Admin;
+
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Core\Router;
+use App\Core\Sanitize;
+
+/** Schema-driven editing of the `settings` table, one page per group. */
+final class SettingsController extends Controller
+{
+    public function routes(Router $router): void
+    {
+        $router->get('/settings/{group}', fn (array $p) => $this->edit($p['group']));
+        $router->post('/settings/{group}', fn (array $p) => $this->save($p['group']));
+    }
+
+    private function setup(string $group): array
+    {
+        if (!SettingsSchema::has($group)) {
+            HttpException::abort(404, 'گروه تنظیمات پیدا نشد.');
+        }
+        $g = SettingsSchema::get($group);
+        $this->perm = $g['perm'];
+        $this->title = $g['title'];
+        $this->nav = $g['nav'];
+        return $g;
+    }
+
+    private function edit(string $group): void
+    {
+        $g = $this->setup($group);
+        $this->protect('view');
+        $this->render('settings/form', [
+            'group' => $group, 'g' => $g, 'values' => SettingsSchema::values($group), 'tabs' => SettingsSchema::visible(),
+        ]);
+    }
+
+    private function save(string $group): void
+    {
+        $g = $this->setup($group);
+        $this->protect('edit');
+        $old = SettingsSchema::values($group);
+        $body = $this->req->body;
+        $errors = [];
+        $changed = [];
+        foreach ($g['fields'] as $name => $spec) {
+            $type = $spec['type'] ?? 'text';
+            $label = $spec[0];
+            $raw = $body[$name] ?? null;
+            if ($type === 'checkbox') {
+                $new = $raw !== null ? 1 : 0;
+            } elseif ($type === 'repeater') {
+                $new = [];
+                foreach ((array) ($raw ?: []) as $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $clean = [];
+                    $any = false;
+                    foreach (SettingsSchema::repeater($name) as $sub => $ss) {
+                        $sv = $row[$sub] ?? null;
+                        if (!empty($ss['bi'])) {
+                            $v = ['fa' => trim((string) ($sv['fa'] ?? '')), 'en' => trim((string) ($sv['en'] ?? ''))];
+                            $any = $any || $v['fa'] !== '' || $v['en'] !== '';
+                        } else {
+                            $v = trim((string) ($sv ?? ''));
+                            $any = $any || $v !== '';
+                        }
+                        $clean[$sub] = $v;
+                    }
+                    if ($any) {
+                        $new[] = $clean;
+                    }
+                }
+            } elseif ($type === 'select') {
+                $new = trim((string) ($raw ?? ''));
+                if (!empty($spec['options']) && !array_key_exists($new, $spec['options'])) {
+                    $errors[$name] = 'مقدار انتخاب‌شده برای «' . $label . '» مجاز نیست.';
+                    continue;
+                }
+            } elseif ($type === 'json') {
+                $decoded = json_decode((string) ($raw ?? ''), true);
+                if ($raw === null || trim((string) $raw) === '') {
+                    $new = null;
+                } elseif ($decoded === null) {
+                    $errors[$name] = '«' . $label . '» باید یک JSON معتبر باشد.';
+                    continue;
+                } else {
+                    $new = $decoded;
+                }
+            } elseif (!empty($spec['bi'])) {
+                $raw = is_array($raw) ? $raw : [];
+                $new = [];
+                foreach (['fa', 'en'] as $l) {
+                    $v = trim((string) ($raw[$l] ?? ''));
+                    $new[$l] = $type === 'html' ? Sanitize::html($v) : $v;
+                }
+                if (!empty($spec['required']) && $new['fa'] === '') {
+                    $errors[$name] = '«' . $label . '» الزامی است.';
+                    continue;
+                }
+            } else {
+                $v = trim((string) ($raw ?? ''));
+                $new = $type === 'html' ? Sanitize::html($v) : $v;
+                if ($type === 'url' && $v !== '' && !Sanitize::safeUrl($v)) {
+                    $errors[$name] = '«' . $label . '» یک نشانی معتبر نیست.';
+                    continue;
+                }
+                if ($type === 'email' && $v !== '' && filter_var($v, FILTER_VALIDATE_EMAIL) === false) {
+                    $errors[$name] = '«' . $label . '» یک ایمیل معتبر نیست.';
+                    continue;
+                }
+                if (in_array($type, ['image', 'video'], true) && $v !== '' && !preg_match('#^(/media/|media/|https?://)#', $v)) {
+                    $errors[$name] = '«' . $label . '» باید نشانی یک فایل در رسانه‌ها باشد.';
+                    continue;
+                }
+                if (!empty($spec['required']) && $v === '') {
+                    $errors[$name] = '«' . $label . '» الزامی است.';
+                    continue;
+                }
+            }
+            $prev = $old[$name] ?? null;
+            if ($this->same($prev, $new)) {
+                continue;
+            }
+            Database::exec('INSERT INTO settings (grp, name, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$group, (string) $name, (string) json_encode($new, self::JSON)]);
+            $changed[] = (string) $name;
+        }
+        if ($errors) {
+            $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $body);
+        }
+        if ($changed) {
+            $this->bump();
+            $this->audit('update', 'settings', $group, ['fields' => $changed]);
+            $this->redirect(admin_url('settings/' . $group), 'تغییرات ذخیره شد و در سایت اعمال گردید.');
+        }
+        $this->redirect(admin_url('settings/' . $group), 'تغییری برای ذخیره وجود نداشت.');
+    }
+
+    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+
+    /** Loose structural comparison of stored vs. new value (key order, int/string and surrounding spaces ignored). */
+    private function same(mixed $a, mixed $b): bool
+    {
+        $norm = static function (mixed $v) use (&$norm): string {
+            if (is_array($v)) {
+                ksort($v);
+                return (string) json_encode(array_map($norm, $v), self::JSON);
+            }
+            return trim((string) ($v ?? ''));
+        };
+        if ($norm($a) === $norm($b)) {
+            return true;
+        }
+        return is_numeric($a) && is_numeric($b) && (float) $a === (float) $b;
+    }
+}

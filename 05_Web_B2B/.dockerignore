@@ -1,0 +1,12 @@
+# Files that must never end up in the image / repository
+UI/
+tools/node_modules/
+.git/
+.env
+storage/cache/*
+!storage/cache/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+public/media/uploads/*
+!public/media/uploads/.gitkeep
+*.log

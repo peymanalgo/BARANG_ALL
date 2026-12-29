@@ -1,0 +1,8 @@
+# Keep this folder out of reach of the web server when the whole project lives inside public_html (layout B in DEPLOY-DirectAdmin.md).
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

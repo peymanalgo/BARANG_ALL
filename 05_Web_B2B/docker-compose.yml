@@ -1,0 +1,59 @@
+# BARANG B2B — local development stack.
+#   docker compose up -d --build     →  http://localhost:7008   (admin panel: http://localhost:7008/ADMIN)
+#   Compose project name is "b2b" → containers: b2b-app, b2b-db
+name: b2b
+
+services:
+  app:
+    build: .
+    image: barang-b2b:latest
+    container_name: b2b-app
+    restart: unless-stopped
+    ports:
+      - "7008:80"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:7008
+      APP_TIMEZONE: Asia/Tehran
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: b2b
+      DB_USER: b2b
+      DB_PASS: b2b_local_secret
+      # First-run super administrator (created only when the users table is empty)
+      ADMIN_NAME: مدیر سامانه
+      ADMIN_USERNAME: admin
+      ADMIN_EMAIL: admin@brng.ir
+      ADMIN_PASSWORD: Admin@12345
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: b2b-db
+    restart: unless-stopped
+    command: >-
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --innodb-buffer-pool-size=256M
+    environment:
+      MYSQL_DATABASE: b2b
+      MYSQL_USER: b2b
+      MYSQL_PASSWORD: b2b_local_secret
+      MYSQL_ROOT_PASSWORD: b2b_local_root
+    ports:
+      - "127.0.0.1:7018:3306"   # optional: connect from the host with any MySQL client
+    volumes:
+      - b2b_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  b2b_mysql:

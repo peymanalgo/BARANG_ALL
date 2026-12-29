@@ -1,0 +1,104 @@
+[
+ {
+  "en": "Web to Print",
+  "fa": "وب به چاپ",
+  "faText": [
+   "نشان برندتان روی تیشرت چطور دیده می‌شود؟",
+   "لوگوی برندتان را بارگذاری کنید و روی تیشرت، کلاه یا ساک پارچه‌ای ببینید. در پیش‌نمایش آنلاین می‌توانید رنگ محصول، اندازهٔ نشان و محل چاپ را تغییر دهید. مثلاً ببینید لوگوی کوچک روی سینه بهتر دیده می‌شود یا طرح بزرگ در پشت تیشرت.",
+   "برای سفارش گروهی، پیش‌نمایش را با تیم‌تان به اشتراک بگذارید. پیش از تأیید نهایی، جای لوگو، املای نام‌ها و تعداد هر سایز را بررسی کنید. با ثبت نسخهٔ تأییدشده در کنار مشخصات سفارش، تیم چاپ دقیقاً می‌داند کدام طرح را روی کدام محصول اجرا کند."
+  ],
+  "enText": [
+   "How will your brand logo look on a T-shirt?",
+   "Upload your brand logo and see how it looks on a T-shirt, cap or tote bag. An online preview lets you adjust the product colour, the logo size and its print placement. For example, compare a small chest logo with a larger design on the back of the T-shirt.",
+   "For a group order, share the preview with your team. Before final approval, check the logo placement, spelling of names and quantities for each size. Keeping the approved artwork alongside the order specifications makes it clear to the print team which design belongs on each product."
+  ],
+  "sourceUrl": "https://presserolibrary.chi.v7.pressero.com/page/customizable-templates-used-with-web-to-print",
+  "sourceName": "Pressero",
+  "service": "other"
+ },
+ {
+  "en": "ERP",
+  "fa": "برنامه‌ریزی منابع سازمانی",
+  "faText": [
+   "برای سفارش فردا، چند تیشرت کم داریم؟",
+   "فرض کنید برای رویداد فردا ۲۰۰ تیشرت سفارش گرفته‌اید. از این تعداد، ۸۰ عدد باید سایز متوسط باشند و فقط ۶۵ عدد از این سایز در انبار آزاد است. سامانهٔ ERP با مقایسهٔ سفارش و موجودی قابل استفاده، کمبود ۱۵ تیشرت را مشخص می‌کند.",
+   "تیم خرید می‌تواند زمان رسیدن ۱۵ تیشرت باقی‌مانده را بررسی کند و مسئول تولید، چاپ سایزهای موجود را در برنامه بگذارد. با دیدن زمان تأمین و ظرفیت دستگاه‌ها در یک سامانه، تیم فروش هم می‌تواند پیش از تعهد به مشتری، امکان تحویل سفارش تا فردا را بسنجد."
+  ],
+  "enText": [
+   "How many T-shirts are we short for tomorrow's order?",
+   "Imagine you have an order for 200 T-shirts for tomorrow's event. Eighty must be medium, but only 65 medium shirts are available in stock. By comparing order requirements with available inventory, an ERP system identifies the shortage of 15 shirts.",
+   "The purchasing team can check when the remaining 15 shirts will arrive, while production can schedule the sizes already in stock. By viewing supply timing and machine capacity together, the sales team can assess whether delivery by tomorrow is feasible before making a commitment to the customer."
+  ],
+  "sourceUrl": "https://www.sap.com/mena/products/erp/s4hana/features/manufacturing.html",
+  "sourceName": "SAP",
+  "service": "BPMS"
+ },
+ {
+  "en": "Digital Printing",
+  "fa": "چاپ دیجیتال",
+  "faText": [
+   "یک تیم، یک طرح، صد نام متفاوت",
+   "رنگ پیراهن و نشان باشگاه برای همه یکسان است، اما هر بازیکن نام و شمارهٔ خودش را دارد. در چاپ دیجیتال می‌توانید طرح اصلی را ثابت نگه دارید و فقط نام و شماره را در فایل هر پیراهن تغییر دهید، بدون اینکه برای هر بازیکن شابلون تازه‌ای بسازید.",
+   "پیش از چاپ کل سفارش، یک نمونه با طولانی‌ترین نام تیم آماده کنید. به این ترتیب می‌توانید فاصلهٔ حروف، خوانایی شماره و جلوهٔ رنگ‌ها را روی پارچهٔ واقعی بسنجید. بعد از تأیید نمونه، کافی است فهرست نام‌ها و شماره‌ها را با سایز هر بازیکن تطبیق دهید."
+  ],
+  "enText": [
+   "One team, one design, a hundred different names",
+   "The shirt colour and club badge are the same for everyone, but each player has their own name and number. Digital printing lets you retain the main design and change only the name and number in each shirt's artwork, without making a new screen for every player.",
+   "Before printing the full order, prepare a sample using the team's longest name. This lets you assess letter spacing, number legibility and the appearance of colours on the actual fabric. After approving the sample, match each player's name and number to the correct size."
+  ],
+  "sourceUrl": "https://h20195.www2.hp.com/v2/getpdf.aspx/c09282364.pdf#page=13",
+  "sourceName": "HP",
+  "service": "DTF"
+ },
+ {
+  "en": "API",
+  "fa": "رابط برنامه‌نویسی کاربردی",
+  "faText": [
+   "از سبد خرید تا چاپ، بدون ورود دوبارهٔ اطلاعات",
+   "مشتری یک تیشرت سرمه‌ای با طرح اختصاصی سفارش می‌دهد. با اتصال فروشگاه به سامانهٔ تولید از طریق API، کد محصول، رنگ، سایز، تعداد و نشانی فایل چاپی همراه با شمارهٔ سفارش منتقل می‌شوند. به این ترتیب، تیم تولید برای پیدا کردن فایل درست نیازی به جست‌وجو در پیام‌ها ندارد.",
+   "این ارتباط می‌تواند دوطرفه باشد. وقتی بسته تحویل شرکت حمل‌ونقل می‌شود، سامانهٔ ارسال می‌تواند کد رهگیری را به فروشگاه برگرداند. مشتری وضعیت بسته را در حساب کاربری خود می‌بیند و تیم پشتیبانی هم با همان شمارهٔ سفارش به اطلاعات ارسال دسترسی دارد."
+  ],
+  "enText": [
+   "From shopping cart to print, without entering the data twice",
+   "A customer orders a navy T-shirt with a custom design. When the online store connects to the production system via an API, the product code, colour, size, quantity and print-file address can be transferred with the order number. The production team no longer needs to search through messages to find the correct artwork.",
+   "This connection can work both ways. When a parcel is handed to a courier, the shipping system can send its tracking number back to the store. The customer can see the parcel's status in their account, and the support team can access shipping information using the same order number."
+  ],
+  "sourceUrl": "https://developers.printful.com/docs/",
+  "sourceName": "Printful",
+  "service": "API"
+ },
+ {
+  "en": "Supply Chain",
+  "fa": "زنجیره تأمین",
+  "faText": [
+   "سه شعبه، سه مقصد، یک روز افتتاحیه",
+   "برای افتتاح هم‌زمان سه شعبه، هر تیم باید لباس‌هایش را پیش از روز مراسم تحویل بگیرد. برنامه‌ریزی را از تاریخ تحویل هر شعبه شروع کنید. با در نظر گرفتن زمان حمل، بسته‌بندی و چاپ، مشخص می‌شود پوشاک خام هر سایز چه روزی باید به کارگاه برسد.",
+   "اگر ارسال به یکی از شعبه‌ها دو روز بیشتر طول می‌کشد، سهم آن شعبه را زودتر در نوبت چاپ بگذارید. هنگام بسته‌بندی هم تعداد و سایز لباس‌ها را با فهرست همان شعبه تطبیق دهید تا هر تیم بستهٔ خودش را به‌موقع و کامل دریافت کند."
+  ],
+  "enText": [
+   "Three branches, three destinations, one opening day",
+   "For the simultaneous opening of three branches, each team needs its clothing before the event. Start planning from each branch's delivery date. Working backwards from shipping, packaging and printing times establishes when blank clothing in each size must arrive at the workshop.",
+   "If shipping to one branch takes two extra days, schedule that branch's items for printing earlier. During packaging, check clothing quantities and sizes against the relevant branch's list so each team receives its complete package on time."
+  ],
+  "sourceUrl": "https://www.ibm.com/think/topics/supply-chain-management",
+  "sourceName": "IBM",
+  "service": "other"
+ },
+ {
+  "en": "AI",
+  "fa": "هوش مصنوعی",
+  "faText": [
+   "برای فروش بعدی، کدام رنگ را بیشتر آماده کنیم؟",
+   "ممکن است تیشرت مشکی در مجموع سال پرفروش‌تر باشد، اما در هفته‌های پیش از نوروز سفارش رنگ‌های روشن بیشتر شود. هوش مصنوعی می‌تواند با مقایسهٔ فروش هر رنگ و سایز در دوره‌های مشابه، الگوهایی را پیدا کند که در آمار کلی فروش دیده نمی‌شوند.",
+   "فرض کنید تقاضا برای تیشرت سفید سایز متوسط رو به افزایش است. تیم خرید می‌تواند برآورد تقاضا را با موجودی انبار و زمان تحویل تأمین‌کننده مقایسه کند. اگر امسال تبلیغ ویژه‌ای برای همین محصول دارید، آن را هم در تصمیم نهایی دربارهٔ تعداد خرید لحاظ کنید."
+  ],
+  "enText": [
+   "Which colours should we prepare for the next sales period?",
+   "Black T-shirts may sell best over the year as a whole, while demand for lighter colours rises in the weeks before Nowruz. By comparing sales by colour and size across similar periods, AI can identify patterns that may not be apparent in overall sales figures.",
+   "Suppose demand for medium white T-shirts is increasing. The purchasing team can compare estimated demand with available stock and supplier lead times. If a special promotion is planned for that product this year, it should also be considered when deciding how many shirts to purchase."
+  ],
+  "sourceUrl": "https://aws.amazon.com/forecast/",
+  "sourceName": "AWS",
+  "service": "other"
+ }
+]

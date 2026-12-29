@@ -1,0 +1,1092 @@
+{
+ "source": "D:\\00_BARANG\\05_Web_B2B\\UI\\BARANG-V42-Centered-Encyclopedia.html",
+ "bytes": 90149533,
+ "css": {
+  "maxDepth": 2,
+  "bytes": 169973,
+  "dynamicBlocks": [
+   "#hero-chapter{--art-0:url(__A1__);--art-1:url(__A2__);--art-2:url(__A3__);--art-3:url(__A4__);--art-4:url(__A5__)}",
+   "#hero-chapter{--new-1:url(__A6__);--new-2:url(__A7__);--new-3:url(__A8__);--new-4:url(__A9__);--new-5:url(__A10__);--new-6:url(__A11__);--new-7:url(__A12__);--new-8:url(__A13__);--new-9:url(__A14__);--new-10:url(__A15__);--new-11:url(__A16__);--new-12:url(__A17__);--new-13:url(__A18__);--new-14:url(__A19__);--new-15:url(__A20__);--new-16:url(__A21__);--new-17:url(__A22__);--new-18:url(__A23__);--new-19:url(__A24__);--new-20:url(__A25__);--new-21:url(__A26__);--new-22:url(__A27__);--new-23:url(__A28__);--new-24:url(__A29__);--new-25:url(__A30__);--new-26:url(__A31__);--new-27:url(__A32__);--new-28:url(__A33__);--new-29:url(__A34__);--new-30:url(__A35__);--new-31:url(__A36__);--new-32:url(__A37__);--new-33:url(__A38__);--new-34:url(__A39__);--new-35:url(__A40__);--new-36:url(__A41__);--new-37:url(__A42__);--new-38:url(__A43__);--new-39:url(__A44__);--new-40:url(__A45__);--new-41:url(__A46__);--new-42:url(__A47__);--new-43:url(__A48__);--new-44:url(__A49__);--new-45:url(__A50__);--new-46:url(__A51__);--new-47:url(__A52__);--new-48:url(__A53__);--new-49:url(__A54__);--new-50:url(__A55__);--new-51:url(__A56__);--new-52:url(__A57__);--new-53:url(__A58__);--new-54:url(__A59__);--new-55:url(__A60__);--new-56:url(__A61__);--new-57:url(__A62__);--new-58:url(__A63__);--new-59:url(__A64__);--new-60:url(__A65__);--new-61:url(__A66__);--new-63:url(__A67__);--new-64:url(__A68__);--new-65:url(__A69__);--new-66:url(__A70__);--new-67:url(__A71__);--new-68:url(__A72__);--new-69:url(__A73__);--new-70:url(__A74__);--new-71:url(__A75__);--new-72:url(__A76__);--new-73:url(__A77__);--new-74:url(__A78__);--new-75:url(__A79__);--new-76:url(__A80__);--new-77:url(__A81__);--new-78:url(__A82__);--new-79:url(__A83__);--new-80:url(__A84__);--new-81:url(__A85__);--new-82:url(__A86__);--new-83:url(__A87__);--new-84:url(__A88__);--new-85:url(__A89__);--new-86:url(__A90__);--new-87:url(__A91__);--new-88:url(__A92__);--new-89:url(__A93__);--new-90:url(__A94__);--new-91:url(__A95__);--new-92:url(__A96__);--new-93:url(__A97__);--new-94:url(__A98__);--new-95:url(__A99__);--new-96:url(__A100__);--new-97:url(__A101__);--new-98:url(__A102__);--new-99:url(__A103__);--new-100:url(__A104__);--new-101:url(__A105__);--new-102:url(__A106__);--new-103:url(__A107__);--new-104:url(__A108__);--new-105:url(__A109__);--new-106:url(__A110__);--new-107:url(__A111__);--new-108:url(__A112__);--new-109:url(__A113__);--new-110:url(__A114__);--new-111:url(__A115__);--new-112:url(__A116__);--new-113:url(__A117__);--new-114:url(__A118__);--new-115:url(__A119__);--new-118:url(__A120__);--new-121:url(__A121__);--new-126:url(__A122__)}",
+   "#hero-chapter{--new-132:url(__A123__);--new-133:url(__A124__);--new-134:url(__A125__);--new-135:url(__A126__);--new-136:url(__A127__);--new-137:url(__A128__);--new-138:url(__A129__);--new-139:url(__A130__);--new-140:url(__A131__);--new-141:url(__A132__);--new-142:url(__A133__);--new-143:url(__A134__);--new-144:url(__A135__);--new-145:url(__A136__);--new-146:url(__A137__);--new-147:url(__A138__);--new-148:url(__A139__);--new-149:url(__A140__);--new-150:url(__A141__);--new-151:url(__A142__);--new-152:url(__A143__);--new-153:url(__A144__);--new-154:url(__A145__);--heritage-tea:url(__A146__);--heritage-bird:url(__A147__);--heritage-rumi:url(__A148__);--heritage-map:url(__A149__)}"
+  ]
+ },
+ "js": {
+  "scripts": [
+   "(anon)",
+   "(anon)",
+   "(anon)",
+   "(anon)",
+   "(anon)",
+   "individual-art-data",
+   "collage-editor-js-v6",
+   "physics-js-v7",
+   "(anon)",
+   "(anon)",
+   "process-scroll-v12-js",
+   "story14-script",
+   "barang-v27-language"
+  ],
+  "htmlBetween": [
+   1205,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1237,
+   0,
+   0,
+   0,
+   14
+  ],
+  "originalPairs": 333,
+  "originalLookup": 666,
+  "overrides": 25,
+  "base.js": 1039,
+  "knowledge.js": 9675,
+  "chapters.js": 5205,
+  "process.js": 1112,
+  "collage.js": 5030,
+  "art-only.js": 560,
+  "individual-art-data.js": 1447,
+  "collage-editor.js": 10214,
+  "physics.js": 8150,
+  "film.js": 3289,
+  "services.js": 1796,
+  "process-scroll.js": 2011,
+  "story.js": 1890,
+  "language.js": 6521,
+  "forms.js": 1254
+ },
+ "media": [
+  {
+   "idx": 1,
+   "file": "public/media/seed/hero/art-0.webp",
+   "bytes": 1033556,
+   "var": "art-0"
+  },
+  {
+   "idx": 2,
+   "file": "public/media/seed/hero/art-1.webp",
+   "bytes": 1252550,
+   "var": "art-1"
+  },
+  {
+   "idx": 3,
+   "file": "public/media/seed/hero/art-2.webp",
+   "bytes": 1169334,
+   "var": "art-2"
+  },
+  {
+   "idx": 4,
+   "file": "public/media/seed/hero/art-3.webp",
+   "bytes": 1148940,
+   "var": "art-3"
+  },
+  {
+   "idx": 5,
+   "file": "public/media/seed/hero/art-4.webp",
+   "bytes": 1160278,
+   "var": "art-4"
+  },
+  {
+   "idx": 6,
+   "file": "public/media/seed/hero/pieces/new-1.webp",
+   "bytes": 162998,
+   "var": "new-1"
+  },
+  {
+   "idx": 7,
+   "file": "public/media/seed/hero/pieces/new-2.webp",
+   "bytes": 170234,
+   "var": "new-2"
+  },
+  {
+   "idx": 8,
+   "file": "public/media/seed/hero/pieces/new-3.webp",
+   "bytes": 455282,
+   "var": "new-3"
+  },
+  {
+   "idx": 9,
+   "file": "public/media/seed/hero/pieces/new-4.webp",
+   "bytes": 82582,
+   "var": "new-4"
+  },
+  {
+   "idx": 10,
+   "file": "public/media/seed/hero/pieces/new-5.webp",
+   "bytes": 263370,
+   "var": "new-5"
+  },
+  {
+   "idx": 11,
+   "file": "public/media/seed/hero/pieces/new-6.webp",
+   "bytes": 166274,
+   "var": "new-6"
+  },
+  {
+   "idx": 12,
+   "file": "public/media/seed/hero/pieces/new-7.webp",
+   "bytes": 148762,
+   "var": "new-7"
+  },
+  {
+   "idx": 13,
+   "file": "public/media/seed/hero/pieces/new-8.webp",
+   "bytes": 57466,
+   "var": "new-8"
+  },
+  {
+   "idx": 14,
+   "file": "public/media/seed/hero/pieces/new-9.webp",
+   "bytes": 170200,
+   "var": "new-9"
+  },
+  {
+   "idx": 15,
+   "file": "public/media/seed/hero/pieces/new-10.webp",
+   "bytes": 232936,
+   "var": "new-10"
+  },
+  {
+   "idx": 16,
+   "file": "public/media/seed/hero/pieces/new-11.webp",
+   "bytes": 128340,
+   "var": "new-11"
+  },
+  {
+   "idx": 17,
+   "file": "public/media/seed/hero/pieces/new-12.webp",
+   "bytes": 157532,
+   "var": "new-12"
+  },
+  {
+   "idx": 18,
+   "file": "public/media/seed/hero/pieces/new-13.webp",
+   "bytes": 131466,
+   "var": "new-13"
+  },
+  {
+   "idx": 19,
+   "file": "public/media/seed/hero/pieces/new-14.webp",
+   "bytes": 57774,
+   "var": "new-14"
+  },
+  {
+   "idx": 20,
+   "file": "public/media/seed/hero/pieces/new-15.webp",
+   "bytes": 272408,
+   "var": "new-15"
+  },
+  {
+   "idx": 21,
+   "file": "public/media/seed/hero/pieces/new-16.webp",
+   "bytes": 62032,
+   "var": "new-16"
+  },
+  {
+   "idx": 22,
+   "file": "public/media/seed/hero/pieces/new-17.webp",
+   "bytes": 43928,
+   "var": "new-17"
+  },
+  {
+   "idx": 23,
+   "file": "public/media/seed/hero/pieces/new-18.webp",
+   "bytes": 167620,
+   "var": "new-18"
+  },
+  {
+   "idx": 24,
+   "file": "public/media/seed/hero/pieces/new-19.webp",
+   "bytes": 51118,
+   "var": "new-19"
+  },
+  {
+   "idx": 25,
+   "file": "public/media/seed/hero/pieces/new-20.webp",
+   "bytes": 247014,
+   "var": "new-20"
+  },
+  {
+   "idx": 26,
+   "file": "public/media/seed/hero/pieces/new-21.webp",
+   "bytes": 151536,
+   "var": "new-21"
+  },
+  {
+   "idx": 27,
+   "file": "public/media/seed/hero/pieces/new-22.webp",
+   "bytes": 353040,
+   "var": "new-22"
+  },
+  {
+   "idx": 28,
+   "file": "public/media/seed/hero/pieces/new-23.webp",
+   "bytes": 274878,
+   "var": "new-23"
+  },
+  {
+   "idx": 29,
+   "file": "public/media/seed/hero/pieces/new-24.webp",
+   "bytes": 139568,
+   "var": "new-24"
+  },
+  {
+   "idx": 30,
+   "file": "public/media/seed/hero/pieces/new-25.webp",
+   "bytes": 316920,
+   "var": "new-25"
+  },
+  {
+   "idx": 31,
+   "file": "public/media/seed/hero/pieces/new-26.webp",
+   "bytes": 118204,
+   "var": "new-26"
+  },
+  {
+   "idx": 32,
+   "file": "public/media/seed/hero/pieces/new-27.webp",
+   "bytes": 417490,
+   "var": "new-27"
+  },
+  {
+   "idx": 33,
+   "file": "public/media/seed/hero/pieces/new-28.webp",
+   "bytes": 210068,
+   "var": "new-28"
+  },
+  {
+   "idx": 34,
+   "file": "public/media/seed/hero/pieces/new-29.webp",
+   "bytes": 121240,
+   "var": "new-29"
+  },
+  {
+   "idx": 35,
+   "file": "public/media/seed/hero/pieces/new-30.webp",
+   "bytes": 90266,
+   "var": "new-30"
+  },
+  {
+   "idx": 36,
+   "file": "public/media/seed/hero/pieces/new-31.webp",
+   "bytes": 139642,
+   "var": "new-31"
+  },
+  {
+   "idx": 37,
+   "file": "public/media/seed/hero/pieces/new-32.webp",
+   "bytes": 85834,
+   "var": "new-32"
+  },
+  {
+   "idx": 38,
+   "file": "public/media/seed/hero/pieces/new-33.webp",
+   "bytes": 253988,
+   "var": "new-33"
+  },
+  {
+   "idx": 39,
+   "file": "public/media/seed/hero/pieces/new-34.webp",
+   "bytes": 363352,
+   "var": "new-34"
+  },
+  {
+   "idx": 40,
+   "file": "public/media/seed/hero/pieces/new-35.webp",
+   "bytes": 385434,
+   "var": "new-35"
+  },
+  {
+   "idx": 41,
+   "file": "public/media/seed/hero/pieces/new-36.webp",
+   "bytes": 518720,
+   "var": "new-36"
+  },
+  {
+   "idx": 42,
+   "file": "public/media/seed/hero/pieces/new-37.webp",
+   "bytes": 222872,
+   "var": "new-37"
+  },
+  {
+   "idx": 43,
+   "file": "public/media/seed/hero/pieces/new-38.webp",
+   "bytes": 144398,
+   "var": "new-38"
+  },
+  {
+   "idx": 44,
+   "file": "public/media/seed/hero/pieces/new-39.webp",
+   "bytes": 335716,
+   "var": "new-39"
+  },
+  {
+   "idx": 45,
+   "file": "public/media/seed/hero/pieces/new-40.webp",
+   "bytes": 243432,
+   "var": "new-40"
+  },
+  {
+   "idx": 46,
+   "file": "public/media/seed/hero/pieces/new-41.webp",
+   "bytes": 339416,
+   "var": "new-41"
+  },
+  {
+   "idx": 47,
+   "file": "public/media/seed/hero/pieces/new-42.webp",
+   "bytes": 271096,
+   "var": "new-42"
+  },
+  {
+   "idx": 48,
+   "file": "public/media/seed/hero/pieces/new-43.webp",
+   "bytes": 550196,
+   "var": "new-43"
+  },
+  {
+   "idx": 49,
+   "file": "public/media/seed/hero/pieces/new-44.webp",
+   "bytes": 124432,
+   "var": "new-44"
+  },
+  {
+   "idx": 50,
+   "file": "public/media/seed/hero/pieces/new-45.webp",
+   "bytes": 157492,
+   "var": "new-45"
+  },
+  {
+   "idx": 51,
+   "file": "public/media/seed/hero/pieces/new-46.webp",
+   "bytes": 254774,
+   "var": "new-46"
+  },
+  {
+   "idx": 52,
+   "file": "public/media/seed/hero/pieces/new-47.webp",
+   "bytes": 158546,
+   "var": "new-47"
+  },
+  {
+   "idx": 53,
+   "file": "public/media/seed/hero/pieces/new-48.webp",
+   "bytes": 251470,
+   "var": "new-48"
+  },
+  {
+   "idx": 54,
+   "file": "public/media/seed/hero/pieces/new-49.webp",
+   "bytes": 235790,
+   "var": "new-49"
+  },
+  {
+   "idx": 55,
+   "file": "public/media/seed/hero/pieces/new-50.webp",
+   "bytes": 92056,
+   "var": "new-50"
+  },
+  {
+   "idx": 56,
+   "file": "public/media/seed/hero/pieces/new-51.webp",
+   "bytes": 123164,
+   "var": "new-51"
+  },
+  {
+   "idx": 57,
+   "file": "public/media/seed/hero/pieces/new-52.webp",
+   "bytes": 188014,
+   "var": "new-52"
+  },
+  {
+   "idx": 58,
+   "file": "public/media/seed/hero/pieces/new-53.webp",
+   "bytes": 305556,
+   "var": "new-53"
+  },
+  {
+   "idx": 59,
+   "file": "public/media/seed/hero/pieces/new-54.webp",
+   "bytes": 156424,
+   "var": "new-54"
+  },
+  {
+   "idx": 60,
+   "file": "public/media/seed/hero/pieces/new-55.webp",
+   "bytes": 82310,
+   "var": "new-55"
+  },
+  {
+   "idx": 61,
+   "file": "public/media/seed/hero/pieces/new-56.webp",
+   "bytes": 150790,
+   "var": "new-56"
+  },
+  {
+   "idx": 62,
+   "file": "public/media/seed/hero/pieces/new-57.webp",
+   "bytes": 195408,
+   "var": "new-57"
+  },
+  {
+   "idx": 63,
+   "file": "public/media/seed/hero/pieces/new-58.webp",
+   "bytes": 186056,
+   "var": "new-58"
+  },
+  {
+   "idx": 64,
+   "file": "public/media/seed/hero/pieces/new-59.webp",
+   "bytes": 192218,
+   "var": "new-59"
+  },
+  {
+   "idx": 65,
+   "file": "public/media/seed/hero/pieces/new-60.webp",
+   "bytes": 138508,
+   "var": "new-60"
+  },
+  {
+   "idx": 66,
+   "file": "public/media/seed/hero/pieces/new-61.webp",
+   "bytes": 117288,
+   "var": "new-61"
+  },
+  {
+   "idx": 67,
+   "file": "public/media/seed/hero/pieces/new-63.webp",
+   "bytes": 51770,
+   "var": "new-63"
+  },
+  {
+   "idx": 68,
+   "file": "public/media/seed/hero/pieces/new-64.webp",
+   "bytes": 323576,
+   "var": "new-64"
+  },
+  {
+   "idx": 69,
+   "file": "public/media/seed/hero/pieces/new-65.webp",
+   "bytes": 109512,
+   "var": "new-65"
+  },
+  {
+   "idx": 70,
+   "file": "public/media/seed/hero/pieces/new-66.webp",
+   "bytes": 521446,
+   "var": "new-66"
+  },
+  {
+   "idx": 71,
+   "file": "public/media/seed/hero/pieces/new-67.webp",
+   "bytes": 501984,
+   "var": "new-67"
+  },
+  {
+   "idx": 72,
+   "file": "public/media/seed/hero/pieces/new-68.webp",
+   "bytes": 96120,
+   "var": "new-68"
+  },
+  {
+   "idx": 73,
+   "file": "public/media/seed/hero/pieces/new-69.webp",
+   "bytes": 119904,
+   "var": "new-69"
+  },
+  {
+   "idx": 74,
+   "file": "public/media/seed/hero/pieces/new-70.webp",
+   "bytes": 206964,
+   "var": "new-70"
+  },
+  {
+   "idx": 75,
+   "file": "public/media/seed/hero/pieces/new-71.webp",
+   "bytes": 147974,
+   "var": "new-71"
+  },
+  {
+   "idx": 76,
+   "file": "public/media/seed/hero/pieces/new-72.webp",
+   "bytes": 146688,
+   "var": "new-72"
+  },
+  {
+   "idx": 77,
+   "file": "public/media/seed/hero/pieces/new-73.webp",
+   "bytes": 204670,
+   "var": "new-73"
+  },
+  {
+   "idx": 78,
+   "file": "public/media/seed/hero/pieces/new-74.webp",
+   "bytes": 139326,
+   "var": "new-74"
+  },
+  {
+   "idx": 79,
+   "file": "public/media/seed/hero/pieces/new-75.webp",
+   "bytes": 429394,
+   "var": "new-75"
+  },
+  {
+   "idx": 80,
+   "file": "public/media/seed/hero/pieces/new-76.webp",
+   "bytes": 534392,
+   "var": "new-76"
+  },
+  {
+   "idx": 81,
+   "file": "public/media/seed/hero/pieces/new-77.webp",
+   "bytes": 75934,
+   "var": "new-77"
+  },
+  {
+   "idx": 82,
+   "file": "public/media/seed/hero/pieces/new-78.webp",
+   "bytes": 1110530,
+   "var": "new-78"
+  },
+  {
+   "idx": 83,
+   "file": "public/media/seed/hero/pieces/new-79.webp",
+   "bytes": 54068,
+   "var": "new-79"
+  },
+  {
+   "idx": 84,
+   "file": "public/media/seed/hero/pieces/new-80.webp",
+   "bytes": 54810,
+   "var": "new-80"
+  },
+  {
+   "idx": 85,
+   "file": "public/media/seed/hero/pieces/new-81.webp",
+   "bytes": 181398,
+   "var": "new-81"
+  },
+  {
+   "idx": 86,
+   "file": "public/media/seed/hero/pieces/new-82.webp",
+   "bytes": 246222,
+   "var": "new-82"
+  },
+  {
+   "idx": 87,
+   "file": "public/media/seed/hero/pieces/new-83.webp",
+   "bytes": 220922,
+   "var": "new-83"
+  },
+  {
+   "idx": 88,
+   "file": "public/media/seed/hero/pieces/new-84.webp",
+   "bytes": 102022,
+   "var": "new-84"
+  },
+  {
+   "idx": 89,
+   "file": "public/media/seed/hero/pieces/new-85.webp",
+   "bytes": 138002,
+   "var": "new-85"
+  },
+  {
+   "idx": 90,
+   "file": "public/media/seed/hero/pieces/new-86.webp",
+   "bytes": 408454,
+   "var": "new-86"
+  },
+  {
+   "idx": 91,
+   "file": "public/media/seed/hero/pieces/new-87.webp",
+   "bytes": 76888,
+   "var": "new-87"
+  },
+  {
+   "idx": 92,
+   "file": "public/media/seed/hero/pieces/new-88.webp",
+   "bytes": 316260,
+   "var": "new-88"
+  },
+  {
+   "idx": 93,
+   "file": "public/media/seed/hero/pieces/new-89.webp",
+   "bytes": 336204,
+   "var": "new-89"
+  },
+  {
+   "idx": 94,
+   "file": "public/media/seed/hero/pieces/new-90.webp",
+   "bytes": 285366,
+   "var": "new-90"
+  },
+  {
+   "idx": 95,
+   "file": "public/media/seed/hero/pieces/new-91.webp",
+   "bytes": 93026,
+   "var": "new-91"
+  },
+  {
+   "idx": 96,
+   "file": "public/media/seed/hero/pieces/new-92.webp",
+   "bytes": 394640,
+   "var": "new-92"
+  },
+  {
+   "idx": 97,
+   "file": "public/media/seed/hero/pieces/new-93.webp",
+   "bytes": 253876,
+   "var": "new-93"
+  },
+  {
+   "idx": 98,
+   "file": "public/media/seed/hero/pieces/new-94.webp",
+   "bytes": 113330,
+   "var": "new-94"
+  },
+  {
+   "idx": 99,
+   "file": "public/media/seed/hero/pieces/new-95.webp",
+   "bytes": 219946,
+   "var": "new-95"
+  },
+  {
+   "idx": 100,
+   "file": "public/media/seed/hero/pieces/new-96.webp",
+   "bytes": 191282,
+   "var": "new-96"
+  },
+  {
+   "idx": 101,
+   "file": "public/media/seed/hero/pieces/new-97.webp",
+   "bytes": 127144,
+   "var": "new-97"
+  },
+  {
+   "idx": 102,
+   "file": "public/media/seed/hero/pieces/new-98.webp",
+   "bytes": 212654,
+   "var": "new-98"
+  },
+  {
+   "idx": 103,
+   "file": "public/media/seed/hero/pieces/new-99.webp",
+   "bytes": 183072,
+   "var": "new-99"
+  },
+  {
+   "idx": 104,
+   "file": "public/media/seed/hero/pieces/new-100.webp",
+   "bytes": 385872,
+   "var": "new-100"
+  },
+  {
+   "idx": 105,
+   "file": "public/media/seed/hero/pieces/new-101.webp",
+   "bytes": 32150,
+   "var": "new-101"
+  },
+  {
+   "idx": 106,
+   "file": "public/media/seed/hero/pieces/new-102.webp",
+   "bytes": 154420,
+   "var": "new-102"
+  },
+  {
+   "idx": 107,
+   "file": "public/media/seed/hero/pieces/new-103.webp",
+   "bytes": 175034,
+   "var": "new-103"
+  },
+  {
+   "idx": 108,
+   "file": "public/media/seed/hero/pieces/new-104.webp",
+   "bytes": 83780,
+   "var": "new-104"
+  },
+  {
+   "idx": 109,
+   "file": "public/media/seed/hero/pieces/new-105.webp",
+   "bytes": 250102,
+   "var": "new-105"
+  },
+  {
+   "idx": 110,
+   "file": "public/media/seed/hero/pieces/new-106.webp",
+   "bytes": 284840,
+   "var": "new-106"
+  },
+  {
+   "idx": 111,
+   "file": "public/media/seed/hero/pieces/new-107.webp",
+   "bytes": 78342,
+   "var": "new-107"
+  },
+  {
+   "idx": 112,
+   "file": "public/media/seed/hero/pieces/new-108.webp",
+   "bytes": 66842,
+   "var": "new-108"
+  },
+  {
+   "idx": 113,
+   "file": "public/media/seed/hero/pieces/new-109.webp",
+   "bytes": 309286,
+   "var": "new-109"
+  },
+  {
+   "idx": 114,
+   "file": "public/media/seed/hero/pieces/new-110.webp",
+   "bytes": 78246,
+   "var": "new-110"
+  },
+  {
+   "idx": 115,
+   "file": "public/media/seed/hero/pieces/new-111.webp",
+   "bytes": 148182,
+   "var": "new-111"
+  },
+  {
+   "idx": 116,
+   "file": "public/media/seed/hero/pieces/new-112.webp",
+   "bytes": 116172,
+   "var": "new-112"
+  },
+  {
+   "idx": 117,
+   "file": "public/media/seed/hero/pieces/new-113.webp",
+   "bytes": 546238,
+   "var": "new-113"
+  },
+  {
+   "idx": 118,
+   "file": "public/media/seed/hero/pieces/new-114.webp",
+   "bytes": 48982,
+   "var": "new-114"
+  },
+  {
+   "idx": 119,
+   "file": "public/media/seed/hero/pieces/new-115.webp",
+   "bytes": 242664,
+   "var": "new-115"
+  },
+  {
+   "idx": 120,
+   "file": "public/media/seed/hero/pieces/new-118.webp",
+   "bytes": 298012,
+   "var": "new-118"
+  },
+  {
+   "idx": 121,
+   "file": "public/media/seed/hero/pieces/new-121.webp",
+   "bytes": 415688,
+   "var": "new-121"
+  },
+  {
+   "idx": 122,
+   "file": "public/media/seed/hero/pieces/new-126.webp",
+   "bytes": 146532,
+   "var": "new-126"
+  },
+  {
+   "idx": 123,
+   "file": "public/media/seed/hero/pieces/new-132.jpg",
+   "bytes": 286164,
+   "var": "new-132"
+  },
+  {
+   "idx": 124,
+   "file": "public/media/seed/hero/pieces/new-133.jpg",
+   "bytes": 249502,
+   "var": "new-133"
+  },
+  {
+   "idx": 125,
+   "file": "public/media/seed/hero/pieces/new-134.jpg",
+   "bytes": 118964,
+   "var": "new-134"
+  },
+  {
+   "idx": 126,
+   "file": "public/media/seed/hero/pieces/new-135.jpg",
+   "bytes": 113347,
+   "var": "new-135"
+  },
+  {
+   "idx": 127,
+   "file": "public/media/seed/hero/pieces/new-136.jpg",
+   "bytes": 309497,
+   "var": "new-136"
+  },
+  {
+   "idx": 128,
+   "file": "public/media/seed/hero/pieces/new-137.jpg",
+   "bytes": 214755,
+   "var": "new-137"
+  },
+  {
+   "idx": 129,
+   "file": "public/media/seed/hero/pieces/new-138.jpg",
+   "bytes": 130393,
+   "var": "new-138"
+  },
+  {
+   "idx": 130,
+   "file": "public/media/seed/hero/pieces/new-139.jpg",
+   "bytes": 385961,
+   "var": "new-139"
+  },
+  {
+   "idx": 131,
+   "file": "public/media/seed/hero/pieces/new-140.jpg",
+   "bytes": 194688,
+   "var": "new-140"
+  },
+  {
+   "idx": 132,
+   "file": "public/media/seed/hero/pieces/new-141.jpg",
+   "bytes": 151816,
+   "var": "new-141"
+  },
+  {
+   "idx": 133,
+   "file": "public/media/seed/hero/pieces/new-142.jpg",
+   "bytes": 511771,
+   "var": "new-142"
+  },
+  {
+   "idx": 134,
+   "file": "public/media/seed/hero/pieces/new-143.jpg",
+   "bytes": 387619,
+   "var": "new-143"
+  },
+  {
+   "idx": 135,
+   "file": "public/media/seed/hero/pieces/new-144.jpg",
+   "bytes": 296238,
+   "var": "new-144"
+  },
+  {
+   "idx": 136,
+   "file": "public/media/seed/hero/pieces/new-145.jpg",
+   "bytes": 271596,
+   "var": "new-145"
+  },
+  {
+   "idx": 137,
+   "file": "public/media/seed/hero/pieces/new-146.jpg",
+   "bytes": 199059,
+   "var": "new-146"
+  },
+  {
+   "idx": 138,
+   "file": "public/media/seed/hero/pieces/new-147.jpg",
+   "bytes": 125085,
+   "var": "new-147"
+  },
+  {
+   "idx": 139,
+   "file": "public/media/seed/hero/pieces/new-148.jpg",
+   "bytes": 225570,
+   "var": "new-148"
+  },
+  {
+   "idx": 140,
+   "file": "public/media/seed/hero/pieces/new-149.jpg",
+   "bytes": 388584,
+   "var": "new-149"
+  },
+  {
+   "idx": 141,
+   "file": "public/media/seed/hero/pieces/new-150.jpg",
+   "bytes": 497276,
+   "var": "new-150"
+  },
+  {
+   "idx": 142,
+   "file": "public/media/seed/hero/pieces/new-151.jpg",
+   "bytes": 300503,
+   "var": "new-151"
+  },
+  {
+   "idx": 143,
+   "file": "public/media/seed/hero/pieces/new-152.jpg",
+   "bytes": 349387,
+   "var": "new-152"
+  },
+  {
+   "idx": 144,
+   "file": "public/media/seed/hero/pieces/new-153.jpg",
+   "bytes": 171196,
+   "var": "new-153"
+  },
+  {
+   "idx": 145,
+   "file": "public/media/seed/hero/pieces/new-154.jpg",
+   "bytes": 252829,
+   "var": "new-154"
+  },
+  {
+   "idx": 146,
+   "file": "public/media/seed/hero/heritage/tea.webp",
+   "bytes": 110392,
+   "var": "heritage-tea"
+  },
+  {
+   "idx": 147,
+   "file": "public/media/seed/hero/heritage/bird.webp",
+   "bytes": 712114,
+   "var": "heritage-bird"
+  },
+  {
+   "idx": 148,
+   "file": "public/media/seed/hero/heritage/rumi.webp",
+   "bytes": 269106,
+   "var": "heritage-rumi"
+  },
+  {
+   "idx": 149,
+   "file": "public/media/seed/hero/heritage/map.webp",
+   "bytes": 158774,
+   "var": "heritage-map"
+  },
+  {
+   "idx": 150,
+   "file": "public/media/seed/brand/logo.webp",
+   "bytes": 13482,
+   "var": null
+  },
+  {
+   "idx": 152,
+   "file": "public/media/seed/story/plate-1.webp",
+   "bytes": 201560,
+   "var": null
+  },
+  {
+   "idx": 154,
+   "file": "public/media/seed/story/plate-2.webp",
+   "bytes": 182124,
+   "var": null
+  },
+  {
+   "idx": 156,
+   "file": "public/media/seed/story/plate-3.webp",
+   "bytes": 186266,
+   "var": null
+  },
+  {
+   "idx": 157,
+   "file": "public/media/seed/film/poster.webp",
+   "bytes": 12152,
+   "var": null
+  },
+  {
+   "idx": 158,
+   "file": "public/media/seed/process/step-1.webp",
+   "bytes": 168628,
+   "var": null
+  },
+  {
+   "idx": 159,
+   "file": "public/media/seed/process/step-2.webp",
+   "bytes": 227806,
+   "var": null
+  },
+  {
+   "idx": 160,
+   "file": "public/media/seed/process/step-3.webp",
+   "bytes": 181886,
+   "var": null
+  },
+  {
+   "idx": 161,
+   "file": "public/media/seed/process/step-4.webp",
+   "bytes": 191710,
+   "var": null
+  },
+  {
+   "idx": 162,
+   "file": "public/media/seed/process/step-5.webp",
+   "bytes": 198594,
+   "var": null
+  },
+  {
+   "idx": 163,
+   "file": "public/media/seed/process/step-6.webp",
+   "bytes": 241858,
+   "var": null
+  },
+  {
+   "idx": 164,
+   "file": "public/media/seed/services/hero.webp",
+   "bytes": 86748,
+   "var": null
+  },
+  {
+   "idx": 165,
+   "file": "public/media/seed/services/service-1.webp",
+   "bytes": 48000,
+   "var": null
+  },
+  {
+   "idx": 166,
+   "file": "public/media/seed/services/service-2.webp",
+   "bytes": 39088,
+   "var": null
+  },
+  {
+   "idx": 167,
+   "file": "public/media/seed/services/service-3.webp",
+   "bytes": 38748,
+   "var": null
+  },
+  {
+   "idx": 168,
+   "file": "public/media/seed/services/service-4.webp",
+   "bytes": 47188,
+   "var": null
+  },
+  {
+   "idx": 169,
+   "file": "public/media/seed/services/service-5.webp",
+   "bytes": 54524,
+   "var": null
+  },
+  {
+   "idx": 170,
+   "file": "public/media/seed/services/service-6.webp",
+   "bytes": 57408,
+   "var": null
+  },
+  {
+   "idx": "film",
+   "file": "public/media/film/brand-film.mp4",
+   "bytes": 25500198
+  }
+ ],
+ "knowledge": {
+  "topics": 22,
+  "terms": 557,
+  "labelVariants": {
+   "reading": [
+    "مفاهیم مرتبط با این پژوهش|Concepts covered in this research"
+   ],
+   "refs": [
+    "منابع مطالعه|Further reading"
+   ],
+   "draftFa": [
+    "تعریف تخصصی"
+   ],
+   "draftEn": [
+    "Technical definition"
+   ]
+  },
+  "danglingLinks": []
+ },
+ "warnings": []
+}

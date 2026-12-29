@@ -1,0 +1,24 @@
+# BARANG B2B
+
+# local secrets
+.env
+
+# the 90 MB source prototype is kept out of git on purpose (see README)
+UI/*.html
+
+# dependencies of the extraction tools
+tools/node_modules/
+
+# runtime files
+storage/cache/*
+!storage/cache/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+public/media/uploads/*
+!public/media/uploads/.gitkeep
+storage/installed.lock
+storage/export/
+
+# runtime files
+storage/secret.key
+storage/schema.v*

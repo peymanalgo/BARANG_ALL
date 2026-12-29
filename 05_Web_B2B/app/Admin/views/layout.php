@@ -1,0 +1,110 @@
+<?php
+/** Control-panel shell. @var string $content @var string $title @var string $nav @var array|null $user @var callable $can */
+use App\Core\Database;
+
+$logo = '/media/seed/brand/logo.webp';
+try {
+    $v = Database::value("SELECT value FROM settings WHERE `grp` = 'header' AND `name` = 'logo'");
+    $v = $v ? json_decode((string) $v, true) : null;
+    if (is_string($v) && $v !== '') {
+        $logo = $v;
+    }
+} catch (\Throwable $e) {
+}
+$siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+$newSubs = $can('submission.view') ? (int) Database::value("SELECT COUNT(*) FROM form_submissions WHERE status = 'new'") : 0;
+$initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
+?>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="csrf-token" content="<?= h(\App\Core\Csrf::token()) ?>">
+<title><?= e($title) ?> — کنترل پنل برنگ</title>
+<link rel="icon" href="/media/seed/brand/favicon-32.png">
+<link rel="stylesheet" href="<?= admin_asset('admin.css') ?>">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="<?= admin_url() ?>">
+    <img src="<?= h(media_url($logo)) ?>" alt="">
+    <span><strong>کنترل پنل برنگ</strong><small>مدیریت محتوا و سامانه</small></span>
+  </a>
+  <nav class="nav" aria-label="منوی کنترل پنل">
+    <?php
+    $groups = [];
+    $cur = -1;
+    foreach (admin_nav() as $item) {
+        if (isset($item['header'])) {
+            $groups[] = ['title' => $item['header'], 'items' => []];
+            $cur = count($groups) - 1;
+            continue;
+        }
+        if (!$can($item['perm'])) {
+            continue;
+        }
+        if ($cur < 0) {
+            $groups[] = ['title' => '', 'items' => []];
+            $cur = 0;
+        }
+        $groups[$cur]['items'][] = $item;
+    }
+    ?>
+    <?php foreach ($groups as $g): if (!$g['items']) { continue; } ?>
+      <?php if ($g['title'] !== ''): ?><h6><?= e($g['title']) ?></h6><?php endif; ?>
+      <?php foreach ($g['items'] as $item): ?>
+        <a href="<?= h($item['url']) ?>"<?= admin_is_active($item['key']) ? ' class="active"' : '' ?>><?= admin_icon($item['icon']) ?><span><?= e($item['label']) ?></span><?php if ($item['key'] === 'submissions' && $newSubs > 0): ?><span class="count"><?= fa_num($newSubs) ?></span><?php endif; ?></a>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
+  </nav>
+  <div class="side-foot">
+    <a href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external') ?> مشاهده سایت</a>
+  </div>
+</aside>
+<div class="backdrop"></div>
+<div class="main">
+  <header class="topbar">
+    <button class="burger" type="button" aria-label="منو"><?= admin_icon('menu') ?></button>
+    <div class="crumb"><a href="<?= admin_url() ?>">کنترل پنل</a> <span>›</span> <strong><?= e($title) ?></strong></div>
+    <div class="actions">
+      <a class="btn btn-light btn-sm" href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external', 15) ?> <span class="hide-sm">مشاهده سایت</span></a>
+      <div class="usermenu">
+        <button type="button" aria-haspopup="true"><span class="avatar"><?= $user && !empty($user['avatar']) ? '<img src="' . h(media_url($user['avatar'])) . '" alt="">' : e($initial) ?></span><span class="hide-sm"><?= e($user['name'] ?? '') ?><small class="muted" style="display:block;font-size:11px"><?= e($user['role_name'] ?? '') ?></small></span> <?= admin_icon('chevron-down', 14) ?></button>
+        <div class="dropdown">
+          <a href="<?= admin_url('profile') ?>"><?= admin_icon('user', 15) ?> پروفایل من</a>
+          <hr>
+          <a class="danger" href="<?= admin_url('logout') ?>"><?= admin_icon('logout', 15) ?> خروج از حساب</a>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="content">
+    <?= $content ?>
+  </main>
+</div>
+</div>
+<?php if ($can('media.view')): ?>
+<div class="modal" id="media-picker" role="dialog" aria-modal="true" aria-labelledby="media-picker-title">
+  <div class="modal-bg"></div>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="media-picker-title" data-picker-title>انتخاب تصویر</h3>
+      <div class="media-bar" style="margin:0">
+        <input class="input" type="search" placeholder="جستجو در نام فایل…" data-picker-q>
+        <?php if ($can('media.edit')): ?><label class="btn btn-light btn-sm" style="margin:0"><?= admin_icon('upload', 15) ?> آپلود فایل جدید<input type="file" multiple accept="image/*,video/*,.pdf,.zip" data-picker-upload hidden></label><?php endif; ?>
+        <button type="button" class="btn btn-ghost btn-sm" data-picker-close aria-label="بستن"><?= admin_icon('x') ?></button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="media-grid" data-picker-grid></div>
+      <div class="center mt" data-picker-pager></div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+<script src="<?= admin_asset('admin.js') ?>"></script>
+</body>
+</html>

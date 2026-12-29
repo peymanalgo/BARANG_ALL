@@ -1,0 +1,210 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Install;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Log;
+
+/** Creates tables, default roles and the first administrator. Safe to run repeatedly. */
+final class Installer
+{
+    /** Bump whenever database/schema.sql or permissions() changes; installed copies are upgraded automatically. */
+    public const SCHEMA_VERSION = 2;
+
+    public static function lockFile(): string
+    {
+        return STORAGE_PATH . '/installed.lock';
+    }
+
+    public static function isInstalled(): bool
+    {
+        if (!is_file(self::lockFile())) {
+            return false;
+        }
+        try {
+            return (bool) Database::value("SELECT value FROM settings WHERE `grp` = 'site' AND `name` = 'installed'");
+        } catch (\PDOException) {
+            return false;
+        }
+    }
+
+    private static function schemaMarker(): string
+    {
+        return STORAGE_PATH . '/schema.v' . self::SCHEMA_VERSION;
+    }
+
+    /**
+     * Upgrade an installed copy after new code was uploaded: tables added since the last run are created
+     * (CREATE TABLE IF NOT EXISTS) and new permissions are granted to the system roles. A marker file in
+     * storage/ keeps this to a single is_file() call per request.
+     */
+    public static function ensureSchema(): void
+    {
+        if (is_file(self::schemaMarker()) || !is_file(self::lockFile())) {
+            return;
+        }
+        try {
+            self::createSchema();
+            self::syncPermissions();
+            file_put_contents(self::schemaMarker(), date('c'));
+        } catch (\Throwable $e) {
+            Log::error('schema upgrade failed: ' . $e->getMessage());
+        }
+    }
+
+    /** Insert permissions that do not exist yet and grant them to the system roles by the rules of seedRbac(). */
+    public static function syncPermissions(): void
+    {
+        $ids = array_column(Database::fetchAll('SELECT id, `key` FROM permissions'), 'id', 'key');
+        $sort = (int) Database::value('SELECT COALESCE(MAX(sort), 0) FROM permissions');
+        $fresh = [];
+        foreach (self::permissions() as $p) {
+            if (!isset($ids[$p['key']])) {
+                $ids[$p['key']] = Database::insert('permissions', $p + ['sort' => ++$sort]);
+                $fresh[] = $p['key'];
+            }
+        }
+        if (!$fresh) {
+            return;
+        }
+        $grant = static function (string $roleSlug, array $keys) use ($ids): void {
+            $roleId = Database::value('SELECT id FROM roles WHERE slug = ?', [$roleSlug]);
+            if (!$roleId) {
+                return;
+            }
+            foreach ($keys as $key) {
+                if (!Database::fetch('SELECT 1 FROM role_permissions WHERE role_id = ? AND permission_id = ?', [$roleId, $ids[$key]])) {
+                    Database::insert('role_permissions', ['role_id' => $roleId, 'permission_id' => $ids[$key]]);
+                }
+            }
+        };
+        $grant('superadmin', $fresh);
+        $grant('admin', array_values(array_filter($fresh, static fn (string $k): bool => !str_starts_with($k, 'role.'))));
+        $grant('viewer', array_values(array_filter($fresh, static fn (string $k): bool => str_ends_with($k, '.view'))));
+    }
+
+    /** @return array<string, array{ok: bool, message: string}> */
+    public static function requirements(): array
+    {
+        $out = [];
+        $out['php'] = ['ok' => version_compare(PHP_VERSION, '8.1.0', '>='), 'message' => 'PHP ' . PHP_VERSION . ' (حداقل ۸.۱)'];
+        foreach (['pdo_mysql' => 'PDO MySQL', 'mbstring' => 'mbstring', 'dom' => 'DOM', 'json' => 'JSON', 'fileinfo' => 'fileinfo', 'gd' => 'GD (برای تصاویر)'] as $ext => $label) {
+            $out['ext_' . $ext] = ['ok' => extension_loaded($ext), 'message' => 'افزونه ' . $label];
+        }
+        foreach ([STORAGE_PATH => 'پوشه storage', PUBLIC_PATH . '/media/uploads' => 'پوشه public/media/uploads'] as $dir => $label) {
+            $ok = is_dir($dir) ? is_writable($dir) : @mkdir($dir, 0775, true);
+            $out['dir_' . basename($dir)] = ['ok' => (bool) $ok, 'message' => $label . ' قابل نوشتن'];
+        }
+        return $out;
+    }
+
+    /** @param array{host?:string,port?:int|string,name?:string,user?:string,pass?:string} $db */
+    public static function install(array $db = [], array $admin = []): void
+    {
+        foreach (['php' => 'php', 'ext_pdo_mysql' => 'pdo_mysql', 'ext_mbstring' => 'mbstring', 'ext_dom' => 'dom', 'ext_json' => 'json', 'ext_fileinfo' => 'fileinfo'] as $key => $label) {
+            $r = self::requirements()[$key];
+            if (!$r['ok']) {
+                throw new \RuntimeException('نیازمندی برآورده نشده: ' . $r['message']);
+            }
+        }
+        if ($db) {
+            Config::set('db', array_merge(Config::get('db'), $db));
+        }
+        self::createSchema();
+        self::seedRbac();
+        Seeder::run();
+        if ((int) Database::value('SELECT COUNT(*) FROM users') === 0) {
+            $role = Database::fetch("SELECT id FROM roles WHERE is_super = 1 ORDER BY id LIMIT 1");
+            $admin += Config::get('admin');
+            Database::insert('users', [
+                'name' => $admin['name'], 'username' => $admin['username'], 'email' => $admin['email'],
+                'password' => password_hash($admin['password'], PASSWORD_DEFAULT), 'role_id' => $role['id'], 'status' => 'active', 'created_at' => now(),
+            ]);
+        }
+        if (!is_dir(STORAGE_PATH)) {
+            @mkdir(STORAGE_PATH, 0775, true);
+        }
+        file_put_contents(self::lockFile(), json_encode(['installed_at' => now(), 'version' => APP_VERSION, 'php' => PHP_VERSION], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        file_put_contents(self::schemaMarker(), date('c'));
+        Log::info('Installation finished');
+    }
+
+    public static function createSchema(): void
+    {
+        $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/database/schema.sql');
+        $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+        $pdo = Database::pdo();
+        foreach (preg_split('/;\s*\n/', $sql) ?: [] as $stmt) {
+            $stmt = trim((string) $stmt);
+            if ($stmt === '' || str_starts_with($stmt, 'SET ')) {
+                continue;
+            }
+            $pdo->exec($stmt);
+        }
+    }
+
+    public static function permissions(): array
+    {
+        $list = [];
+        $add = static function (string $group, string $key, string $label, bool $editable = true) use (&$list): void {
+            $list[] = ['key' => $key . '.view', 'grp' => $group, 'label' => 'مشاهده «' . $label . '»'];
+            if ($editable) {
+                $list[] = ['key' => $key . '.edit', 'grp' => $group, 'label' => 'مدیریت «' . $label . '»'];
+            }
+        };
+        $add('داشبورد', 'dashboard', 'داشبورد', false);
+        $add('تنظیمات', 'settings', 'تنظیمات سایت');
+        $add('تنظیمات', 'sections', 'ترتیب و نمایش فصل‌ها');
+        $add('هدر و منوها', 'header', 'هدر و لوگو');
+        $add('هدر و منوها', 'menu', 'منوها');
+        foreach (['hero' => 'هیرو و کلاژ', 'story' => 'داستان ما', 'film' => 'فیلم برند', 'process' => 'معماری تولید', 'services' => 'خدمات و قابلیت‌ها', 'knowledge' => 'دانشنامه', 'partnership' => 'همکاری', 'contact' => 'تماس با ما', 'footer' => 'فوتر'] as $k => $label) {
+            $add('محتوای صفحه اصلی', $k, $label);
+        }
+        $add('صفحات', 'page', 'صفحات');
+        $add('فرم‌ها و پیام‌ها', 'form', 'فرم‌ها');
+        $add('فرم‌ها و پیام‌ها', 'submission', 'پیام‌های دریافتی');
+        $add('رسانه‌ها', 'media', 'رسانه‌ها');
+        $add('ترجمه‌ها', 'translation', 'ترجمه‌های رابط');
+        $add('کاربران و دسترسی‌ها', 'user', 'کاربران');
+        $add('کاربران و دسترسی‌ها', 'role', 'نقش‌ها و دسترسی‌ها');
+        $add('کاربران و دسترسی‌ها', 'audit', 'گزارش فعالیت', false);
+        $add('سامانه', 'stats', 'آمار بازدید');
+        $add('سامانه', 'redirect', 'ریدایرکت‌ها');
+        $add('سامانه', 'system', 'نگهداشت سامانه');
+        return $list;
+    }
+
+    public static function seedRbac(): void
+    {
+        if ((int) Database::value('SELECT COUNT(*) FROM permissions') > 0) {
+            return;
+        }
+        Database::transaction(static function (): void {
+            $ids = [];
+            foreach (self::permissions() as $i => $p) {
+                $ids[$p['key']] = Database::insert('permissions', $p + ['sort' => $i]);
+            }
+            $all = array_values($ids);
+            $exceptRoles = array_values(array_diff($all, [$ids['role.view'], $ids['role.edit']]));
+            $contentKeys = ['dashboard.view', 'header.view', 'header.edit', 'menu.view', 'menu.edit', 'hero.view', 'hero.edit', 'story.view', 'story.edit', 'film.view', 'film.edit',
+                'process.view', 'process.edit', 'services.view', 'services.edit', 'knowledge.view', 'knowledge.edit', 'partnership.view', 'partnership.edit', 'contact.view', 'contact.edit',
+                'footer.view', 'footer.edit', 'page.view', 'page.edit', 'form.view', 'form.edit', 'submission.view', 'submission.edit', 'media.view', 'media.edit', 'translation.view', 'translation.edit'];
+            $content = array_map(static fn ($k) => $ids[$k], $contentKeys);
+            $viewer = array_values(array_map(static fn ($p) => $ids[$p['key']], array_filter(self::permissions(), static fn ($p) => str_ends_with($p['key'], '.view'))));
+            $roles = [
+                ['name' => 'مدیر کل سامانه', 'slug' => 'superadmin', 'description' => 'دسترسی کامل و غیرقابل محدودیت', 'is_super' => 1, 'perms' => $all],
+                ['name' => 'مدیر', 'slug' => 'admin', 'description' => 'همه بخش‌ها به‌جز مدیریت نقش‌ها', 'is_super' => 0, 'perms' => $exceptRoles],
+                ['name' => 'مدیر محتوا', 'slug' => 'content', 'description' => 'محتوای صفحه اصلی، صفحات، فرم‌ها و رسانه‌ها', 'is_super' => 0, 'perms' => $content],
+                ['name' => 'ناظر', 'slug' => 'viewer', 'description' => 'فقط مشاهده', 'is_super' => 0, 'perms' => $viewer],
+            ];
+            foreach ($roles as $r) {
+                $rid = Database::insert('roles', ['name' => $r['name'], 'slug' => $r['slug'], 'description' => $r['description'], 'is_super' => $r['is_super'], 'is_system' => 1]);
+                foreach (array_unique($r['perms']) as $pid) {
+                    Database::insert('role_permissions', ['role_id' => $rid, 'permission_id' => $pid]);
+                }
+            }
+        });
+    }
+}
