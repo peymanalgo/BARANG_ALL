@@ -5,11 +5,19 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
 $fieldsOld = array_key_exists('fields', $old) ? (array) $old['fields'] : null;
 $fields = $fieldsOld ?? ($fields ?: []);
 if (!$fields) {
-    $fields = [['name' => '', 'type' => 'text', 'label_fa' => '', 'label_en' => '', 'placeholder_fa' => '', 'placeholder_en' => '', 'required' => 1, 'wide' => 0, 'autocomplete' => '', 'options_text' => '']];
+    $fields = [['name' => '', 'type' => 'text', 'label' => '', 'placeholder' => '', 'required' => 1, 'wide' => 0, 'autocomplete' => '', 'options_text' => '']];
 }
 $f = ['readonly' => !$canEdit, 'form' => 'form-form'];
 $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $canEdit): void {
     $g = static fn (string $k): string => $i === '__i__' ? '' : (string) ($d[$k] ?? '');
+    // label/placeholder arrive as name[fa|en|es] (or as flat label_fa… columns when re-filled)
+    $lang = static function (string $base) use ($i, $d): array {
+        $out = [];
+        foreach (['fa', 'en', 'es'] as $l) {
+            $out[$l] = $i === '__i__' ? '' : (string) (is_array($d[$base] ?? null) ? ($d[$base][$l] ?? '') : ($d[$base . '_' . $l] ?? ''));
+        }
+        return $out;
+    };
     $fld = $f;
     unset($fld['form']); // inside the main <form>
     ?>
@@ -21,12 +29,10 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
         <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-4">
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][label_fa]', 'label' => 'برچسب (فارسی)', 'value' => $g('label_fa'), 'required' => true, 'two' => true]) ?>
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][label_en]', 'label' => 'برچسب (انگلیسی)', 'value' => $g('label_en'), 'dir' => 'ltr', 'two' => true]) ?>
+        <?= admin_field($fld + ['name' => 'fields[' . $i . '][label]', 'label' => 'برچسب', 'bi' => true, 'value' => $lang('label'), 'two' => true]) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][name]', 'label' => 'نام فیلد', 'value' => $g('name'), 'dir' => 'ltr', 'required' => true, 'hint' => 'حروف انگلیسی؛ در پیام‌های دریافتی با همین نام نمایش داده می‌شود.', 'attrs' => 'data-name-src']) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][type]', 'label' => 'نوع فیلد', 'type' => 'select', 'options' => $types, 'value' => $g('type') ?: 'text']) ?>
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][placeholder_fa]', 'label' => 'متن راهنما (فارسی)', 'value' => $g('placeholder_fa'), 'half' => true]) ?>
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][placeholder_en]', 'label' => 'متن راهنما (انگلیسی)', 'value' => $g('placeholder_en'), 'dir' => 'ltr', 'half' => true]) ?>
+        <?= admin_field($fld + ['name' => 'fields[' . $i . '][placeholder]', 'label' => 'متن راهنما', 'bi' => true, 'value' => $lang('placeholder'), 'two' => true]) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][autocomplete]', 'label' => 'پرکردن خودکار', 'type' => 'select', 'options' => $autocomplete, 'value' => $g('autocomplete')]) ?>
         <div class="field">
           <div class="field-label"><label>ویژگی‌ها</label></div>
@@ -35,7 +41,7 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
             <label><input type="checkbox" name="fields[<?= h((string) $i) ?>][wide]" value="1"<?= $g('wide') === '1' ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> تمام‌عرض (دو ستون)</label>
           </div>
         </div>
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][options]', 'label' => 'گزینه‌ها (فهرست انتخاب / چندگزینه‌ای)', 'type' => 'textarea', 'rows' => 3, 'value' => $g('options_text'), 'hint' => 'فقط برای انواع «فهرست انتخاب» و «چندگزینه‌ای». هر خط یک گزینه: مقدار|عنوان فارسی|عنوان انگلیسی — مثال DTF|خدمات چاپ DTF|DTF print services']) ?>
+        <?= admin_field($fld + ['name' => 'fields[' . $i . '][options]', 'label' => 'گزینه‌ها (فهرست انتخاب / چندگزینه‌ای)', 'type' => 'textarea', 'plain' => true, 'rows' => 3, 'value' => $g('options_text'), 'hint' => 'فقط برای انواع «فهرست انتخاب» و «چندگزینه‌ای». هر خط یک گزینه: مقدار|عنوان فارسی|عنوان انگلیسی|عنوان اسپانیایی — مثال DTF|خدمات چاپ DTF|DTF print services|Servicios de impresión DTF']) ?>
       </div>
     </fieldset>
     <?php
@@ -77,16 +83,11 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
           <?php else: ?>
             <div class="field"><div class="field-label"><label>کلید فرم</label><span class="badge badge-light ltr"><?= h($row['key']) ?></span></div><p class="hint">کلید فرم‌های موجود تغییر نمی‌کند.</p></div>
           <?php endif; ?>
-          <?= admin_field($f + ['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'value' => $v('title_fa'), 'required' => true, 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'value' => $v('title_en'), 'dir' => 'ltr', 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'button_fa', 'label' => 'متن دکمه ارسال (فارسی)', 'value' => $v('button_fa'), 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'button_en', 'label' => 'متن دکمه ارسال (انگلیسی)', 'value' => $v('button_en'), 'dir' => 'ltr', 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'success_fa', 'label' => 'پیام موفقیت (فارسی)', 'type' => 'textarea', 'rows' => 2, 'value' => $v('success_fa')]) ?>
-          <?= admin_field($f + ['name' => 'success_en', 'label' => 'پیام موفقیت (انگلیسی)', 'type' => 'textarea', 'rows' => 2, 'dir' => 'ltr', 'value' => $v('success_en')]) ?>
-          <?= admin_field($f + ['name' => 'error_fa', 'label' => 'پیام خطا (فارسی)', 'type' => 'textarea', 'rows' => 2, 'value' => $v('error_fa')]) ?>
-          <?= admin_field($f + ['name' => 'error_en', 'label' => 'پیام خطا (انگلیسی)', 'type' => 'textarea', 'rows' => 2, 'dir' => 'ltr', 'value' => $v('error_en')]) ?>
-          <?= admin_field($f + ['name' => 'note_fa', 'label' => 'یادداشت زیر فرم (فارسی)', 'value' => $v('note_fa')]) ?>
-          <?= admin_field($f + ['name' => 'note_en', 'label' => 'یادداشت زیر فرم (انگلیسی)', 'value' => $v('note_en'), 'dir' => 'ltr']) ?>
+          <?= admin_field($f + ['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')]]) ?>
+          <?= admin_field($f + ['name' => 'button', 'label' => 'متن دکمه ارسال', 'tri' => true, 'value' => ['fa' => $v('button_fa'), 'en' => $v('button_en'), 'es' => $v('button_es')]]) ?>
+          <?= admin_field($f + ['name' => 'success', 'label' => 'پیام موفقیت', 'type' => 'textarea', 'plain' => true, 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('success_fa'), 'en' => $v('success_en'), 'es' => $v('success_es')]]) ?>
+          <?= admin_field($f + ['name' => 'error', 'label' => 'پیام خطا', 'type' => 'textarea', 'plain' => true, 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('error_fa'), 'en' => $v('error_en'), 'es' => $v('error_es')]]) ?>
+          <?= admin_field($f + ['name' => 'note', 'label' => 'یادداشت زیر فرم', 'tri' => true, 'value' => ['fa' => $v('note_fa'), 'en' => $v('note_en'), 'es' => $v('note_es')]]) ?>
           <?= admin_field($f + ['name' => 'enabled', 'label' => 'فرم در سایت فعال باشد', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1']) ?>
         </div>
       </div>

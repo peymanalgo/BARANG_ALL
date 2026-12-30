@@ -128,14 +128,35 @@ final class Database
         return (bool) self::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?', [$c['name'], $c['prefix'] . $table]);
     }
 
+    /** Message of the last failed connection attempt (shown on the setup error page only while APP_DEBUG=true). */
+    public static string $lastError = '';
+
     public static function connected(): bool
     {
         try {
             self::value('SELECT 1');
             return true;
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
             self::$pdo = null;
+            self::$lastError = $e->getMessage();
+            Log::error('database connection failed: ' . self::$lastError);
             return false;
         }
+    }
+
+    /** Persian explanation of a PDO connection error, for the person setting up the hosting account. */
+    public static function explainError(string $message): string
+    {
+        $m = mb_strtolower($message);
+        return match (true) {
+            str_contains($m, 'could not find driver') => 'افزونه‌ی pdo_mysql برای این نسخه‌ی PHP فعال نیست. در دایرکت‌ادمین: Domain Setup → PHP Settings (یا Select PHP Version) → تیک pdo_mysql را بزنید.',
+            str_contains($m, '[1049]') => 'نام دیتابیس اشتباه است. در دایرکت‌ادمین نام دیتابیس پیشوند نام کاربری حساب را دارد (مثلاً b2brngir_db)؛ آن را در MySQL Management کپی کنید و در DB_NAME بگذارید.',
+            str_contains($m, '[1044]') => 'کاربر دیتابیس به این دیتابیس دسترسی ندارد. در MySQL Management مطمئن شوید همان کاربر روی همین دیتابیس با همه‌ی دسترسی‌ها (ALL) تعریف شده است.',
+            str_contains($m, '[1045]') => 'نام کاربری یا رمز دیتابیس اشتباه است. در MySQL Management نام کاربری را کپی کنید و رمز را Reset کنید؛ اگر رمز نویسه‌ی خاصی مثل " یا \' دارد، کل مقدار را در .env داخل "…" بگذارید.',
+            str_contains($m, '[2002]'), str_contains($m, 'connection refused') => 'سرور MySQL در DB_HOST پیدا نشد. DB_HOST=localhost بگذارید؛ اگر باز هم نشد 127.0.0.1 را امتحان کنید.',
+            str_contains($m, '[2005]'), str_contains($m, 'unknown mysql server host') => 'مقدار DB_HOST اشتباه است؛ localhost بگذارید.',
+            str_contains($m, '[1040]') => 'سرور MySQL بیش از حد شلوغ است؛ کمی بعد دوباره امتحان کنید.',
+            default => 'جزئیات خطا را در ادامه ببینید.',
+        };
     }
 }

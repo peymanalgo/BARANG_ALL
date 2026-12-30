@@ -18,10 +18,8 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
       <div class="card-body">
         <?= admin_form_open($row ? admin_url('hero/worlds/' . $row['id']) : admin_url('hero/worlds'), ['id' => 'world-form']) ?>
         <div class="form">
-          <?= admin_field(['name' => 'name_fa', 'label' => 'نام (فارسی)', 'value' => $v('name_fa'), 'required' => true, 'readonly' => !$canEdit, 'half' => true, 'hint' => 'نام زبانه در نوار انتخاب کلاژ (متن انگلیسی آن در حالت انگلیسی سایت نمایش داده می‌شود).']) ?>
-          <?= admin_field(['name' => 'name_en', 'label' => 'نام (انگلیسی)', 'value' => $v('name_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'aria_fa', 'label' => 'متن دسترس‌پذیری زبانه (فارسی)', 'value' => $v('aria_fa'), 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'aria_en', 'label' => 'متن دسترس‌پذیری زبانه (انگلیسی)', 'value' => $v('aria_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
+          <?= admin_field(['name' => 'name', 'label' => 'نام دنیا', 'tri' => true, 'value' => ['fa' => $v('name_fa'), 'en' => $v('name_en'), 'es' => $v('name_es')], 'readonly' => !$canEdit, 'hint' => 'نام زبانه در نوار انتخاب کلاژ؛ در هر زبان یک مورد نمایش داده می‌شود.']) ?>
+          <?= admin_field(['name' => 'aria', 'label' => 'متن دسترس‌پذیری زبانه', 'tri' => true, 'value' => ['fa' => $v('aria_fa'), 'en' => $v('aria_en'), 'es' => $v('aria_es')], 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'accent', 'label' => 'رنگ تاکید دنیا', 'type' => 'color', 'value' => $v('accent', '#0C286E'), 'readonly' => !$canEdit, 'half' => true, 'hint' => 'در نوار پیشرفت و حاشیه‌های کلاژ استفاده می‌شود.']) ?>
           <?= admin_field(['name' => 'heritage', 'label' => 'این دنیا «میراث ایرانی» است (صحنه‌های آن پس‌زمینه میراث دارند)', 'type' => 'checkbox', 'value' => $row ? (string) $row['heritage'] : '0', 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'enabled', 'label' => 'نمایش این دنیا در کلاژ', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1', 'readonly' => !$canEdit]) ?>

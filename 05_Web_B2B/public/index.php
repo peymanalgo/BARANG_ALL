@@ -30,7 +30,12 @@ try {
         }
         if (Installer::lockFile() && is_file(Installer::lockFile()) && !\App\Core\Database::connected()) {
             http_response_code(503);
-            echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>خطای اتصال به پایگاه داده</title></head><body style="font:16px/1.9 Vazirmatn,Tahoma,sans-serif;max-width:640px;margin:60px auto;padding:0 20px;color:#172232"><h1 style="color:#0C286E">اتصال به پایگاه داده ممکن نیست</h1><p>لطفاً تنظیمات دیتابیس را در فایل <code>.env</code> بررسی کنید.</p></body></html>';
+            header('Retry-After: 300');
+            $db = (array) config('db');
+            echo \App\Core\View::fetch('install:dberror', [
+                'hint' => \App\Core\Database::explainError(\App\Core\Database::$lastError),
+                'detail' => config('app.debug') ? ['host' => (string) ($db['host'] ?? ''), 'name' => (string) ($db['name'] ?? ''), 'user' => (string) ($db['user'] ?? ''), 'error' => \App\Core\Database::$lastError] : null,
+            ]);
             exit;
         }
         redirect('/install');

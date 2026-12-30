@@ -2,7 +2,7 @@
 /** @var array|null $row @var array $values @var callable $can */
 $canEdit = $can('story.edit');
 $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $row ? (string) ($row[$k] ?? '') : $d);
-$values = array_key_exists('values', $old) ? (array) $old['values'] : ($values ?: [['name_fa' => '', 'name_en' => '', 'desc_fa' => '', 'desc_en' => '', 'color' => '']]);
+$values = array_key_exists('values', $old) ? (array) $old['values'] : ($values ?: [[]]);
 $valRow = function (string|int $i, array $t) use ($canEdit): void {
     $f = ['readonly' => !$canEdit, 'form' => 'story-form'];
     ?>
@@ -14,11 +14,9 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
         <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-3">
-        <?= admin_field($f + ['name' => 'values[' . $i . '][name_fa]', 'label' => 'عنوان (فارسی)', 'value' => $i === '__i__' ? '' : (string) ($t['name_fa'] ?? '')]) ?>
-        <?= admin_field($f + ['name' => 'values[' . $i . '][name_en]', 'label' => 'عنوان (انگلیسی)', 'value' => $i === '__i__' ? '' : (string) ($t['name_en'] ?? ''), 'dir' => 'ltr']) ?>
-        <?= admin_field($f + ['name' => 'values[' . $i . '][color]', 'label' => 'رنگ', 'type' => 'color', 'value' => $i === '__i__' ? '#447E32' : (string) ($t['color'] ?: '#447E32')]) ?>
-        <?= admin_field($f + ['name' => 'values[' . $i . '][desc_fa]', 'label' => 'توضیح (فارسی)', 'type' => 'textarea', 'rows' => 2, 'value' => $i === '__i__' ? '' : (string) ($t['desc_fa'] ?? ''), 'half' => true]) ?>
-        <?= admin_field($f + ['name' => 'values[' . $i . '][desc_en]', 'label' => 'توضیح (انگلیسی)', 'type' => 'textarea', 'rows' => 2, 'dir' => 'ltr', 'value' => $i === '__i__' ? '' : (string) ($t['desc_en'] ?? ''), 'half' => true]) ?>
+        <?= admin_field($f + ['name' => 'values[' . $i . '][name]', 'label' => 'عنوان', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['name_fa'] ?? ''), 'en' => (string) ($t['name_en'] ?? ''), 'es' => (string) ($t['name_es'] ?? '')]]) ?>
+        <?= admin_field($f + ['name' => 'values[' . $i . '][color]', 'label' => 'رنگ', 'type' => 'color', 'value' => $i === '__i__' ? '#447E32' : (string) (($t['color'] ?? '') ?: '#447E32')]) ?>
+        <?= admin_field($f + ['name' => 'values[' . $i . '][desc]', 'label' => 'توضیح', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['desc_fa'] ?? ''), 'en' => (string) ($t['desc_en'] ?? ''), 'es' => (string) ($t['desc_es'] ?? '')]]) ?>
       </div>
     </fieldset>
     <?php
@@ -41,15 +39,11 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
         <div class="form">
           <?= admin_field(['name' => 'index_fa', 'label' => 'شماره صحنه', 'value' => $v('index_fa'), 'required' => true, 'readonly' => !$canEdit, 'half' => true, 'hint' => 'مثال ۰۱']) ?>
           <?= admin_field(['name' => 'index_en', 'label' => 'شماره صحنه (انگلیسی)', 'value' => $v('index_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'index_label_fa', 'label' => 'برچسب شماره (فارسی)', 'value' => $v('index_label_fa'), 'readonly' => !$canEdit, 'half' => true, 'hint' => 'مثال: باور']) ?>
-          <?= admin_field(['name' => 'index_label_en', 'label' => 'برچسب شماره (انگلیسی)', 'value' => $v('index_label_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان صحنه (فارسی)', 'type' => 'html', 'value' => $v('title_fa'), 'rows' => 2, 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'title_en', 'label' => 'عنوان صحنه (انگلیسی)', 'type' => 'html', 'dir' => 'ltr', 'rows' => 2, 'value' => $v('title_en'), 'readonly' => !$canEdit]) ?>
+          <?= admin_field(['name' => 'index_label', 'label' => 'برچسب شماره', 'tri' => true, 'value' => ['fa' => $v('index_label_fa'), 'en' => $v('index_label_en'), 'es' => $v('index_label_es')], 'readonly' => !$canEdit, 'hint' => 'مثال: باور']) ?>
+          <?= admin_field(['name' => 'title', 'label' => 'عنوان صحنه', 'type' => 'html', 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'en_line', 'label' => 'سطر انگلیسی زیر عنوان', 'value' => $v('en_line'), 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'small_fa', 'label' => 'متن کوتاه (فارسی)', 'type' => 'textarea', 'rows' => 3, 'value' => $v('small_fa'), 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'small_en', 'label' => 'متن کوتاه (انگلیسی)', 'type' => 'textarea', 'rows' => 3, 'dir' => 'ltr', 'value' => $v('small_en'), 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'intro_fa', 'label' => 'متن معرفی (فارسی)', 'type' => 'html', 'rows' => 6, 'value' => $v('intro_fa'), 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'intro_en', 'label' => 'متن معرفی (انگلیسی)', 'type' => 'html', 'rows' => 6, 'dir' => 'ltr', 'value' => $v('intro_en'), 'readonly' => !$canEdit]) ?>
+          <?= admin_field(['name' => 'small', 'label' => 'متن کوتاه', 'type' => 'textarea', 'tri' => true, 'rows' => 3, 'value' => ['fa' => $v('small_fa'), 'en' => $v('small_en'), 'es' => $v('small_es')], 'readonly' => !$canEdit]) ?>
+          <?= admin_field(['name' => 'intro', 'label' => 'متن معرفی', 'type' => 'html', 'tri' => true, 'rows' => 6, 'value' => ['fa' => $v('intro_fa'), 'en' => $v('intro_en'), 'es' => $v('intro_es')], 'readonly' => !$canEdit]) ?>
           <?php if ($canEdit): ?>
           <div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div>
           <?php endif; ?>
@@ -78,8 +72,7 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
         <div class="form">
           <?= admin_field(['name' => 'plate_image', 'label' => 'تصویر بشقاب', 'type' => 'image', 'value' => $v('plate_image'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'plate_alt', 'label' => 'متن جایگزین تصویر', 'value' => $v('plate_alt'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
-          <?= admin_field(['name' => 'plate_label_fa', 'label' => 'برچسب بشقاب (فارسی)', 'value' => $v('plate_label_fa'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
-          <?= admin_field(['name' => 'plate_label_en', 'label' => 'برچسب بشقاب (انگلیسی)', 'value' => $v('plate_label_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
+          <?= admin_field(['name' => 'plate_label', 'label' => 'برچسب بشقاب', 'tri' => true, 'value' => ['fa' => $v('plate_label_fa'), 'en' => $v('plate_label_en'), 'es' => $v('plate_label_es')], 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'plate_caption', 'label' => 'زیرنویس بشقاب', 'value' => $v('plate_caption'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'caption', 'label' => 'کپشن (متن پنهان تصویر)', 'type' => 'textarea', 'value' => $v('caption'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
         </div>
@@ -89,8 +82,7 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
       <div class="card-head"><h2>زبانه و تنظیمات</h2></div>
       <div class="card-body">
         <div class="form">
-          <?= admin_field(['name' => 'tab_fa', 'label' => 'عنوان زبانه (فارسی)', 'value' => $v('tab_fa'), 'readonly' => !$canEdit, 'form' => 'story-form', 'half' => true]) ?>
-          <?= admin_field(['name' => 'tab_en', 'label' => 'عنوان زبانه (انگلیسی)', 'value' => $v('tab_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'story-form', 'half' => true]) ?>
+          <?= admin_field(['name' => 'tab', 'label' => 'عنوان زبانه', 'tri' => true, 'value' => ['fa' => $v('tab_fa'), 'en' => $v('tab_en'), 'es' => $v('tab_es')], 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'concept', 'label' => 'شناسه مفهومی بشقاب', 'value' => $v('concept'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'story-form', 'half' => true, 'hint' => 'اختیاری؛ اگر خالی باشد شماره ترتیب استفاده می‌شود.']) ?>
           <?= admin_field(['name' => 'has_film_link', 'label' => 'نمایش پیوند «مشاهده فیلم برند» در این صحنه', 'type' => 'checkbox', 'value' => $row ? (string) $row['has_film_link'] : '0', 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'enabled', 'label' => 'نمایش این صحنه در سایت', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1', 'readonly' => !$canEdit, 'form' => 'story-form']) ?>

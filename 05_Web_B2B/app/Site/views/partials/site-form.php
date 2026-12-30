@@ -5,9 +5,9 @@
  * @var array $form @var array $fields @var App\Site\SiteData $sd @var bool $showTitle
  */
 $key = (string) $form['key'];
-$button = $sd->pair((string) ($form['button_fa'] ?: 'ارسال'), (string) ($form['button_en'] ?: ($form['button_fa'] ?: 'Send')));
-$note = trim(strip_tags($sd->pair((string) $form['note_fa'], (string) $form['note_en'])));
-$title = $sd->pair((string) $form['title_fa'], (string) ($form['title_en'] ?: $form['title_fa']));
+$button = $sd->pair((string) ($form['button_fa'] ?: 'ارسال'), (string) ($form['button_en'] ?: ($form['button_fa'] ?: 'Send')), $form['button_es'] ?? null);
+$note = trim(strip_tags($sd->pair((string) $form['note_fa'], (string) $form['note_en'], $form['note_es'] ?? null)));
+$title = $sd->pair((string) $form['title_fa'], (string) ($form['title_en'] ?: $form['title_fa']), $form['title_es'] ?? null);
 ?>
 <section class="site-form-wrap">
 <?php if ($showTitle && $title !== ''): ?><h3 class="site-form-title"><?= e($title) ?></h3><?php endif; ?>

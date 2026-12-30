@@ -1,0 +1,38 @@
+/* Content styles of the control-panel rich-text editor (TinyMCE iframe). Kept close to the public site's typography. */
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/Vazirmatn-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/Vazirmatn-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/Vazirmatn-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/Vazirmatn-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/Vazirmatn-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/Vazirmatn-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/BodoniModa-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/BodoniModa-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+body{margin:12px 16px;font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;font-size:15px;line-height:2;color:#172232;direction:rtl}
+html[dir=ltr] body{direction:ltr;text-align:left;font-family:"Segoe UI",Vazirmatn,Arial,sans-serif;line-height:1.7}
+[dir=rtl],[dir=ltr]{unicode-bidi:isolate}
+p{margin:0 0 .8em}
+p:empty::before{content:" "}
+h2,h3,h4,h5,h6{margin:1em 0 .4em;line-height:1.5;color:#0C286E;font-weight:700}
+h2{font-size:1.75em}h3{font-size:1.45em}h4{font-size:1.25em}h5{font-size:1.1em}h6{font-size:1em;color:#15357E}
+a{color:#1F4AA6;text-decoration:underline}
+bdi.kb-technical,[dir=ltr]{direction:ltr;unicode-bidi:isolate}
+bdi.kb-technical{background:#FFF6CC;border-radius:4px;padding:0 4px;font-family:"Segoe UI",Arial,sans-serif}
+ul,ol{margin:0 0 .8em;padding-inline-start:26px}
+li{margin:.1em 0}
+blockquote{margin:0 0 1em;padding:6px 16px;border-inline-start:4px solid #FEC001;background:#FFFBE6;border-radius:6px}
+hr{border:0;border-top:1px solid #E3E8F0;margin:14px 0}
+figure{margin:0 0 1em;max-width:100%}
+figure.image{display:table;margin-inline:auto}
+figcaption,.mce-caption{display:block;margin-top:6px;font-size:12.5px;color:#5B6B84;text-align:center;caption-side:bottom}
+img{max-width:100%;height:auto;border-radius:6px}
+img[src$=".svg"],img[data-mce-object]{border:1px dashed #9AA6BA}
+table{border-collapse:collapse;width:100%;max-width:100%;margin:0 0 1em}
+caption{margin-bottom:6px;font-size:13px;color:#5B6B84}
+th,td{border:1px solid #CBD5E1;padding:6px 12px;min-width:40px;text-align:start;vertical-align:top}
+th{background:#F8FAFD;font-weight:700;color:#0C286E}
+pre{direction:ltr;text-align:left;background:#0F172A;color:#E2E8F0;padding:12px;border-radius:8px;font:13px/1.6 Consolas,monospace;white-space:pre-wrap;margin:0 0 1em}
+code{background:#F1F4F8;border-radius:4px;padding:1px 5px;font-family:Consolas,monospace;font-size:.9em}
+.mce-anchor{display:inline-block;width:14px;height:14px;border:1px dashed #9AA6BA;border-radius:50%;background:#FFF6CC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230C286E' stroke-width='3'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E") center/10px no-repeat;margin:0 3px}
+.mce-visual-aid{border:1px dashed #9AA6BA}
+::-webkit-resizer{display:none}

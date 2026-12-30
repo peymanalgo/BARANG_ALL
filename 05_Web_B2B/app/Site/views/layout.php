@@ -8,6 +8,13 @@ $lang = 'fa';
 $seoTitle = trim((string) ($page['seo_title_fa'] ?? ''));
 $seoDesc = trim((string) ($page['meta_fa'] ?? ''));
 $title = $isHome ? $sd->tx('site', 'title') : ($seoTitle !== '' ? $seoTitle : (string) ($page['title'] ?? '') . ' — ' . $sd->tx('site', 'company'));
+// browser-tab titles per language (the language switcher rewrites <title>); pages fall back from seo → title in each language
+$pageTitles = ['fa' => $title];
+foreach (['en', 'es'] as $l) {
+    $seo = trim((string) ($page['seo_title_' . $l] ?? ''));
+    $name = trim((string) ($page['title_' . $l] ?? '')) ?: (string) ($page['title_fa'] ?? '');
+    $pageTitles[$l] = $isHome ? '' : ($seo !== '' ? $seo : $name . ' — ' . \App\Core\Lang::pick($sd->s('site', 'company'), $l));
+}
 $description = $isHome ? $sd->tx('site', 'description') : ($seoDesc !== '' ? $seoDesc : (string) ($page['excerpt_fa'] ?? ''));
 $favicon = media_url($sd->s('site', 'favicon'));
 $homeAttr = $isHome ? ' id="home"' : ' id="page"';
@@ -16,7 +23,8 @@ $ogImage = trim($ogImage) === '' ? '' : (preg_match('#^https?://#i', $ogImage) ?
 $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 ?>
 <!DOCTYPE html>
-<html dir="rtl" lang="fa" data-site-lang="fa"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
+<html dir="rtl" lang="fa" data-site-lang="fa" data-default-lang="<?= e((string) $sd->s('site', 'default_lang', 'fa')) ?>"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
+<script>(function(){try{var v=function(x){return x==='fa'||x==='en'||x==='es'},q=new URLSearchParams(location.search).get('lang'),s=localStorage.getItem('barang-website-language'),r=document.documentElement,l=v(q)?q:(v(s)?s:(v(r.dataset.defaultLang)?r.dataset.defaultLang:'fa'));r.lang=l;r.dir=l==='fa'?'rtl':'ltr';r.dataset.siteLang=l}catch(e){}})();</script>
 <title><?= h($title) ?></title>
 <meta name="description" content="<?= h(Sanitize::text((string) $description)) ?>"/>
 <?php if (!$isHome && !empty($page['excerpt_fa'])): ?><meta name="excerpt" content="<?= h(Sanitize::text((string) $page['excerpt_fa'])) ?>"/><?php endif; ?>
@@ -88,7 +96,7 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 <?php if ($isHome): ?>
 <?= App\Core\View::partial('partials/chapters', get_defined_vars()) ?>
 <?php endif; ?>
-<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>);</script>
+<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>);<?php if (!$isHome): ?>window.BARANG.pageTitles=<?= json_encode($pageTitles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;<?php endif ?></script>
 <script src="<?= h(asset('/assets/js/site/base.js')) ?>"></script>
 <?php if ($isHome): ?>
 <script src="<?= h(asset('/assets/js/site/knowledge.js')) ?>"></script>

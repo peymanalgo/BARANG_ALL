@@ -24,6 +24,7 @@ $canEdit = $can('sections.edit');
             <th>نمایش</th>
             <th>نام فصل (فارسی) — نوار و فهرست فصل‌ها</th>
             <th>نام فصل (انگلیسی)</th>
+            <th>نام فصل (اسپانیایی)</th>
             <th>عنوان مدیریتی بخش</th>
             <th>رنگ فصل</th>
             <th>شناسه بخش (anchor)</th>
@@ -41,6 +42,7 @@ $canEdit = $can('sections.edit');
             <td class="check-cell"><input type="checkbox" name="rows[<?= $id ?>][enabled]" value="1"<?= $r['enabled'] ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?> aria-label="نمایش فصل"></td>
             <td><input class="input" name="rows[<?= $id ?>][chapter_fa]" value="<?= e($old['chapter_fa'] ?? $r['chapter_fa']) ?>" required<?= $canEdit ? '' : ' readonly' ?>></td>
             <td><input class="input" name="rows[<?= $id ?>][chapter_en]" value="<?= e($old['chapter_en'] ?? $r['chapter_en']) ?>" dir="ltr"<?= $canEdit ? '' : ' readonly' ?>></td>
+            <td><input class="input" name="rows[<?= $id ?>][chapter_es]" value="<?= e($old['chapter_es'] ?? (string) ($r['chapter_es'] ?? '')) ?>" dir="ltr"<?= $canEdit ? '' : ' readonly' ?>></td>
             <td><input class="input" name="rows[<?= $id ?>][title_fa]" value="<?= e($old['title_fa'] ?? $r['title_fa']) ?>"<?= $canEdit ? '' : ' readonly' ?>></td>
             <td><input class="input" type="color" name="rows[<?= $id ?>][accent]" value="<?= e($old['accent'] ?? ($r['accent'] ?: '#0C286E')) ?>"<?= $canEdit ? '' : ' disabled' ?>></td>
             <td><code><?= e($r['anchor']) ?></code><div class="cell-sub"><?= e($r['slug']) ?></div></td>

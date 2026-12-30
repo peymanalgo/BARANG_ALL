@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace App\Site;
 
 use App\Core\Database;
+use App\Core\Lang;
 use App\Core\Sanitize;
 use App\Install\Seeder;
 
 /**
- * Loads everything the public site needs from the database and builds the FA/EN lookup table
- * that the (unchanged) prototype language switcher uses.
+ * Loads everything the public site needs from the database and builds the FA/EN/ES lookup table
+ * that the prototype language switcher uses (the page is rendered in Persian; the JS swaps every
+ * registered text node to English or Spanish).
  */
 final class SiteData
 {
@@ -19,7 +21,7 @@ final class SiteData
     public array $sections = [];
     /** @var array<string, array<int, array<string, mixed>>> */
     public array $menus = [];
-    /** @var array<int, array{0: string, 1: string}> registered content pairs */
+    /** @var array<int, array{0: string, 1: string, 2: string}> registered content triples [fa, en, es] */
     public array $pairs = [];
     /** @var array<string, true> */
     private array $seen = [];
@@ -50,67 +52,79 @@ final class SiteData
         return $this->settings[$group][$name] ?? $default;
     }
 
-    /** Bilingual setting → registers the pair and returns the Persian text (the page is rendered in FA, the JS swaps it). */
+    /** Trilingual setting → registers the texts and returns the Persian one (the page is rendered in FA, the JS swaps it). */
     public function tx(string $group, string $name, string $default = ''): string
     {
         return $this->v($this->s($group, $name), $default);
     }
 
-    /** Value of a setting that may be bilingual (['fa'=>…,'en'=>…]) or plain. */
+    /** Value of a setting that may be trilingual (['fa'=>…,'en'=>…,'es'=>…]), bilingual or plain. */
     public function v(mixed $value, string $default = ''): string
     {
         if (is_array($value)) {
             if (array_key_exists('fa', $value)) {
-                return $this->pair((string) $value['fa'], (string) ($value['en'] ?? $value['fa']));
+                return $this->pair((string) $value['fa'], (string) ($value['en'] ?? $value['fa']), isset($value['es']) ? (string) $value['es'] : null);
             }
             return $default;
         }
         return $value === null || $value === '' ? $default : (string) $value;
     }
 
-    /** Registers [fa, en] for the client-side language switch and returns fa. */
-    public function pair(?string $fa, ?string $en): string
+    /** Registers [fa, en, es] for the client-side language switch and returns fa. Missing languages fall back (es → en → fa). */
+    public function pair(?string $fa, ?string $en, ?string $es = null): string
     {
         $fa = trim((string) $fa);
         $en = trim((string) $en);
-        if ($fa === '' && $en === '') {
+        $es = trim((string) $es);
+        if ($fa === '' && $en === '' && $es === '') {
             return '';
         }
-        $key = Seeder::norm($fa) . "\0" . Seeder::norm($en);
-        if (!isset($this->seen[$key]) && $fa !== '' && $en !== '' && $fa !== $en) {
+        $en = $en !== '' ? $en : $fa;
+        $es = $es !== '' ? $es : $en;
+        $key = Seeder::norm($fa) . "\0" . Seeder::norm($en) . "\0" . Seeder::norm($es);
+        if (!isset($this->seen[$key]) && $fa !== '' && !($fa === $en && $fa === $es)) {
             $this->seen[$key] = true;
-            $this->pairs[] = [$fa, $en];
+            $this->pairs[] = [$fa, $en, $es];
         }
         return $fa;
     }
 
-    /** Bilingual HTML fragment: registers a pair per text node and returns the Persian markup. */
-    public function html(?string $faHtml, ?string $enHtml): string
+    /** Trilingual HTML fragment: registers one triple per text node (when the markups share their tag structure) and returns the Persian markup. */
+    public function html(?string $faHtml, ?string $enHtml, ?string $esHtml = null): string
     {
         $faHtml = (string) $faHtml;
         $enHtml = (string) $enHtml;
+        $esHtml = $esHtml === null || trim((string) $esHtml) === '' ? $enHtml : (string) $esHtml;
         if (trim(strip_tags($faHtml)) === '') {
-            return $enHtml; // nothing in Persian → show whatever exists
+            return $esHtml !== '' ? $esHtml : $enHtml; // nothing in Persian → show whatever exists
         }
-        preg_match_all('/<[^>]+>|[^<]+/u', $faHtml, $a);
-        preg_match_all('/<[^>]+>|[^<]+/u', $enHtml, $b);
-        $n = min(count($a[0]), count($b[0]));
-        $ok = count($a[0]) === count($b[0]);
+        $tokens = static function (string $markup): array {
+            preg_match_all('/<[^>]+>|[^<]+/u', $markup, $m);
+            return $m[0];
+        };
+        $a = $tokens($faHtml);
+        $b = $tokens($enHtml);
+        $c = $tokens($esHtml);
+        $ok = count($a) === count($b);
+        $okEs = $ok && count($c) === count($a);
         if ($ok) {
-            for ($i = 0; $i < $n; $i++) {
-                $isTagA = $a[0][$i][0] === '<';
-                $isTagB = $b[0][$i][0] === '<';
-                if ($isTagA !== $isTagB || ($isTagA && $a[0][$i] !== $b[0][$i])) {
+            for ($i = 0, $n = count($a); $i < $n; $i++) {
+                $isTagA = $a[$i][0] === '<';
+                $isTagB = $b[$i][0] === '<';
+                if ($isTagA !== $isTagB || ($isTagA && $a[$i] !== $b[$i])) {
                     $ok = false;
                     break;
                 }
+                if ($okEs && ($c[$i][0] === '<') !== $isTagA) {
+                    $okEs = false;
+                }
                 if (!$isTagA) {
-                    $this->pair($a[0][$i], $b[0][$i]);
+                    $this->pair($a[$i], $b[$i], $okEs ? $c[$i] : null);
                 }
             }
         }
         if (!$ok) {
-            $this->pair(trim(strip_tags($faHtml)), trim(strip_tags($enHtml)));
+            $this->pair(trim(strip_tags($faHtml)), trim(strip_tags($enHtml)), trim(strip_tags($esHtml)));
         }
         return $faHtml;
     }
@@ -130,6 +144,32 @@ final class SiteData
         return '#';
     }
 
+    /** ------------------------------------------------------------------ language helpers */
+    /** One language of a trilingual setting (without registering anything), with fallback en → fa. */
+    public function pickLang(string $group, string $name, string $lang, string $default = ''): string
+    {
+        return Lang::pick($this->s($group, $name), $lang) ?: $default;
+    }
+
+    /** English / Spanish sibling of a setting that exists as separate "<name>_fa" / "<name>_en" / "<name>_es" rows. */
+    public function sibling(string $group, string $base, string $lang): string
+    {
+        $lang = Lang::valid($lang);
+        foreach (array_unique([$lang, 'en', 'fa']) as $l) {
+            $v = $this->s($group, $base . '_' . $l);
+            if ($v !== null && trim((string) (is_array($v) ? Lang::pick($v, $l) : $v)) !== '') {
+                return (string) (is_array($v) ? Lang::pick($v, $l) : $v);
+            }
+        }
+        return '';
+    }
+
+    /** Plain (non-registered) value of a "<base>_fa|en|es" column set. */
+    public static function col(array $row, string $base, string $lang = 'fa'): string
+    {
+        return Lang::pickCol($row, $base, $lang);
+    }
+
     /* ------------------------------------------------------------------ menus */
     /**
      * Items of one menu as a tree: top-level items, each carrying its own "children" list.
@@ -146,7 +186,7 @@ final class SiteData
             $byParent[in_array($p, $ids, false) ? $p : 0][] = $it;
         }
         $make = function (array $it, array $trail) use (&$make, $byParent): array {
-            $item = $it + ['title' => $this->pair((string) $it['title_fa'], (string) ($it['title_en'] ?? $it['title_fa']))];
+            $item = $it + ['title' => $this->pair((string) $it['title_fa'], (string) ($it['title_en'] ?? $it['title_fa']), $it['title_es'] ?? null)];
             $item['children'] = [];
             $trail[(int) $it['id']] = true;
             foreach ($byParent[(int) $it['id']] ?? [] as $child) {
@@ -172,13 +212,14 @@ final class SiteData
     /* ------------------------------------------------------------------ chapters (rail / indicator / dialog) */
     public function chapters(): array
     {
-        $names = $en = $accents = [];
+        $names = $en = $es = $accents = [];
         foreach ($this->sections as $s) {
-            $names[] = $this->pair((string) $s['chapter_fa'], (string) $s['chapter_en']);
-            $en[] = (string) $s['chapter_en'];
+            $names[] = $this->pair((string) $s['chapter_fa'], (string) $s['chapter_en'], $s['chapter_es'] ?? null);
+            $en[] = (string) ($s['chapter_en'] ?: $s['chapter_fa']);
+            $es[] = (string) (($s['chapter_es'] ?? '') ?: ($s['chapter_en'] ?: $s['chapter_fa']));
             $accents[] = (string) $s['accent'];
         }
-        return ['names' => $names, 'en' => $en, 'accents' => $accents];
+        return ['names' => $names, 'en' => $en, 'es' => $es, 'accents' => $accents];
     }
 
     /* ------------------------------------------------------------------ hero collage */
@@ -196,7 +237,8 @@ final class SiteData
         $categories = $categoryNames = $names = $colors = [];
         $n = 0;
         foreach ($worlds as $w => $world) {
-            $names[] = $this->pair((string) $world['name_fa'], (string) ($world['name_en'] ?: $world['name_fa']));
+            $names[] = $this->pair((string) $world['name_fa'], (string) ($world['name_en'] ?: $world['name_fa']), $world['name_es'] ?? null);
+            $this->pair((string) $world['aria_fa'], (string) ($world['aria_en'] ?: $world['aria_fa']), $world['aria_es'] ?? null);
             $colors[] = (string) $world['accent'];
             $scenes = Database::fetchAll('SELECT * FROM collage_scenes WHERE enabled = 1 AND world_id = ? ORDER BY sort, id', [$world['id']]);
             $byCat = [];
@@ -215,6 +257,8 @@ final class SiteData
                 $sc['pieces'] = $pieces;
                 $sceneRows[$n] = $sc;
                 $byCat[(int) $sc['category']][] = $n;
+                // arrangement names are shown in the <select> of the collage control (English text, swapped by the language script)
+                $this->pair((string) $sc['arrangement_fa'], (string) ($sc['arrangement_en'] ?: $sc['arrangement_fa']), $sc['arrangement_es'] ?? null);
                 $n++;
             }
             ksort($byCat);
@@ -283,11 +327,13 @@ final class SiteData
     public function translations(): array
     {
         $pairs = $overrides = [];
-        foreach (Database::fetchAll('SELECT fa, en, is_override, note FROM translations ORDER BY sort, id') as $t) {
+        foreach (Database::fetchAll('SELECT fa, en, es, is_override, note FROM translations ORDER BY sort, id') as $t) {
+            $es = trim((string) ($t['es'] ?? ''));
+            $es = $es !== '' ? $es : (string) $t['en'];
             if ((int) $t['is_override'] === 1) {
-                $overrides[] = [(string) $t['note'], (string) $t['fa'], (string) $t['en']];
+                $overrides[] = [(string) $t['note'], (string) $t['fa'], (string) $t['en'], $es];
             } else {
-                $pairs[] = [(string) $t['fa'], (string) $t['en']];
+                $pairs[] = [(string) $t['fa'], (string) $t['en'], $es];
             }
         }
         return ['static' => $pairs, 'overrides' => $overrides];
@@ -300,35 +346,41 @@ final class SiteData
         $c = $this->collage();
         $info = $codes = [];
         foreach (Database::fetchAll('SELECT * FROM process_steps WHERE enabled = 1 ORDER BY sort, id') as $p) {
-            $info[] = [(string) $p['code'], $this->pair((string) $p['name_fa'], (string) $p['name_en']), $this->pair((string) $p['desc_fa'], (string) $p['desc_en'])];
+            $info[] = [(string) $p['code'], $this->pair((string) $p['name_fa'], (string) $p['name_en'], $p['name_es'] ?? null), $this->pair((string) $p['desc_fa'], (string) $p['desc_en'], $p['desc_es'] ?? null)];
             $codes[] = (string) $p['core'];
         }
         $services = [];
         foreach ($this->services() as $s) {
-            $faText = $enText = [];
+            $faText = $enText = $esText = [];
             foreach ($s['fa_text'] as $i => $x) {
-                $faText[] = $this->pair((string) $x, (string) ($s['en_text'][$i] ?? $x));
+                $faText[] = $this->pair((string) $x, (string) ($s['en_text'][$i] ?? $x), $s['es_text'][$i] ?? null);
                 $enText[] = (string) ($s['en_text'][$i] ?? $x);
+                $esText[] = (string) ($s['es_text'][$i] ?? ($s['en_text'][$i] ?? $x));
             }
             $titleFa = (string) ($s['title_fa'] ?: $s['title_en']);
             $titleEn = (string) $s['title_en'];
-            $this->pair($titleFa, $titleEn); // one [fa, en] registration — the lookup answers from either side
+            $titleEs = (string) (($s['title_es'] ?? '') ?: ($s['title_en'] ?: $s['title_fa']));
+            $this->pair($titleFa, $titleEn, $titleEs); // one registration — the lookup answers from every language
             $services[] = [
                 'en' => $titleEn,
                 'fa' => $titleFa,
+                'es' => $titleEs,
                 'faText' => $faText,
                 'enText' => $enText,
+                'esText' => $esText,
                 'sourceUrl' => (string) $s['source_url'], 'sourceName' => (string) $s['source_name'], 'service' => (string) $s['service'],
             ];
         }
         $tr = $this->translations();
         return [
-            'chapters' => ['names' => $ch['names'], 'en' => $ch['en'], 'accents' => $ch['accents']],
+            'chapters' => ['names' => $ch['names'], 'en' => $ch['en'], 'es' => $ch['es'], 'accents' => $ch['accents']],
             'collage' => ['ids' => $c['ids'], 'ratios' => $c['ratios'], 'families' => $c['families'], 'layouts' => $c['layouts'], 'categories' => $c['categories'], 'categoryNames' => $c['categoryNames'], 'names' => $c['names'], 'colors' => $c['colors']],
             'process' => ['info' => $info, 'codes' => $codes],
             'services' => $services,
             'film' => media_url($this->s('film', 'video', '')),
             'formError' => $this->tx('site', 'form_error'),
+            'formErrorEn' => $this->pickLang('site', 'form_error', 'en'),
+            'formErrorEs' => $this->pickLang('site', 'form_error', 'es'),
             'pairs' => array_merge($this->pairs, $tr['static']),
             'overrides' => $tr['overrides'],
         ];
@@ -341,6 +393,7 @@ final class SiteData
         foreach (Database::fetchAll('SELECT * FROM services WHERE enabled = 1 ORDER BY sort, id') as $s) {
             $s['fa_text'] = json_decode((string) $s['fa_text'], true) ?: [];
             $s['en_text'] = json_decode((string) $s['en_text'], true) ?: [];
+            $s['es_text'] = json_decode((string) ($s['es_text'] ?? ''), true) ?: [];
             $s['tags'] = Database::fetchAll('SELECT * FROM service_tags WHERE service_id = ? ORDER BY sort, id', [$s['id']]);
             $list[] = $s;
         }
@@ -359,7 +412,7 @@ final class SiteData
         if (!$p) {
             return null;
         }
-        $p['title'] = $this->pair((string) $p['title_fa'], (string) ($p['title_en'] ?: $p['title_fa']));
+        $p['title'] = $this->pair((string) $p['title_fa'], (string) ($p['title_en'] ?: $p['title_fa']), $p['title_es'] ?? null);
         return $p;
     }
 
@@ -370,7 +423,7 @@ final class SiteData
         if (!$p) {
             return null;
         }
-        $p['title'] = $this->pair((string) $p['title_fa'], (string) ($p['title_en'] ?: $p['title_fa']));
+        $p['title'] = $this->pair((string) $p['title_fa'], (string) ($p['title_en'] ?: $p['title_fa']), $p['title_es'] ?? null);
         return $p;
     }
 }

@@ -31,10 +31,8 @@ if ($relatedIds) {
         <?= admin_form_open($isNew ? admin_url('knowledge/terms') : admin_url('knowledge/terms/' . $row['id']), ['id' => 'term-form']) ?>
         <div class="form">
           <?= admin_field(['name' => 'topic_id', 'label' => 'موضوع', 'type' => 'select', 'options' => $topicOptions, 'value' => $row ? (string) $row['topic_id'] : $topicId, 'readonly' => !$canEdit, 'required' => true, 'hint' => 'بعد از تغییر موضوع، فهرست «اصطلاحات مرتبط» را از موضوع جدید انتخاب کنید.']) ?>
-          <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'type' => 'html', 'value' => $v('title_fa'), 'rows' => 1, 'dir' => 'rtl', 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'type' => 'html', 'value' => $v('title_en'), 'rows' => 1, 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'draft_fa', 'label' => 'متن پیش‌نویس (فارسی)', 'type' => 'html', 'value' => $v('draft_fa'), 'rows' => 12, 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'draft_en', 'label' => 'متن پیش‌نویس (انگلیسی)', 'type' => 'html', 'value' => $v('draft_en'), 'rows' => 12, 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
+          <?= admin_field(['name' => 'title', 'label' => 'عنوان اصطلاح', 'type' => 'html', 'tri' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'rows' => 1, 'readonly' => !$canEdit, 'hint' => 'برای اصطلاحات انگلیسی داخل عنوان فارسی، متن انگلیسی را انتخاب کنید و دکمه «EN» ویرایشگر را بزنید.']) ?>
+          <?= admin_field(['name' => 'draft', 'label' => 'متن تعریف تخصصی', 'type' => 'html', 'tri' => true, 'value' => ['fa' => $v('draft_fa'), 'en' => $v('draft_en'), 'es' => $v('draft_es')], 'rows' => 12, 'readonly' => !$canEdit]) ?>
           <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>
         </div>
         </form>

@@ -16,8 +16,7 @@ $tagRow = function (string|int $i, array $t) use ($canEdit): void {
         <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-2">
-        <?= admin_field(['name' => 'tags[' . $i . '][label_fa]', 'label' => 'برچسب (فارسی)', 'value' => $i === '__i__' ? '' : (string) ($t['label_fa'] ?? ''), 'readonly' => !$canEdit]) ?>
-        <?= admin_field(['name' => 'tags[' . $i . '][label_en]', 'label' => 'برچسب (انگلیسی)', 'value' => $i === '__i__' ? '' : (string) ($t['label_en'] ?? ''), 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
+        <?= admin_field(['name' => 'tags[' . $i . ']', 'label' => 'برچسب', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['label_fa'] ?? ''), 'en' => (string) ($t['label_en'] ?? ''), 'es' => (string) ($t['label_es'] ?? '')], 'readonly' => !$canEdit]) ?>
       </div>
     </fieldset>
     <?php
@@ -38,10 +37,8 @@ $tagRow = function (string|int $i, array $t) use ($canEdit): void {
       <div class="card-body">
         <?= admin_form_open($row ? admin_url('services/' . $row['id']) : admin_url('services'), ['id' => 'service-form']) ?>
         <div class="form">
-          <?= admin_field(['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'value' => $v('title_en'), 'dir' => 'ltr', 'required' => true, 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'value' => $v('title_fa'), 'readonly' => !$canEdit, 'half' => true]) ?>
-          <?= admin_field(['name' => 'desc_en', 'label' => 'توضیح کوتاه کارت (انگلیسی)', 'type' => 'textarea', 'value' => $v('desc_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true, 'rows' => 3]) ?>
-          <?= admin_field(['name' => 'desc_fa', 'label' => 'توضیح کوتاه کارت (فارسی)', 'type' => 'textarea', 'value' => $v('desc_fa'), 'readonly' => !$canEdit, 'half' => true, 'rows' => 3]) ?>
+          <?= admin_field(['name' => 'title', 'label' => 'عنوان کارت', 'tri' => true, 'required_en' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'readonly' => !$canEdit, 'hint' => 'عنوان انگلیسی با فونت نمایشی بالای کارت می‌آید؛ عنوان فارسی و اسپانیایی زیر آن (در هر زبان یکی).']) ?>
+          <?= admin_field(['name' => 'desc', 'label' => 'توضیح کوتاه کارت', 'type' => 'textarea', 'plain' => true, 'tri' => true, 'rows' => 3, 'value' => ['fa' => $v('desc_fa'), 'en' => $v('desc_en'), 'es' => $v('desc_es')], 'readonly' => !$canEdit]) ?>
           <div class="field">
             <div class="field-label"><label>برچسب‌های کارت</label></div>
             <p class="hint">در پایین کارت نمایش داده می‌شوند؛ ترتیب با پیکان‌ها تغییر می‌کند.</p>
@@ -64,8 +61,9 @@ $tagRow = function (string|int $i, array $t) use ($canEdit): void {
       <div class="card-head"><h2>متن دیالوگ «مشاهده بیشتر»</h2><span class="sub">هر خط یک پاراگراف</span></div>
       <div class="card-body">
         <div class="form">
-          <?= admin_field(['name' => 'fa_text', 'label' => 'متن کامل (فارسی)', 'type' => 'textarea', 'value' => $v('fa_text'), 'rows' => 8, 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
-          <?= admin_field(['name' => 'en_text', 'label' => 'متن کامل (انگلیسی)', 'type' => 'textarea', 'value' => $v('en_text'), 'dir' => 'ltr', 'rows' => 8, 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
+          <?= admin_field(['name' => 'fa_text', 'label' => 'متن کامل (فارسی)', 'type' => 'textarea', 'plain' => true, 'value' => $v('fa_text'), 'rows' => 8, 'readonly' => !$canEdit, 'form' => 'service-form', 'hint' => 'هر خط یک پاراگراف؛ در دیالوگ «مشاهده بیشتر» نمایش داده می‌شود.']) ?>
+          <?= admin_field(['name' => 'en_text', 'label' => 'متن کامل (انگلیسی)', 'type' => 'textarea', 'plain' => true, 'value' => $v('en_text'), 'dir' => 'ltr', 'rows' => 8, 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
+          <?= admin_field(['name' => 'es_text', 'label' => 'متن کامل (اسپانیایی)', 'type' => 'textarea', 'plain' => true, 'value' => $v('es_text'), 'dir' => 'ltr', 'rows' => 8, 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
           <?= admin_field(['name' => 'source_url', 'label' => 'نشانی منبع', 'type' => 'url', 'value' => $v('source_url'), 'readonly' => !$canEdit, 'form' => 'service-form', 'half' => true]) ?>
           <?= admin_field(['name' => 'source_name', 'label' => 'نام منبع', 'value' => $v('source_name'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'service-form', 'half' => true]) ?>
         </div>
@@ -78,8 +76,7 @@ $tagRow = function (string|int $i, array $t) use ($canEdit): void {
       <div class="card-body">
         <div class="form">
           <?= admin_field(['name' => 'image', 'label' => 'تصویر کارت', 'type' => 'image', 'value' => $v('image'), 'readonly' => !$canEdit, 'form' => 'service-form', 'hint' => 'تصویر مربعی از هنر کلاژ؛ در سمت چپ کارت قرار می‌گیرد.']) ?>
-          <?= admin_field(['name' => 'alt_fa', 'label' => 'متن جایگزین تصویر (فارسی)', 'value' => $v('alt_fa'), 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
-          <?= admin_field(['name' => 'alt_en', 'label' => 'متن جایگزین تصویر (انگلیسی)', 'value' => $v('alt_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
+          <?= admin_field(['name' => 'alt', 'label' => 'متن جایگزین تصویر', 'tri' => true, 'value' => ['fa' => $v('alt_fa'), 'en' => $v('alt_en'), 'es' => $v('alt_es')], 'readonly' => !$canEdit, 'form' => 'service-form']) ?>
           <?= admin_field(['name' => 'accent', 'label' => 'رنگ تاکید کارت', 'type' => 'color', 'value' => $v('accent', '#FBBA00'), 'readonly' => !$canEdit, 'form' => 'service-form', 'half' => true]) ?>
           <?= admin_field(['name' => 'service', 'label' => 'کلید خدمت', 'value' => $v('service'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'service-form', 'half' => true, 'hint' => 'حروف انگلیسی؛ مثال DTF']) ?>
           <?= admin_field(['name' => 'enabled', 'label' => 'نمایش این خدمت در سایت', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1', 'readonly' => !$canEdit, 'form' => 'service-form']) ?>

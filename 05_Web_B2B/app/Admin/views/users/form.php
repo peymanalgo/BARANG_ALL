@@ -74,7 +74,7 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
           <?php if ($targetIsSuper): ?><p>مدیر کل سامانه به همه بخش‌ها دسترسی کامل دارد.</p><?php else:
             $perms = \App\Core\Database::fetchAll('SELECT p.`key`, p.label, p.grp FROM permissions p JOIN role_permissions rp ON rp.permission_id = p.id WHERE rp.role_id = ? ORDER BY p.sort, p.id', [$row['role_id']]);
             $last = null;
-            foreach ($perms as $p) { if ($p['grp'] !== $last) { $last = $p['grp']; echo '<div class="field-label" style="margin-top:10px"><label>' . e($last) . '</label></div>'; } echo '<span class="badge badge-light" style="margin:0 0 6px 6px">' . e($p['label']) . '</span>'; }
+            foreach ($perms as $p) { if ($p['grp'] !== $last) { $last = $p['grp']; echo '<div class="field-label" style="margin-top:10px"><label>' . h($last) . '</label></div>'; } echo '<span class="badge badge-light" style="margin:0 0 6px 6px">' . h($p['label']) . '</span>'; }
             if (!$perms) { echo '<p class="muted">بدون دسترسی.</p>'; }
           endif; ?>
           <?php if ($can('role.view') && !$targetIsSuper): ?><p class="hint mt">برای تغییر، <a href="<?= admin_url('roles/' . $row['role_id']) ?>">نقش «<?= e((string) $row['role_name']) ?>»</a> را ویرایش کنید.</p><?php endif; ?>

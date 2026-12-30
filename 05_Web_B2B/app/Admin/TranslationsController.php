@@ -7,7 +7,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Router;
 
-/** Client-side language table: static fa/en pairs plus "override" rows keyed by the exact source text. */
+/** Client-side language table: static fa/en/es triples plus "override" rows keyed by the exact source text. */
 final class TranslationsController extends Controller
 {
     protected string $perm = 'translation';
@@ -41,8 +41,8 @@ final class TranslationsController extends Controller
             $type = '';
         }
         if ($q !== '') {
-            $where[] = '(fa LIKE ? OR en LIKE ? OR note LIKE ?)';
-            array_push($params, "%$q%", "%$q%", "%$q%");
+            $where[] = '(fa LIKE ? OR en LIKE ? OR es LIKE ? OR note LIKE ?)';
+            array_push($params, "%$q%", "%$q%", "%$q%", "%$q%");
         }
         $w = $where ? implode(' AND ', $where) : '1=1';
         [$page, $offset] = $this->paging(self::PER_PAGE);
@@ -70,12 +70,12 @@ final class TranslationsController extends Controller
         $this->protect('edit');
         $body = $this->body();
         $override = $this->bool('is_override');
-        [$ok, $d, $errors] = $this->validate($body, ['fa' => 'required|max:1000', 'en' => 'nullable|max:1000', 'note' => ($override ? 'required|' : 'nullable|') . 'max:200'],
-            ['fa' => 'متن فارسی', 'en' => 'متن انگلیسی', 'note' => 'متن اصلی در صفحه']);
+        [$ok, $d, $errors] = $this->validate($body, ['fa' => 'required|max:1000', 'en' => 'nullable|max:1000', 'es' => 'nullable|max:1000', 'note' => ($override ? 'required|' : 'nullable|') . 'max:200'],
+            ['fa' => 'متن فارسی', 'en' => 'متن انگلیسی', 'es' => 'متن اسپانیایی', 'note' => 'متن اصلی در صفحه']);
         if (!$ok) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $body);
         }
-        $data = ['fa' => $d['fa'], 'en' => mb_substr((string) ($d['en'] ?? ''), 0, 1000) ?: null, 'is_override' => $override, 'note' => $override ? mb_substr((string) $d['note'], 0, 200) : null];
+        $data = ['fa' => $d['fa'], 'en' => mb_substr((string) ($d['en'] ?? ''), 0, 1000) ?: null, 'es' => mb_substr((string) ($d['es'] ?? ''), 0, 1000) ?: null, 'is_override' => $override, 'note' => $override ? mb_substr((string) $d['note'], 0, 200) : null];
         if ($id) {
             if (!Database::fetch('SELECT id FROM translations WHERE id = ?', [$id])) {
                 HttpException::abort(404, 'ترجمه پیدا نشد.');

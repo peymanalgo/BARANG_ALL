@@ -7,7 +7,7 @@ $isOverride = $row ? (int) $row['is_override'] === 1 : $type === 'overrides';
 <div class="page-head">
   <div>
     <h1><?= e($title) ?></h1>
-    <p class="desc">جفت استاندارد: «متن فارسی» ← «متن انگلیسی». جایگزینی: وقتی متن دقیق صفحه با «متن اصلی» برابر است، در حالت فارسی «متن فارسی» و در حالت انگلیسی «متن انگلیسی» نمایش داده می‌شود.</p>
+    <p class="desc">سه‌زبانگی رابط: «متن فارسی» ← «متن انگلیسی» ← «متن اسپانیایی». جایگزینی: وقتی متن دقیق صفحه با «متن اصلی» برابر است، در هر زبان متن همان زبان نمایش داده می‌شود.</p>
   </div>
   <div class="actions"><a class="btn btn-light" href="<?= admin_url('translations') ?>"><?= admin_icon('chevron-right', 14) ?> همه ترجمه‌ها</a></div>
 </div>
@@ -20,6 +20,7 @@ $isOverride = $row ? (int) $row['is_override'] === 1 : $type === 'overrides';
       <div class="form">
         <?= admin_field(['name' => 'fa', 'label' => 'متن فارسی', 'value' => $v('fa'), 'required' => true, 'readonly' => !$canEdit, 'hint' => 'متن دقیقی که باید در حالت فارسی نمایش داده شود.']) ?>
         <?= admin_field(['name' => 'en', 'label' => 'متن انگلیسی', 'value' => $v('en'), 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
+        <?= admin_field(['name' => 'es', 'label' => 'متن اسپانیایی', 'value' => $v('es'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'hint' => 'اگر خالی باشد، در حالت اسپانیایی متن انگلیسی نمایش داده می‌شود.']) ?>
         <?= admin_field(['name' => 'is_override', 'label' => 'جایگزینی (بر اساس متن اصلی صفحه)', 'type' => 'checkbox', 'value' => $isOverride ? '1' : '0', 'readonly' => !$canEdit, 'hint' => 'برای متن‌های ترکیبی مثل «✥ Edit collage / جابه‌جایی» که در صفحه اصلی یک‌جا آمده‌اند.']) ?>
         <?= admin_field(['name' => 'note', 'label' => 'متن اصلی در صفحه (کلید جایگزینی)', 'value' => $v('note'), 'readonly' => !$canEdit, 'dir' => 'auto', 'hint' => 'فقط برای جایگزینی؛ دقیقاً همان متنی که در HTML صفحه آمده است، حرف‌به‌حرف.']) ?>
         <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>

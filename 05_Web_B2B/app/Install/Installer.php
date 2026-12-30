@@ -10,8 +10,8 @@ use App\Core\Log;
 /** Creates tables, default roles and the first administrator. Safe to run repeatedly. */
 final class Installer
 {
-    /** Bump whenever database/schema.sql or permissions() changes; installed copies are upgraded automatically. */
-    public const SCHEMA_VERSION = 2;
+    /** Bump whenever database/schema.sql, permissions() or the i18n dictionaries change; installed copies are upgraded automatically. */
+    public const SCHEMA_VERSION = 3;
 
     public static function lockFile(): string
     {
@@ -37,21 +37,80 @@ final class Installer
 
     /**
      * Upgrade an installed copy after new code was uploaded: tables added since the last run are created
-     * (CREATE TABLE IF NOT EXISTS) and new permissions are granted to the system roles. A marker file in
-     * storage/ keeps this to a single is_file() call per request.
+     * (CREATE TABLE IF NOT EXISTS), columns added since then are appended, new permissions are granted to the
+     * system roles and the Spanish texts of the shipped content are filled in. A marker file in storage/
+     * keeps this to a single is_file() call per request.
      */
     public static function ensureSchema(): void
     {
         if (is_file(self::schemaMarker()) || !is_file(self::lockFile())) {
             return;
         }
-        try {
-            self::createSchema();
-            self::syncPermissions();
-            file_put_contents(self::schemaMarker(), date('c'));
-        } catch (\Throwable $e) {
-            Log::error('schema upgrade failed: ' . $e->getMessage());
+        self::upgrade() && file_put_contents(self::schemaMarker(), date('c'));
+    }
+
+    /** The steps of an upgrade; each one is logged and skipped on failure so a half-upgraded copy keeps serving. @return bool all steps ran */
+    public static function upgrade(): bool
+    {
+        $steps = [
+            'tables' => static function (): void { self::createSchema(); },
+            'columns' => static function (): void { self::syncColumns(); },
+            'permissions' => static function (): void { self::syncPermissions(); },
+            'translations' => static function (): void { Translations::fill('es'); },
+        ];
+        foreach ($steps as $name => $step) {
+            try {
+                $step();
+            } catch (\Throwable $e) {
+                Log::error('schema upgrade step "' . $name . '" failed: ' . $e->getMessage());
+                return false; // retried on the next request; later steps depend on the earlier ones
+            }
         }
+        return true;
+    }
+
+    /**
+     * Columns of database/schema.sql that an older installed database lacks are added with ALTER TABLE.
+     * Only additions are made; existing columns and data are never touched.
+     * @return list<string> added columns as "table.column"
+     */
+    public static function syncColumns(): array
+    {
+        $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/database/schema.sql');
+        $sql = (string) preg_replace('/^\s*--.*$/m', '', $sql);
+        $c = config('db');
+        $existing = [];
+        foreach (Database::fetchAll('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = ?', [$c['name']]) as $r) {
+            $existing[$r['t']][$r['c']] = true;
+        }
+        $added = [];
+        foreach (preg_split('/;\s*\n/', $sql) ?: [] as $stmt) {
+            if (!preg_match('/^CREATE TABLE IF NOT EXISTS `(\w+)`\s*\((.*)\)\s*ENGINE/s', trim((string) $stmt), $m)) {
+                continue;
+            }
+            $table = $c['prefix'] . $m[1];
+            if (empty($existing[$table])) {
+                continue; // table was just created with all its columns
+            }
+            $prev = null;
+            foreach (preg_split('/\n\s*/', $m[2]) ?: [] as $line) {
+                $line = trim($line);
+                if ($line === '' || !preg_match('/^`(\w+)`\s+(.+?),?$/', $line, $col)) {
+                    continue; // keys and constraints
+                }
+                $name = $col[1];
+                $def = rtrim($col[2], ',');
+                if (!isset($existing[$table][$name])) {
+                    Database::pdo()->exec('ALTER TABLE ' . Database::name($m[1]) . ' ADD COLUMN `' . $name . '` ' . $def . ($prev ? ' AFTER `' . $prev . '`' : ''));
+                    $added[] = $m[1] . '.' . $name;
+                }
+                $prev = $name;
+            }
+        }
+        if ($added) {
+            Log::info('schema: added columns ' . implode(', ', $added));
+        }
+        return $added;
     }
 
     /** Insert permissions that do not exist yet and grant them to the system roles by the rules of seedRbac(). */
@@ -115,6 +174,7 @@ final class Installer
         self::createSchema();
         self::seedRbac();
         Seeder::run();
+        Translations::fill('es'); // Spanish texts of the shipped content (same dictionaries as the automatic upgrade)
         if ((int) Database::value('SELECT COUNT(*) FROM users') === 0) {
             $role = Database::fetch("SELECT id FROM roles WHERE is_super = 1 ORDER BY id LIMIT 1");
             $admin += Config::get('admin');

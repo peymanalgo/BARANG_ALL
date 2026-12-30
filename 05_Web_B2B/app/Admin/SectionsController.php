@@ -40,6 +40,7 @@ final class SectionsController extends Controller
                     'title_fa' => mb_substr(trim((string) ($in['title_fa'] ?? '')), 0, 120),
                     'chapter_fa' => mb_substr(trim((string) ($in['chapter_fa'] ?? '')), 0, 120),
                     'chapter_en' => mb_substr(trim((string) ($in['chapter_en'] ?? '')), 0, 120),
+                    'chapter_es' => mb_substr(trim((string) ($in['chapter_es'] ?? '')), 0, 120),
                     'accent' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) ($in['accent'] ?? '')) ? (string) $in['accent'] : null,
                     'anchor' => mb_substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($in['anchor'] ?? '')), 0, 60),
                     'enabled' => !empty($in['enabled']) ? 1 : 0,

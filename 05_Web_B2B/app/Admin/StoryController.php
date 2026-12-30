@@ -53,18 +53,21 @@ final class StoryController extends Controller
     private function save(?int $id): void
     {
         $this->protect('edit');
-        [$ok, $d, $errors] = $this->validate($this->req->body, ['index_fa' => 'required|max:40', 'title_fa' => 'nullable|max:500', 'title_en' => 'nullable|max:500'], ['index_fa' => 'شماره صحنه', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)']);
+        [$ok, $d, $errors] = $this->validate($this->req->body, ['index_fa' => 'required|max:40', 'title_fa' => 'nullable|max:500', 'title_en' => 'nullable|max:500', 'title_es' => 'nullable|max:500'], ['index_fa' => 'شماره صحنه', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'title_es' => 'عنوان (اسپانیایی)']);
         if (!$ok) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
         $b = $this->req->body;
         $s = static fn (string $k, int $max = 1000): ?string => (mb_substr(trim((string) ($b[$k] ?? '')), 0, $max) ?: null);
         $data = [
-            'index_fa' => $d['index_fa'], 'index_en' => $s('index_en', 60), 'index_label_fa' => $s('index_label_fa', 60), 'index_label_en' => $s('index_label_en', 60),
-            'title_fa' => $s('title_fa', 500), 'title_en' => $s('title_en', 500), 'en_line' => $s('en_line', 500), 'small_fa' => $s('small_fa'), 'small_en' => $s('small_en'),
-            'caption' => $s('caption'), 'intro_fa' => $this->html('intro_fa') ?: null, 'intro_en' => $this->html('intro_en') ?: null,
-            'plate_alt' => $s('plate_alt', 300), 'plate_label_fa' => $s('plate_label_fa', 300), 'plate_label_en' => $s('plate_label_en', 300), 'plate_caption' => $s('plate_caption', 300),
-            'tab_fa' => $s('tab_fa', 100), 'tab_en' => $s('tab_en', 100), 'concept' => $s('concept', 20), 'has_film_link' => $this->bool('has_film_link'),
+            'index_fa' => $d['index_fa'], 'index_en' => $s('index_en', 60), 'index_label_fa' => $s('index_label_fa', 60), 'index_label_en' => $s('index_label_en', 60), 'index_label_es' => $s('index_label_es', 60),
+            'title_fa' => $this->html('title_fa', 'inline') ?: null, 'title_en' => $this->html('title_en', 'inline') ?: null, 'title_es' => $this->html('title_es', 'inline') ?: null,
+            'en_line' => $s('en_line', 500), 'caption' => $s('caption'),
+            'small_fa' => $this->html('small_fa', 'inline') ?: null, 'small_en' => $this->html('small_en', 'inline') ?: null, 'small_es' => $this->html('small_es', 'inline') ?: null,
+            'intro_fa' => $this->html('intro_fa') ?: null, 'intro_en' => $this->html('intro_en') ?: null, 'intro_es' => $this->html('intro_es') ?: null,
+            'plate_alt' => $s('plate_alt', 300), 'plate_label_fa' => $s('plate_label_fa', 300), 'plate_label_en' => $s('plate_label_en', 300), 'plate_label_es' => $s('plate_label_es', 300),
+            'plate_caption' => $s('plate_caption', 300),
+            'tab_fa' => $s('tab_fa', 100), 'tab_en' => $s('tab_en', 100), 'tab_es' => $s('tab_es', 100), 'concept' => $s('concept', 20), 'has_film_link' => $this->bool('has_film_link'),
             'enabled' => $this->bool('enabled'),
         ];
         $img = $this->upload('plate_file', 'image');
@@ -87,15 +90,19 @@ final class StoryController extends Controller
         Database::delete('story_values', 'scene_id = ?', [$sid]);
         $n = 0;
         foreach ((array) ($this->req->input('values', []) ?: []) as $v) {
-            $fa = trim((string) ($v['name_fa'] ?? ''));
-            $en = trim((string) ($v['name_en'] ?? ''));
-            if ($fa === '' && $en === '') {
+            // the form posts name[fa|en|es] and desc[fa|en|es]
+            $name = is_array($v['name'] ?? null) ? $v['name'] : $v;
+            $desc = is_array($v['desc'] ?? null) ? $v['desc'] : $v;
+            $fa = trim((string) ($name['fa'] ?? $name['name_fa'] ?? ''));
+            $en = trim((string) ($name['en'] ?? $name['name_en'] ?? ''));
+            $es = trim((string) ($name['es'] ?? $name['name_es'] ?? ''));
+            if ($fa === '' && $en === '' && $es === '') {
                 continue;
             }
             Database::insert('story_values', [
                 'scene_id' => $sid, 'color' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) ($v['color'] ?? '')) ? (string) $v['color'] : null,
-                'name_fa' => mb_substr($fa, 0, 100), 'name_en' => mb_substr($en, 0, 100) ?: null,
-                'desc_fa' => mb_substr(trim((string) ($v['desc_fa'] ?? '')), 0, 300) ?: null, 'desc_en' => mb_substr(trim((string) ($v['desc_en'] ?? '')), 0, 300) ?: null,
+                'name_fa' => mb_substr($fa, 0, 100), 'name_en' => mb_substr($en, 0, 100) ?: null, 'name_es' => mb_substr($es, 0, 100) ?: null,
+                'desc_fa' => mb_substr(trim((string) ($desc['fa'] ?? $desc['desc_fa'] ?? '')), 0, 300) ?: null, 'desc_en' => mb_substr(trim((string) ($desc['en'] ?? $desc['desc_en'] ?? '')), 0, 300) ?: null, 'desc_es' => mb_substr(trim((string) ($desc['es'] ?? $desc['desc_es'] ?? '')), 0, 300) ?: null,
                 'sort' => $n++,
             ]);
         }

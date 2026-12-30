@@ -135,10 +135,11 @@ final class Site
     {
         // The client posts the form fields as a flat JSON object (plus __token and lang); forms with file fields post multipart.
         $fields = $req->body;
-        $lang = in_array((string) ($fields['lang'] ?? ''), ['fa', 'en'], true) ? (string) $fields['lang'] : 'fa';
+        $lang = \App\Core\Lang::valid((string) ($fields['lang'] ?? '')) ? (string) $fields['lang'] : 'fa';
         unset($fields['lang'], $fields['__token']);
         $tr = static fn ($v) => is_array($v) ? ($v[$lang] ?? reset($v)) : $v;
-        $say = static fn (string $fa, string $en): string => $lang === 'fa' ? $fa : $en;
+        // visitor-facing message in the submitted language (Persian / English / Spanish)
+        $say = static fn (string $fa, string $en, string $es = ''): string => $lang === 'fa' ? $fa : ($lang === 'es' && $es !== '' ? $es : $en);
         $fail = static function (string $msg, int $status = 422) use ($lang): never {
             Request::json(['ok' => false, 'message' => $msg], $status);
         };
@@ -147,7 +148,7 @@ final class Site
         }
         $form = Database::fetch('SELECT * FROM forms WHERE `key` = ? AND enabled = 1', [$key]);
         if (!$form) {
-            $fail($say('این فرم غیرفعال است.', 'This form is disabled.'), 404);
+            $fail($say('این فرم غیرفعال است.', 'This form is disabled.', 'Este formulario está desactivado.'), 404);
         }
         if (!FormToken::check($key, (string) $req->input('__token', ''))) {
             $fail($tr(SiteData::load()->s('site', 'form_error')), 403);
@@ -160,16 +161,16 @@ final class Site
         $rateKey = 'rl.form.' . md5($ip);
         $hits = (int) (Cache::get($rateKey) ?? 0);
         if ($hits >= 10) {
-            $fail($say('تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد تلاش کنید.', 'Too many requests. Please try again later.'), 429);
+            $fail($say('تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد تلاش کنید.', 'Too many requests. Please try again later.', 'Demasiadas solicitudes. Inténtalo de nuevo más tarde.'), 429);
         }
         Cache::put($rateKey, (string) ($hits + 1), 600);
 
         $defs = Database::fetchAll('SELECT * FROM form_fields WHERE form_id = ? ORDER BY sort, id', [$form['id']]);
         $data = [];
         $errors = [];
-        $labelOf = static fn (array $f): string => $lang === 'en' ? (string) ($f['label_en'] ?: $f['label_fa']) : (string) $f['label_fa'];
+        $labelOf = static fn (array $f): string => \App\Core\Lang::pickCol($f, 'label', $lang) ?: (string) $f['label_fa'];
         $requiredMsg = static function (string $label) use ($say): string {
-            return $say('«' . $label . '» الزامی است.', '"' . $label . '" is required.');
+            return $say('«' . $label . '» الزامی است.', '"' . $label . '" is required.', '«' . $label . '» es obligatorio.');
         };
         // Pass 1: every text-like field; files are only stored when this pass is clean.
         foreach ($defs as $f) {
@@ -188,19 +189,19 @@ final class Site
             }
             if ($value !== '') {
                 if ($f['type'] === 'email' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
-                    $errors[] = $say('«' . $label . '» معتبر نیست.', '"' . $label . '" is not valid.');
+                    $errors[] = $say('«' . $label . '» معتبر نیست.', '"' . $label . '" is not valid.', '«' . $label . '» no es válido.');
                     continue;
                 }
                 if (in_array($f['type'], ['select', 'radio'], true)) {
                     $options = json_decode((string) $f['options'], true) ?: [];
                     $allowed = array_column($options, 'value');
                     if ($allowed && !in_array($value, $allowed, true)) {
-                        $errors[] = $say('مقدار «' . $label . '» معتبر نیست.', '"' . $label . '" has an invalid value.');
+                        $errors[] = $say('مقدار «' . $label . '» معتبر نیست.', '"' . $label . '" has an invalid value.', 'El valor de «' . $label . '» no es válido.');
                         continue;
                     }
                 }
                 if ($f['type'] === 'date' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $dm) || !checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1]))) {
-                    $errors[] = $say('«' . $label . '» تاریخ معتبر نیست (مثال 2026-05-01).', '"' . $label . '" is not a valid date (e.g. 2026-05-01).');
+                    $errors[] = $say('«' . $label . '» تاریخ معتبر نیست (مثال 2026-05-01).', '"' . $label . '" is not a valid date (e.g. 2026-05-01).', '«' . $label . '» no es una fecha válida (p. ej. 2026-05-01).');
                     continue;
                 }
                 if (mb_strlen($value) > 5000) {
@@ -226,11 +227,11 @@ final class Site
                 continue;
             }
             if ($err !== UPLOAD_ERR_OK) {
-                $errors[] = $say('«' . $label . '» به‌طور کامل ارسال نشد؛ حجم فایل را بررسی کنید.', '"' . $label . '" was not uploaded completely; check the file size.');
+                $errors[] = $say('«' . $label . '» به‌طور کامل ارسال نشد؛ حجم فایل را بررسی کنید.', '"' . $label . '" was not uploaded completely; check the file size.', '«' . $label . '» no se subió por completo; revisa el tamaño del archivo.');
                 continue;
             }
             if ((int) ($file['size'] ?? 0) > self::MAX_FILE_BYTES || count($stored) >= self::MAX_FILES) {
-                $errors[] = $say('حجم فایل «' . $label . '» بیش از ۱۰ مگابایت است یا تعداد فایل‌ها بیش از حد مجاز است.', '"' . $label . '" is larger than 10 MB or too many files were sent.');
+                $errors[] = $say('حجم فایل «' . $label . '» بیش از ۱۰ مگابایت است یا تعداد فایل‌ها بیش از حد مجاز است.', '"' . $label . '" is larger than 10 MB or too many files were sent.', '«' . $label . '» supera los 10 MB o se enviaron demasiados archivos.');
                 continue;
             }
             try {
@@ -275,7 +276,7 @@ final class Site
         }
         $lines[] = '';
         $lines[] = $lang === 'fa' ? 'زمان ثبت: ' . jalali(now()) . ' — IP: ' . client_ip() : 'Submitted: ' . now() . ' — IP: ' . client_ip();
-        $subject = '[' . config('app.name') . '] ' . ($lang === 'fa' ? $form['title_fa'] : ($form['title_en'] ?: $form['title_fa']));
+        $subject = '[' . config('app.name') . '] ' . \App\Core\Lang::pickCol($form, 'title', $lang === 'fa' ? 'fa' : 'en');
         $r = Mail::send((string) $form['email_to'], (string) $subject, implode("\n", $lines), $replyTo ?: null);
         if (!$r['ok']) {
             Log::error('mail failed: ' . $r['error']);

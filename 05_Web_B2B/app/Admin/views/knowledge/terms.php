@@ -27,12 +27,13 @@ $canEdit = $can('knowledge.edit');
   </div>
   <div class="card-body tight">
     <table class="table">
-      <thead><tr><th>اصطلاح (فارسی)</th><th>انگلیسی</th><th>موضوع</th><th>متن</th><th>مرتبط</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <thead><tr><th>اصطلاح (فارسی)</th><th>انگلیسی</th><th>اسپانیایی</th><th>موضوع</th><th>متن</th><th>مرتبط</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
           <td><?= \App\Core\Sanitize::html((string) $r['title_fa'], 'inline') ?: '<span class="muted">—</span>' ?><div class="cell-sub ltr muted"><?= e($r['id']) ?></div></td>
           <td class="ltr"><?= \App\Core\Sanitize::html((string) $r['title_en'], 'inline') ?: '<span class="muted">—</span>' ?></td>
+          <td class="ltr"><?= \App\Core\Sanitize::html((string) ($r['title_es'] ?? ''), 'inline') ?: '<span class="muted">—</span>' ?></td>
           <td class="small"><a href="<?= admin_url('knowledge/' . $r['topic_id']) ?>"><?= e(\App\Core\Sanitize::text((string) ($r['topic_fa'] ?: $r['topic_en']))) ?></a></td>
           <td class="small muted"><?php if ($r['draft_fa'] || $r['draft_en']): ?>دارد<?php else: ?>—<?php endif; ?></td>
           <td><?= fa_num($r['related'] ? count(preg_split('/\s+/', (string) $r['related'])) : 0) ?></td>
@@ -40,7 +41,7 @@ $canEdit = $can('knowledge.edit');
           <td class="row-actions"><a class="btn btn-light btn-xs" href="<?= admin_url('knowledge/terms/' . $r['id']) ?>"><?= admin_icon('edit', 13) ?> <?= $canEdit ? 'ویرایش' : 'مشاهده' ?></a></td>
         </tr>
       <?php endforeach; ?>
-      <?php if (!$rows): ?><tr><td colspan="7" class="empty">اصطلاحی پیدا نشد.</td></tr><?php endif; ?>
+      <?php if (!$rows): ?><tr><td colspan="8" class="empty">اصطلاحی پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
   </div>

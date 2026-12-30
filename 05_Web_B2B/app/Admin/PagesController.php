@@ -34,8 +34,8 @@ final class PagesController extends Controller
         $where = [];
         $args = [];
         if ($q !== '') {
-            $where[] = '(title_fa LIKE ? OR title_en LIKE ? OR slug LIKE ?)';
-            array_push($args, "%$q%", "%$q%", "%$q%");
+            $where[] = '(title_fa LIKE ? OR title_en LIKE ? OR title_es LIKE ? OR slug LIKE ?)';
+            array_push($args, "%$q%", "%$q%", "%$q%", "%$q%");
         }
         if (in_array($status, ['published', 'draft'], true)) {
             $where[] = 'status = ?';
@@ -43,7 +43,7 @@ final class PagesController extends Controller
         }
         $w = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
         $total = (int) Database::value('SELECT COUNT(*) FROM pages ' . $w, $args);
-        $rows = Database::fetchAll('SELECT id, slug, title_fa, title_en, status, image, sort, updated_at FROM pages ' . $w . ' ORDER BY sort, id LIMIT ' . (int) $offset . ', 30', $args);
+        $rows = Database::fetchAll('SELECT id, slug, title_fa, title_en, title_es, status, image, sort, updated_at FROM pages ' . $w . ' ORDER BY sort, id LIMIT ' . (int) $offset . ', 30', $args);
         $this->render('pages/index', [
             'rows' => $rows, 'total' => $total, 'page' => $page, 'perPage' => 30, 'q' => $q, 'status' => $status,
         ]);
@@ -107,12 +107,16 @@ final class PagesController extends Controller
             'title_fa' => $titleFa, 'title_en' => $titleEn !== '' ? $titleEn : null, 'slug' => $slug,
             'excerpt_fa' => mb_substr(trim((string) ($b['excerpt_fa'] ?? '')), 0, 1000) ?: null,
             'excerpt_en' => mb_substr(trim((string) ($b['excerpt_en'] ?? '')), 0, 1000) ?: null,
+            'excerpt_es' => mb_substr(trim((string) ($b['excerpt_es'] ?? '')), 0, 1000) ?: null,
             'body_fa' => Sanitize::html((string) ($b['body_fa'] ?? '')),
             'body_en' => Sanitize::html((string) ($b['body_en'] ?? '')) ?: null,
+            'body_es' => Sanitize::html((string) ($b['body_es'] ?? '')) ?: null,
             'seo_title_fa' => mb_substr(trim((string) ($b['seo_title_fa'] ?? '')), 0, 255) ?: null,
             'seo_title_en' => mb_substr(trim((string) ($b['seo_title_en'] ?? '')), 0, 255) ?: null,
+            'seo_title_es' => mb_substr(trim((string) ($b['seo_title_es'] ?? '')), 0, 255) ?: null,
             'meta_fa' => mb_substr(trim((string) ($b['meta_fa'] ?? '')), 0, 500) ?: null,
             'meta_en' => mb_substr(trim((string) ($b['meta_en'] ?? '')), 0, 500) ?: null,
+            'meta_es' => mb_substr(trim((string) ($b['meta_es'] ?? '')), 0, 500) ?: null,
             'template' => in_array($b['template'] ?? 'default', ['default', 'full'], true) ? $b['template'] : 'default',
             'status' => ($b['status'] ?? '') === 'draft' ? 'draft' : 'published',
             'sort' => max(0, (int) ($b['sort'] ?? 0)),

@@ -53,10 +53,39 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
         $groups[$cur]['items'][] = $item;
     }
     ?>
+    <?php
+    // current admin path ("/settings/hero") → highlights the open sub-menu entry
+    $adminPath = rtrim((string) preg_replace('#^/ADMIN#i', '', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)), '/');
+    ?>
     <?php foreach ($groups as $g): if (!$g['items']) { continue; } ?>
       <?php if ($g['title'] !== ''): ?><h6><?= e($g['title']) ?></h6><?php endif; ?>
-      <?php foreach ($g['items'] as $item): ?>
-        <a href="<?= h($item['url']) ?>"<?= admin_is_active($item['key']) ? ' class="active"' : '' ?>><?= admin_icon($item['icon']) ?><span><?= e($item['label']) ?></span><?php if ($item['key'] === 'submissions' && $newSubs > 0): ?><span class="count"><?= fa_num($newSubs) ?></span><?php endif; ?></a>
+      <?php foreach ($g['items'] as $item):
+        $subs = [];
+        foreach ((array) ($item['children'] ?? []) as $child) {
+            $group = substr((string) $child[0], (int) strrpos((string) $child[0], '/') + 1);
+            $perm = \App\Admin\SettingsSchema::has($group) ? \App\Admin\SettingsSchema::get($group)['perm'] . '.view' : $item['perm'];
+            if ($can($perm)) {
+                $subs[] = $child;
+            }
+        }
+        $active = admin_is_active($item['key']);
+        $open = $active && (bool) $subs;
+        ?>
+        <?php if ($subs): ?>
+        <div class="nav-item<?= $open ? ' open' : '' ?>" data-nav-item="<?= h($item['key']) ?>">
+          <div class="nav-row">
+            <a href="<?= h($item['url']) ?>"<?= $active ? ' class="active"' : '' ?>><?= admin_icon($item['icon']) ?><span><?= e($item['label']) ?></span></a>
+            <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="<?= $open ? 'true' : 'false' ?>" aria-label="زیرمنوی <?= e($item['label']) ?>"><?= admin_icon('chevron-down', 15) ?></button>
+          </div>
+          <div class="nav-sub" data-nav-sub<?= $open ? '' : ' hidden' ?>>
+            <?php foreach ($subs as $child): $childPath = '/' . ltrim($child[0], '/'); ?>
+            <a href="<?= admin_url($child[0]) ?>"<?= $adminPath === $childPath ? ' class="active"' : '' ?>><?= e($child[1]) ?></a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <?php else: ?>
+        <a href="<?= h($item['url']) ?>"<?= $active ? ' class="active"' : '' ?>><?= admin_icon($item['icon']) ?><span><?= e($item['label']) ?></span><?php if ($item['key'] === 'submissions' && $newSubs > 0): ?><span class="count"><?= fa_num($newSubs) ?></span><?php endif; ?></a>
+        <?php endif; ?>
       <?php endforeach; ?>
     <?php endforeach; ?>
   </nav>

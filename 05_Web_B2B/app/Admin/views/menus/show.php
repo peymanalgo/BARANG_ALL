@@ -25,7 +25,7 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
       <td style="padding-inline-start:<?= 12 + $level * 28 ?>px">
         <span class="cell-main"><?= e($o['title_fa'] ?? $it['title_fa']) ?></span>
         <?php if ($kids): ?><span class="badge badge-light"><?= fa_num(count($kids)) ?> زیرمنو</span><?php endif; ?>
-        <div class="cell-sub ltr"><?= e($o['title_en'] ?? (string) $it['title_en']) ?></div>
+        <div class="cell-sub ltr"><?= e($o['title_en'] ?? (string) $it['title_en']) ?><?= !empty($it['title_es']) ? ' · ' . h((string) $it['title_es']) : '' ?></div>
       </td>
       <td><code class="cell-ltr"><?= e($o['url'] ?? $it['url']) ?></code></td>
       <td class="center"><?= $it['enabled'] ? admin_badge('فعال', 'ok') : admin_badge('غیرفعال', 'light') ?> <?php if ($it['target']): ?><?= admin_badge('پنجره جدید', 'info') ?><?php endif; ?></td>
@@ -41,8 +41,7 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
         <form id="mi<?= $id ?>" method="post" action="<?= admin_url('menus/items/' . $id) ?>" enctype="multipart/form-data" class="form" style="padding:8px 0">
           <?= \App\Core\Csrf::field() ?>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));width:100%">
-            <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'value' => $o['title_fa'] ?? $it['title_fa'], 'required' => true, 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
-            <?= admin_field(['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'value' => $o['title_en'] ?? (string) $it['title_en'], 'dir' => 'ltr', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
+            <?= admin_field(['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $o['title_fa'] ?? $it['title_fa'], 'en' => $o['title_en'] ?? (string) $it['title_en'], 'es' => $o['title_es'] ?? (string) ($it['title_es'] ?? '')], 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
             <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $o['url'] ?? $it['url'], 'type' => 'url', 'required' => true, 'placeholder' => '/about یا #services', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"', 'hint' => 'نشانی نسبی (مثل /about یا #services) یا نشانی کامل.']) ?>
             <?= admin_field(['name' => 'parent_id', 'label' => 'زیرمنوی', 'type' => 'select', 'value' => (string) ($o['parent_id'] ?? (string) $it['parent_id']), 'options' => ['' => '— سطح اصلی —'] + array_column(array_filter($items, static fn ($x) => (int) $x['id'] !== $id), 'title_fa', 'id'), 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
             <?= admin_field(['name' => 'target', 'label' => 'باز شدن در پنجره جدید', 'type' => 'checkbox', 'value' => $it['target'] === '_blank' ? '1' : '0', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
@@ -73,8 +72,7 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
     <form method="post" action="<?= admin_url('menus/' . $menu['id'] . '/items') ?>" enctype="multipart/form-data">
       <?= \App\Core\Csrf::field() ?>
       <div class="form">
-        <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'value' => $old['title_fa'] ?? '', 'required' => true, 'half' => true]) ?>
-        <?= admin_field(['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'value' => $old['title_en'] ?? '', 'dir' => 'ltr', 'half' => true]) ?>
+        <?= admin_field(['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $old['title_fa'] ?? '', 'en' => $old['title_en'] ?? '', 'es' => $old['title_es'] ?? ''], 'readonly' => !$canEdit]) ?>
         <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $old['url'] ?? '', 'type' => 'url', 'required' => true, 'placeholder' => '/about یا #services', 'half' => true, 'two' => false]) ?>
         <?= admin_field(['name' => 'parent_id', 'label' => 'زیرمنوی', 'type' => 'select', 'value' => (string) ($old['parent_id'] ?? ''), 'options' => ['' => '— سطح اصلی —'] + array_column($items, 'title_fa', 'id'), 'half' => true]) ?>
         <?= admin_field(['name' => 'target', 'label' => 'باز شدن در پنجره جدید', 'type' => 'checkbox', 'value' => !empty($old['target']) ? '1' : '0', 'half' => true]) ?>

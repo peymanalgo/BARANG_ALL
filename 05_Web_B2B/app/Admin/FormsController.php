@@ -15,7 +15,7 @@ final class FormsController extends Controller
     protected string $nav = 'forms';
 
     public const TYPES = ['text' => 'متن کوتاه', 'email' => 'ایمیل', 'tel' => 'تلفن', 'url' => 'نشانی وب', 'number' => 'عدد', 'date' => 'تاریخ', 'textarea' => 'متن بلند (چند خط)', 'select' => 'فهرست انتخاب', 'radio' => 'چندگزینه‌ای (یک انتخاب)', 'checkbox' => 'تیک تأیید (یک گزینه)', 'file' => 'فایل پیوست (PDF/Office/ZIP تا ۱۰MB)'];
-    /** Field types whose options are entered one per line (value|fa|en). */
+    /** Field types whose options are entered one per line (value|fa|en|es). */
     public const OPTION_TYPES = ['select', 'radio'];
     public const AUTOCOMPLETE = ['' => 'خاموش (off)', 'name' => 'نام', 'organization' => 'نام سازمان', 'email' => 'ایمیل', 'tel' => 'تلفن', 'url' => 'نشانی وب'];
 
@@ -46,7 +46,7 @@ final class FormsController extends Controller
         $fields = $id ? Database::fetchAll('SELECT * FROM form_fields WHERE form_id = ? ORDER BY sort, id', [$id]) : [];
         foreach ($fields as &$f) {
             $o = json_decode((string) $f['options'], true) ?: [];
-            $f['options_text'] = implode("\n", array_map(static fn ($x) => implode('|', [(string) ($x['value'] ?? ''), (string) ($x['label_fa'] ?? ''), (string) ($x['label_en'] ?? '')]), $o));
+            $f['options_text'] = implode("\n", array_map(static fn ($x) => implode('|', [(string) ($x['value'] ?? ''), (string) ($x['label_fa'] ?? ''), (string) ($x['label_en'] ?? ''), (string) ($x['label_es'] ?? '')]), $o));
         }
         unset($f);
         $this->title = $row ? 'ویرایش فرم: ' . (string) $row['title_fa'] : 'فرم جدید';
@@ -59,8 +59,8 @@ final class FormsController extends Controller
         $body = $this->body();
         $isNew = $id === null;
         $key = strtolower(trim((string) ($body['key'] ?? '')));
-        $rules = ['title_fa' => 'required|max:120', 'title_en' => 'nullable|max:120'] + ($isNew ? ['key' => 'required|slug|max:40'] : []);
-        [$ok, $d, $errors] = $this->validate($body, $rules, ['key' => 'کلید فرم', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)']);
+        $rules = ['title_fa' => 'required|max:120', 'title_en' => 'nullable|max:120', 'title_es' => 'nullable|max:120'] + ($isNew ? ['key' => 'required|slug|max:40'] : []);
+        [$ok, $d, $errors] = $this->validate($body, $rules, ['key' => 'کلید فرم', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'title_es' => 'عنوان (اسپانیایی)']);
         if ($ok && $isNew && Database::fetch('SELECT id FROM forms WHERE `key` = ?', [$key])) {
             $ok = false;
             $errors['key'] = 'این کلید قبلاً استفاده شده است.';
@@ -70,9 +70,11 @@ final class FormsController extends Controller
         }
         $s = static fn (string $k, int $max = 500): ?string => (mb_substr(trim((string) ($body[$k] ?? '')), 0, $max) ?: null);
         $data = [
-            'title_fa' => $d['title_fa'], 'title_en' => mb_substr((string) ($d['title_en'] ?? ''), 0, 120) ?: null,
-            'button_fa' => $s('button_fa', 100), 'button_en' => $s('button_en', 100), 'success_fa' => $s('success_fa'), 'success_en' => $s('success_en'),
-            'error_fa' => $s('error_fa', 300), 'error_en' => $s('error_en', 300), 'note_fa' => $s('note_fa', 300), 'note_en' => $s('note_en', 300),
+            'title_fa' => $d['title_fa'], 'title_en' => mb_substr((string) ($d['title_en'] ?? ''), 0, 120) ?: null, 'title_es' => mb_substr((string) ($d['title_es'] ?? ''), 0, 120) ?: null,
+            'button_fa' => $s('button_fa', 100), 'button_en' => $s('button_en', 100), 'button_es' => $s('button_es', 100),
+            'success_fa' => $s('success_fa'), 'success_en' => $s('success_en'), 'success_es' => $s('success_es'),
+            'error_fa' => $s('error_fa', 300), 'error_en' => $s('error_en', 300), 'error_es' => $s('error_es', 300),
+            'note_fa' => $s('note_fa', 300), 'note_en' => $s('note_en', 300), 'note_es' => $s('note_es', 300),
             'email_to' => mb_substr(trim((string) ($body['email_to'] ?? '')), 0, 500) ?: null, 'notify' => $this->bool('notify'), 'enabled' => $this->bool('enabled'),
         ];
         // Several recipients allowed ("a@x.com, b@y.com"); everything that is not a valid address is rejected.
@@ -86,7 +88,8 @@ final class FormsController extends Controller
         $fields = [];
         foreach ((array) ($body['fields'] ?? []) as $fd) {
             $name = strtolower(preg_replace('/[^a-z0-9_]/', '_', (string) ($fd['name'] ?? '')));
-            $labelFa = trim((string) ($fd['label_fa'] ?? ''));
+            $label = is_array($fd['label'] ?? null) ? $fd['label'] : $fd; // label[fa|en|es] from the form
+            $labelFa = trim((string) ($label['fa'] ?? $label['label_fa'] ?? ''));
             if ($name === '' || $labelFa === '') {
                 continue;
             }
@@ -95,19 +98,22 @@ final class FormsController extends Controller
             $options = null;
             if (in_array($type, self::OPTION_TYPES, true)) {
                 $list = [];
+                // one option per line: value|Persian label|English label|Spanish label
                 foreach (preg_split('/\r\n|\n|\r/', (string) ($fd['options'] ?? '')) as $line) {
                     $parts = array_map('trim', explode('|', $line));
                     if (($parts[0] ?? '') === '') {
                         continue;
                     }
-                    $list[] = ['value' => mb_substr($parts[0], 0, 100), 'label_fa' => mb_substr($parts[1] ?? $parts[0], 0, 200), 'label_en' => mb_substr($parts[2] ?? '', 0, 200) ?: null];
+                    $list[] = ['value' => mb_substr($parts[0], 0, 100), 'label_fa' => mb_substr($parts[1] ?? $parts[0], 0, 200), 'label_en' => mb_substr($parts[2] ?? '', 0, 200) ?: null, 'label_es' => mb_substr($parts[3] ?? '', 0, 200) ?: null];
                 }
                 $options = json_encode($list, JSON_UNESCAPED_UNICODE);
             }
             $ac = (string) ($fd['autocomplete'] ?? '');
+            $ph = is_array($fd['placeholder'] ?? null) ? $fd['placeholder'] : $fd;
             $fields[] = [
-                'name' => mb_substr($name, 0, 60), 'type' => $type, 'label_fa' => mb_substr($labelFa, 0, 200), 'label_en' => mb_substr(trim((string) ($fd['label_en'] ?? '')), 0, 200) ?: null,
-                'placeholder_fa' => mb_substr(trim((string) ($fd['placeholder_fa'] ?? '')), 0, 200) ?: null, 'placeholder_en' => mb_substr(trim((string) ($fd['placeholder_en'] ?? '')), 0, 200) ?: null,
+                'name' => mb_substr($name, 0, 60), 'type' => $type, 'label_fa' => mb_substr($labelFa, 0, 200), 'label_en' => mb_substr(trim((string) ($label['en'] ?? $label['label_en'] ?? '')), 0, 200) ?: null, 'label_es' => mb_substr(trim((string) ($label['es'] ?? $label['label_es'] ?? '')), 0, 200) ?: null,
+                'placeholder_fa' => mb_substr(trim((string) ($ph['fa'] ?? $ph['placeholder_fa'] ?? '')), 0, 200) ?: null, 'placeholder_en' => mb_substr(trim((string) ($ph['en'] ?? $ph['placeholder_en'] ?? '')), 0, 200) ?: null,
+                'placeholder_es' => mb_substr(trim((string) ($ph['es'] ?? $ph['placeholder_es'] ?? '')), 0, 200) ?: null,
                 'required' => !empty($fd['required']) ? 1 : 0, 'wide' => !empty($fd['wide']) ? 1 : 0,
                 'autocomplete' => array_key_exists($ac, self::AUTOCOMPLETE) ? ($ac ?: null) : null, 'options' => $options,
             ];

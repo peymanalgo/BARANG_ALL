@@ -163,6 +163,7 @@ final class MediaController extends Controller
             'title' => mb_substr($this->str('title'), 0, 200) ?: null,
             'alt_fa' => mb_substr($this->str('alt_fa'), 0, 300) ?: null,
             'alt_en' => mb_substr($this->str('alt_en'), 0, 300) ?: null,
+            'alt_es' => mb_substr($this->str('alt_es'), 0, 300) ?: null,
         ], 'id = ?', [$id]);
         $this->audit('update', 'media', (string) $id, ['path' => $row['path']]);
         $this->redirect(admin_url('media'), 'اطلاعات فایل ذخیره شد.');

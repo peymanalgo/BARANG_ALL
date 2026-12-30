@@ -16,7 +16,7 @@ if ($LASTEXITCODE -ne 0) { throw 'db:dump failed - is the docker project running
 
 $excludes = @(
     './UI', './tools', './.git', './docker', './Dockerfile', './docker-compose.yml', './.dockerignore', './.gitignore',
-    './storage/cache/*', './storage/logs/*', './storage/export', './storage/secret.key', './storage/schema.v*', './.env'
+    './storage/cache/*', './storage/logs/*', './storage/export', './storage/i18n-work', './storage/secret.key', './storage/schema.v*', './.env'
 )
 $common = @('-a', '-c', '-f')
 $tarArgs = @()

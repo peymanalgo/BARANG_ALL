@@ -65,7 +65,7 @@ final class KnowledgeController extends Controller
         }
         $reading = $id ? Database::fetchAll('SELECT * FROM kb_reading WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
         $references = $id ? Database::fetchAll('SELECT * FROM kb_references WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
-        $terms = $id ? Database::fetchAll('SELECT id, title_fa, title_en, enabled FROM kb_terms WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
+        $terms = $id ? Database::fetchAll('SELECT id, title_fa, title_en, title_es, enabled FROM kb_terms WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
         // reading links may point at a term of any topic (the prototype does this for several research records)
         $allTerms = Database::fetchAll('SELECT x.id, x.topic_id, x.title_fa, x.title_en, k.title_fa AS topic_fa, k.title_en AS topic_en, k.sort AS topic_sort FROM kb_terms x JOIN kb_topics k ON k.id = x.topic_id ORDER BY k.sort, k.id, x.sort, x.id');
         $this->title = $row ? 'ویرایش موضوع: ' . str_limit(Sanitize::text((string) $row['title_fa']), 40) : 'موضوع جدید';
@@ -79,8 +79,8 @@ final class KnowledgeController extends Controller
         $isNew = $id === null;
         $slug = strtolower(trim((string) ($body['id'] ?? '')));
         if ($isNew) {
-            [$ok, $d, $errors] = $this->validate(['id' => $slug, 'title_fa' => (string) ($body['title_fa'] ?? ''), 'title_en' => (string) ($body['title_en'] ?? '')],
-                ['id' => 'required|slug|max:40', 'title_fa' => 'required|max:500', 'title_en' => 'required|max:500'], ['id' => 'شناسه موضوع', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)']);
+            [$ok, $d, $errors] = $this->validate(['id' => $slug, 'title_fa' => (string) ($body['title_fa'] ?? ''), 'title_en' => (string) ($body['title_en'] ?? ''), 'title_es' => (string) ($body['title_es'] ?? '')],
+                ['id' => 'required|slug|max:40', 'title_fa' => 'required|max:500', 'title_en' => 'required|max:500', 'title_es' => 'nullable|max:500'], ['id' => 'شناسه موضوع', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'title_es' => 'عنوان (اسپانیایی)']);
             if ($ok && Database::fetch('SELECT id FROM kb_topics WHERE id = ?', [$slug])) {
                 $ok = false;
                 $errors['id'] = 'این شناسه قبلاً استفاده شده است.';
@@ -92,23 +92,24 @@ final class KnowledgeController extends Controller
             if (!Database::fetch('SELECT id FROM kb_topics WHERE id = ?', [$id])) {
                 HttpException::abort(404, 'موضوع پیدا نشد.');
             }
-            [$ok, $d, $errors] = $this->validate(['title_fa' => (string) ($body['title_fa'] ?? ''), 'title_en' => (string) ($body['title_en'] ?? '')], ['title_fa' => 'required|max:500', 'title_en' => 'required|max:500'], ['title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)']);
+            [$ok, $d, $errors] = $this->validate(['title_fa' => (string) ($body['title_fa'] ?? ''), 'title_en' => (string) ($body['title_en'] ?? ''), 'title_es' => (string) ($body['title_es'] ?? '')], ['title_fa' => 'required|max:500', 'title_en' => 'required|max:500', 'title_es' => 'nullable|max:500'], ['title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'title_es' => 'عنوان (اسپانیایی)']);
             if (!$ok) {
                 $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $body);
             }
         }
         $titleFa = mb_substr($this->html('title_fa', 'inline'), 0, 500);
         $titleEn = mb_substr($this->html('title_en', 'inline'), 0, 500);
+        $titleEs = mb_substr($this->html('title_es', 'inline'), 0, 500);
         // browser title = English title + Persian title without its embedded English terms (as in the prototype data)
         $faPlain = Sanitize::text((string) preg_replace('#<bdi\b[^>]*>.*?</bdi>#us', '', $titleFa));
         $s = static fn (string $k, int $max = 1000): ?string => (mb_substr(trim((string) ($body[$k] ?? '')), 0, $max) ?: null);
         $data = [
-            'title_fa' => $titleFa, 'title_en' => $titleEn,
+            'title_fa' => $titleFa, 'title_en' => $titleEn, 'title_es' => $titleEs ?: null,
             'data_title' => mb_substr(trim(Sanitize::text($titleEn) . ' ' . $faPlain), 0, 300) ?: null,
-            'article_fa' => $this->html('article_fa') ?: null, 'article_en' => $this->html('article_en') ?: null,
-            'reading_label_fa' => $s('reading_label_fa', 200), 'reading_label_en' => $s('reading_label_en', 200),
-            'references_label_fa' => $s('references_label_fa', 100), 'references_label_en' => $s('references_label_en', 100),
-            'index_note_fa' => $s('index_note_fa', 500), 'index_note_en' => $s('index_note_en', 500),
+            'article_fa' => $this->html('article_fa') ?: null, 'article_en' => $this->html('article_en') ?: null, 'article_es' => $this->html('article_es') ?: null,
+            'reading_label_fa' => $s('reading_label_fa', 200), 'reading_label_en' => $s('reading_label_en', 200), 'reading_label_es' => $s('reading_label_es', 200),
+            'references_label_fa' => $s('references_label_fa', 100), 'references_label_en' => $s('references_label_en', 100), 'references_label_es' => $s('references_label_es', 100),
+            'index_note_fa' => $s('index_note_fa', 500), 'index_note_en' => $s('index_note_en', 500), 'index_note_es' => $s('index_note_es', 500),
             'enabled' => $this->bool('enabled'), 'updated_at' => now(),
         ];
         $readingRows = [];
@@ -117,7 +118,7 @@ final class KnowledgeController extends Controller
             if ($target === '' || !Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$target])) {
                 continue;
             }
-            $readingRows[] = ['target' => mb_substr($target, 0, 40), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null];
+            $readingRows[] = ['target' => mb_substr($target, 0, 40), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null, 'es' => mb_substr(trim((string) ($r['es'] ?? '')), 0, 300) ?: null];
         }
         $refRows = [];
         foreach ((array) ($body['references'] ?? []) as $r) {
@@ -125,7 +126,7 @@ final class KnowledgeController extends Controller
             if ($url === '' || !Sanitize::safeUrl($url)) {
                 continue;
             }
-            $refRows[] = ['url' => mb_substr($url, 0, 500), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null];
+            $refRows[] = ['url' => mb_substr($url, 0, 500), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null, 'es' => mb_substr(trim((string) ($r['es'] ?? '')), 0, 300) ?: null];
         }
         $tid = $id ?? $slug;
         Database::transaction(static function () use ($isNew, $tid, &$data, $readingRows, $refRows): void {
@@ -219,14 +220,15 @@ final class KnowledgeController extends Controller
         }
         $titleFa = mb_substr($this->html('title_fa', 'inline'), 0, 500);
         $titleEn = mb_substr($this->html('title_en', 'inline'), 0, 500);
+        $titleEs = mb_substr($this->html('title_es', 'inline'), 0, 500);
         if (Sanitize::text($titleFa) === '' && Sanitize::text($titleEn) === '') {
             $this->back('عنوان اصطلاح (فارسی یا انگلیسی) را وارد کنید.', [], $body);
         }
         $related = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,]+/', (string) ($body['related'] ?? ''))))));
         $related = array_slice(array_filter($related, static fn ($r) => Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$r])), 0, 12);
         $data = [
-            'topic_id' => $topicId, 'title_fa' => $titleFa ?: null, 'title_en' => $titleEn ?: null,
-            'draft_fa' => $this->html('draft_fa') ?: null, 'draft_en' => $this->html('draft_en') ?: null,
+            'topic_id' => $topicId, 'title_fa' => $titleFa ?: null, 'title_en' => $titleEn ?: null, 'title_es' => $titleEs ?: null,
+            'draft_fa' => $this->html('draft_fa') ?: null, 'draft_en' => $this->html('draft_en') ?: null, 'draft_es' => $this->html('draft_es') ?: null,
             'related' => $related ? implode(' ', $related) : null, 'enabled' => $this->bool('enabled'), 'updated_at' => now(),
         ];
         if ($id) {

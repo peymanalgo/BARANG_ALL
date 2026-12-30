@@ -1,10 +1,13 @@
-/* BARANG control panel — vanilla JS, no dependencies. */
+/* BARANG control panel — vanilla JS, no dependencies (TinyMCE is loaded on demand for rich-text fields). */
 (function () {
   'use strict';
   var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
   var ADMIN = '/ADMIN';
+  var TINYMCE = '/assets/admin/tinymce/';
   var fa = function (n) { return String(n).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
   var FILE_SVG = '<svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+  var EYE = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
   function toast(msg) {
     var t = document.querySelector('.toast');
@@ -38,7 +41,33 @@
       if (um) { dd.classList.toggle('open'); return; }
       if (!e.target.closest('.usermenu')) { dd.classList.remove('open'); }
     }
+    // sidebar sub-menu (chevron beside the item); the open state is remembered for the session
+    var tog = e.target.closest('[data-nav-toggle]');
+    if (tog) {
+      var item = tog.closest('[data-nav-item]');
+      var open = !item.classList.contains('open');
+      item.classList.toggle('open', open);
+      tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+      item.querySelector('[data-nav-sub]').hidden = !open;
+      try {
+        var st = JSON.parse(sessionStorage.getItem('admin-nav') || '{}');
+        st[item.getAttribute('data-nav-item')] = open ? 1 : 0;
+        sessionStorage.setItem('admin-nav', JSON.stringify(st));
+      } catch (err) { }
+      e.preventDefault();
+    }
   });
+  (function () {
+    var st;
+    try { st = JSON.parse(sessionStorage.getItem('admin-nav') || '{}'); } catch (err) { st = {}; }
+    document.querySelectorAll('[data-nav-item]').forEach(function (item) {
+      if (st[item.getAttribute('data-nav-item')]) {
+        item.classList.add('open');
+        var s = item.querySelector('[data-nav-sub]'); if (s) { s.hidden = false; }
+        var t = item.querySelector('[data-nav-toggle]'); if (t) { t.setAttribute('aria-expanded', 'true'); }
+      }
+    });
+  })();
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-confirm]');
     if (a && !confirm(a.getAttribute('data-confirm'))) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -52,10 +81,6 @@
     return host.querySelector('[data-media-preview]') || (host.parentElement && host.parentElement.querySelector('[data-media-preview]')) || null;
   }
   document.addEventListener('submit', function () {
-    document.querySelectorAll('.rt textarea[data-rt-area]').forEach(function (ta) {
-      var edit = ta.parentElement.querySelector('[data-rt-edit]');
-      if (edit) { ta.value = edit.innerHTML.replace(/<p><br><\/p>/g, '').trim(); }
-    });
     var order = document.querySelector('input[name=order][data-order-input]');
     if (order) {
       var ids = [];
@@ -88,8 +113,19 @@
     }
   });
   document.addEventListener('click', function (e) {
+    // show / hide a password: the eye button sits at the far end of the (LTR) field, never over the typed text
     var t = e.target.closest('.pw-toggle');
-    if (t) { var inp = t.parentElement.querySelector('input'); inp.type = inp.type === 'password' ? 'text' : 'password'; t.textContent = inp.type === 'password' ? 'نمایش' : 'پنهان'; }
+    if (t) {
+      var inp = t.parentElement.querySelector('input');
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      t.innerHTML = show ? EYE_OFF : EYE;
+      t.setAttribute('aria-label', show ? 'پنهان کردن رمز' : 'نمایش رمز');
+      t.setAttribute('title', show ? 'پنهان کردن رمز' : 'نمایش رمز');
+      inp.focus();
+      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) { }
+      return;
+    }
     var c = e.target.closest('[data-copy]');
     if (c) {
       var v = c.getAttribute('data-copy');
@@ -98,55 +134,156 @@
     }
   });
 
-  /* ---------- rich text ---------- */
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('.rt-toolbar [data-cmd]');
-    if (!b) { return; }
-    e.preventDefault();
-    var edit = b.closest('.rt').querySelector('[data-rt-edit]');
-    edit.focus();
-    var cmd = b.getAttribute('data-cmd');
-    if (cmd === 'link') {
-      var url = prompt('نشانی پیوند (https://… یا #…)', '');
-      if (!url) { return; }
-      url = url.trim();
-      if (/^#/.test(url) || /^https?:\/\//i.test(url)) { document.execCommand('createLink', false, url); } else { toast('نشانی باید با http:// ، https:// یا # شروع شود'); }
-      return;
+  /* ---------- rich-text editor (TinyMCE 8, self-hosted under /assets/admin/tinymce) ---------- */
+  var editorLoading = null;
+  function loadEditor() {
+    if (window.tinymce) { return Promise.resolve(window.tinymce); }
+    if (editorLoading) { return editorLoading; }
+    editorLoading = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      var own = document.querySelector('script[src*="admin.js"]');
+      s.src = TINYMCE + 'tinymce.min.js' + (own && own.src.indexOf('?v=') > 0 ? own.src.slice(own.src.indexOf('?v=')) : '');
+      s.onload = function () { resolve(window.tinymce); };
+      s.onerror = function () { editorLoading = null; reject(new Error('tinymce')); };
+      document.head.appendChild(s);
+    });
+    return editorLoading;
+  }
+  var EMOJI = ['😀', '😃', '😄', '😁', '😉', '😊', '😍', '😘', '😎', '🤔', '😐', '🙂', '🙄', '😥', '😭', '😅', '😂', '🤗', '🤝', '👏', '👍', '👎', '🙏', '💪', '✌️', '🎉', '✨', '⭐', '🌟', '💡', '❗', '❓', '✅', '❌', '⬅️', '➡️', '⬆️', '⬇️', '📞', '📧', '🌐', '🔒', '🎨', '📷', '🎬', '📚', '📌', '🔗', '🧵', '🪡', '📐', '🧭', '🎯', '🚀', '❤️', '💙', '🤍'];
+  function initEditors(scope) {
+    var areas = (scope || document).querySelectorAll('textarea[data-editor]');
+    if (!areas.length) { return; }
+    loadEditor().then(function () {
+      Array.prototype.forEach.call(areas, function (ta) {
+        if (!ta.dataset.ready) {
+          ta.dataset.ready = '1';
+          initEditor(ta);
+        }
+      });
+    }).catch(function () { toast('ویرایشگر بارگذاری نشد؛ فیلد به‌صورت متن ساده قابل ویرایش است.'); });
+  }
+  function initEditor(ta) {
+    var full = ta.getAttribute('data-editor') === 'full';
+    var dir = ta.getAttribute('data-dir') === 'ltr' ? 'ltr' : 'rtl';
+    var lang = /(_es|\[es\])$/.test(ta.name || '') ? 'es' : (dir === 'ltr' ? 'en' : 'fa');
+    var rows = parseInt(ta.getAttribute('rows'), 10) || 4;
+    var formsEl = document.getElementById('editor-forms');
+    var cfg = {
+      target: ta,
+      // TinyMCE 8 asks for a licence key; "gpl" selects the GPL-2.0-or-later licence this project is distributed under (see tinymce/LICENSE.md)
+      license_key: 'gpl',
+      language: 'fa',
+      language_url: TINYMCE + 'langs/fa.js',
+      directionality: dir,
+      width: '100%',
+      height: Math.min(900, Math.max(170, rows * 38 + 80)),
+      min_height: 150,
+      max_height: 1000,
+      autoresize_bottom_margin: 14,
+      autoresize_on_init: true,
+      plugins: full
+        ? 'advlist anchor autolink autoresize charmap code directionality fullscreen help image link lists preview searchreplace table visualblocks wordcount'
+        : 'autolink autoresize code directionality link lists wordcount',
+      menubar: full ? 'file edit view insert format tools table help' : false,
+      toolbar: full
+        ? 'blocks fontfamily fontsize lineheight | bold italic underline strikethrough forecolor backcolor | alignleft aligncenter alignright | bullist numlist outdent indent | blockquote hr sub sup | link anchor image table | charmap emoji kbterm insertform | ltr rtl removeformat | undo redo | searchreplace code fullscreen preview'
+        : 'bold italic underline strikethrough forecolor backcolor fontfamily fontsize | bullist numlist link | ltr rtl removeformat | undo redo | code',
+      toolbar_mode: 'wrap',
+      toolbar_sticky: false,
+      contextmenu: 'link image table',
+      block_formats: 'پاراگراف=p;تیتر 2=h2;تیتر 3=h3;تیتر 4=h4;تیتر 5=h5;تیتر 6=h6;بلوک=div;پیش‌فرمت=pre',
+      font_family_formats: 'Vazirmatn=Vazirmatn, sans-serif;Bodoni Moda=Bodoni Moda, serif;Arial=Arial, Helvetica, sans-serif;Georgia=Georgia, serif;Times New Roman=Times New Roman, Times, serif;Tahoma=Tahoma, sans-serif;Verdana=Verdana, Geneva, sans-serif;Segoe UI=Segoe UI, sans-serif;Trebuchet MS=Trebuchet MS, sans-serif;Consolas=Consolas, monospace;Courier New=Courier New, Courier, monospace',
+      font_size_formats: '8pt 10pt 12pt 13pt 14pt 16pt 18pt 20pt 22pt 24pt 28pt 32pt 36pt 42pt 48pt 56pt 64pt 72pt',
+      line_height_formats: '1 1.2 1.4 1.6 1.8 2 2.2 2.6 3',
+      inline_styles: true,
+      entity_encoding: 'raw',
+      fix_list_elements: true,
+      remove_trailing_brs: true,
+      browser_spellcheck: true,
+      elementpath: false,
+      promotion: false,
+      statusbar: true,
+      resize: false,
+      hidden_input: false,
+      readonly: ta.readOnly || ta.hasAttribute('data-readonly'),
+      image_advtab: true,
+      image_caption: true,
+      images_reuse_filename: true,
+      images_upload_credentials: true,
+      link_default_protocol: 'https',
+      anchor_top: '#top',
+      anchor_bottom: '#bottom',
+      table_default_attributes: { border: '1' },
+      table_default_styles: { 'border-collapse': 'collapse', width: '100%' },
+      table_toolbar: 'tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol',
+      table_appearance_options: true,
+      table_cell_advtab: true,
+      table_row_advtab: true,
+      preview_styles: 'font-family font-size font-weight font-style text-decoration text-transform color background-color border border-radius text-align margin padding width height line-height',
+      content_css: [TINYMCE + 'skins/content/default/content.min.css', '/assets/admin/editor.css'],
+      body_class: 'editor-' + dir,
+      images_upload_handler: function (blobInfo) {
+        return new Promise(function (resolve, reject) {
+          var fd = new FormData();
+          fd.append('_token', csrf);
+          fd.append('files[]', blobInfo.blob(), blobInfo.filename());
+          post(ADMIN + '/media/upload', fd).then(function (j) {
+            if (!j.ok || !(j.items || []).length) { reject(new Error((j && j.message) || 'upload')); return; }
+            resolve(j.items[0].url);
+          }).catch(function () { reject(new Error('upload')); });
+        });
+      },
+      file_picker_callback: function (callback, value, meta) {
+        openPicker({
+          type: meta.filetype === 'image' ? 'image' : (meta.filetype === 'media' ? 'video' : 'file'),
+          onChoose: function (m) { callback(m.url, { alt: '', text: '' }); },
+        });
+      },
+      setup: function (ed) {
+        ed.ui.registry.addMenuButton('emoji', {
+          icon: 'emoji', tooltip: 'شکلک',
+          fetch: function (done) {
+            done(EMOJI.map(function (s) { return { type: 'menuitem', text: s, onAction: function () { ed.insertContent(s); } }; }));
+          },
+        });
+        if (full) {
+          // Latin technical term inside Persian text: <bdi class="kb-technical" lang="en" dir="ltr"> (the format is registered in init_instance_callback)
+          ed.ui.registry.addToggleButton('kbterm', {
+            icon: 'translation', tooltip: 'اصطلاح لاتین (واژه انگلیسی)',
+            onSetup: function (api) {
+              var sync = function () { api.setActive(!!ed.formatter && ed.formatter.match('kbterm')); };
+              ed.on('NodeChange SelectionChange', sync);
+              return function () { ed.off('NodeChange SelectionChange', sync); };
+            },
+            onAction: function () { ed.formatter.toggle('kbterm'); },
+          });
+          ed.ui.registry.addMenuButton('insertform', {
+            text: 'درج فرم', tooltip: 'قرار دادن یکی از فرم‌های سایت در متن',
+            fetch: function (done) {
+              var list = [];
+              try { list = JSON.parse(formsEl ? formsEl.textContent : '[]') || []; } catch (err) { list = []; }
+              done(list.map(function (f) {
+                return { type: 'menuitem', text: f.title + '  [' + f.key + ']', onAction: function () { ed.insertContent('<p>[form:' + f.key + ']</p><p></p>'); } };
+              }));
+            },
+          });
+        }
+      },
+      init_instance_callback: function (ed) {
+        var body = ed.getBody();
+        body.setAttribute('lang', lang);
+        body.setAttribute('spellcheck', 'true');
+        if (full && ed.formatter) {
+          ed.formatter.register('kbterm', { inline: 'bdi', classes: 'kb-technical', attributes: { lang: 'en', dir: 'ltr' } });
+        }
+      },
+    };
+    var p = window.tinymce.init(cfg);
+    if (p && p.catch) {
+      // a failed editor falls back to its plain textarea instead of staying blank
+      p.catch(function () { ta.dataset.ready = ''; ta.parentElement.classList.add('editor-plain'); });
     }
-    if (cmd === 'insertParagraph') {
-      var p = document.createElement('p'); p.appendChild(document.createElement('br'));
-      var sel = window.getSelection();
-      if (sel.rangeCount) { sel.getRangeAt(0).deleteContents(); sel.getRangeAt(0).insertNode(p); var r = document.createRange(); r.selectNodeContents(p); sel.removeAllRanges(); sel.addRange(r); }
-      edit.dispatchEvent(new Event('input', { bubbles: true }));
-      return;
-    }
-    if (cmd === 'bdi') {
-      // wrap the selection (or the word being typed) in an English technical term
-      var sel2 = window.getSelection();
-      if (!sel2.rangeCount || sel2.isCollapsed) {
-        toast('ابتدا متن انگلیسی را انتخاب کنید'); return;
-      }
-      var range = sel2.getRangeAt(0);
-      if (!edit.contains(range.commonAncestorContainer)) { toast('ابتدا متن انگلیسی را انتخاب کنید'); return; }
-      var bdi = document.createElement('bdi'); bdi.className = 'kb-technical'; bdi.lang = 'en'; bdi.dir = 'ltr';
-      try { range.surroundContents(bdi); } catch (err) { bdi.appendChild(range.extractContents()); range.insertNode(bdi); }
-      edit.dispatchEvent(new Event('input', { bubbles: true }));
-      return;
-    }
-    try { document.execCommand(cmd, false, null); } catch (err) { }
-    edit.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  document.addEventListener('input', function (e) {
-    var edit = e.target.closest && e.target.closest('[data-rt-edit]');
-    if (edit) { var ta = edit.parentElement.querySelector('textarea[data-rt-area]'); if (ta) { ta.value = edit.innerHTML; } }
-  });
-  document.addEventListener('paste', function (e) {
-    var edit = e.target.closest && e.target.closest('[data-rt-edit]');
-    if (!edit) { return; }
-    e.preventDefault();
-    var text = (e.clipboardData || window.clipboardData).getData('text/plain');
-    document.execCommand('insertText', false, text);
-  });
+  }
 
   /* ---------- repeater ---------- */
   function renumber(rep) {
@@ -173,6 +310,7 @@
       var row = wrap.firstElementChild;
       rows.appendChild(row);
       renumber(rep);
+      initEditors(row);
       var first = row.querySelector('input:not([type=hidden]):not([readonly]),select,textarea');
       if (first) { first.focus(); }
       return;
@@ -220,13 +358,24 @@
   });
 
   /* ---------- media picker ---------- */
-  var picker = null, pickerTarget = null, pickerType = 'image', pickerPage = 1, pickerQ = '';
+  var picker = null, pickerTarget = null, pickerType = 'image', pickerPage = 1, pickerQ = '', pickerOnChoose = null;
   function pickerUrl() { return ADMIN + '/media/json?type=' + encodeURIComponent(pickerType) + '&q=' + encodeURIComponent(pickerQ) + '&page=' + pickerPage; }
   function itemHtml(m) {
     return (m.kind === 'image' ? '<img src="' + esc(m.url) + '" alt="" loading="lazy">' : (m.kind === 'video' ? '<video src="' + esc(m.url) + '" muted preload="metadata"></video>' : '<div class="file-ic">' + FILE_SVG + '</div>')) +
       '<div class="cap" title="' + esc(m.path) + '">' + esc(m.path) + '</div>';
   }
+  function closePicker() {
+    if (picker) { picker.classList.remove('open'); }
+    pickerOnChoose = null;
+    pickerTarget = null;
+  }
   function choose(m) {
+    if (pickerOnChoose) {
+      var cb = pickerOnChoose;
+      closePicker();
+      cb(m);
+      return;
+    }
     if (!pickerTarget) { return; }
     pickerTarget.value = m.path;
     var box = previewBox(pickerTarget);
@@ -234,7 +383,7 @@
       box.innerHTML = m.kind === 'video' ? '<video src="' + esc(m.url) + '" controls muted preload="metadata"></video>' : (m.kind === 'image' ? '<img src="' + esc(m.url) + '" alt="" loading="lazy">' : '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.path) + '</a>');
     }
     pickerTarget.dispatchEvent(new Event('input', { bubbles: true }));
-    picker.classList.remove('open');
+    closePicker();
     toast('انتخاب شد');
   }
   function pickerPageLoad() {
@@ -257,23 +406,30 @@
       if (more) { more.addEventListener('click', function () { pickerPage++; pickerPageLoad(); }); }
     }).catch(function () { grid.innerHTML = '<div class="empty">خطا در بارگذاری رسانه‌ها</div>'; });
   }
+  /** Opens the media library: either to fill an input (target) or to hand the chosen file to a callback (TinyMCE image dialog). */
+  function openPicker(o) {
+    picker = picker || document.getElementById('media-picker');
+    if (!picker) { toast('دسترسی به رسانه‌ها برای این حساب فعال نیست'); return false; }
+    pickerTarget = o.target || null;
+    pickerOnChoose = o.onChoose || null;
+    pickerType = o.type || 'image';
+    pickerPage = 1; pickerQ = '';
+    var q = picker.querySelector('[data-picker-q]');
+    if (q) { q.value = ''; }
+    picker.querySelector('[data-picker-title]').textContent = pickerType === 'video' ? 'انتخاب ویدیو' : (pickerType === 'file' ? 'انتخاب فایل' : 'انتخاب تصویر');
+    picker.classList.add('open');
+    pickerPageLoad();
+    return true;
+  }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-picker]');
-    picker = picker || document.getElementById('media-picker');
-    if (btn && picker) {
+    if (btn) {
       e.preventDefault();
       var host = btn.closest('.media-field, .media-row, td, .field');
-      pickerTarget = host ? host.querySelector('[data-media-input]') : null;
-      pickerType = btn.getAttribute('data-type') || 'image';
-      pickerPage = 1; pickerQ = '';
-      var q = picker.querySelector('[data-picker-q]');
-      if (q) { q.value = ''; }
-      picker.querySelector('[data-picker-title]').textContent = pickerType === 'video' ? 'انتخاب ویدیو' : (pickerType === 'file' ? 'انتخاب فایل' : 'انتخاب تصویر');
-      picker.classList.add('open');
-      pickerPageLoad();
+      openPicker({ target: host ? host.querySelector('[data-media-input]') : null, type: btn.getAttribute('data-type') || 'image' });
       return;
     }
-    if (picker && (e.target.closest('[data-picker-close]') || e.target.classList.contains('modal-bg'))) { picker.classList.remove('open'); }
+    if (picker && (e.target.closest('[data-picker-close]') || e.target.classList.contains('modal-bg'))) { closePicker(); }
     if (picker && e.target.closest('[data-picker-refresh]')) { pickerPageLoad(); }
   });
   document.addEventListener('input', function (e) {
@@ -284,7 +440,7 @@
     var f = e.target.closest && e.target.closest('[data-picker-upload]');
     if (f && f.files.length) { uploadFiles(f.files, function () { pickerPage = 1; pickerPageLoad(); }); f.value = ''; }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && picker) { picker.classList.remove('open'); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && picker) { closePicker(); } });
 
   /* ---------- uploads ---------- */
   document.addEventListener('change', function (e) {
@@ -415,4 +571,6 @@
       li.hidden = v !== '' && li.getAttribute('data-search').indexOf(v) === -1;
     });
   });
+
+  initEditors(document);
 })();

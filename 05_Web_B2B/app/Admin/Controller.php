@@ -160,6 +160,47 @@ abstract class Controller
         return \App\Core\Sanitize::html($this->req->string($key), $profile);
     }
 
+    /** Trilingual texts of flat fields "<base>_fa|_en|_es" → [column => value|null] (trimmed, cut to length). */
+    protected function tri(string $base, int $max = 500): array
+    {
+        $out = [];
+        foreach (\App\Core\Lang::ALL as $l) {
+            $out[$base . '_' . $l] = mb_substr(trim((string) ($this->req->body[$base . '_' . $l] ?? '')), 0, $max) ?: null;
+        }
+        return $out;
+    }
+
+    /** Same for rich-text fields (sanitised HTML). */
+    protected function triHtml(string $base, string $profile = 'content'): array
+    {
+        $out = [];
+        foreach (\App\Core\Lang::ALL as $l) {
+            $out[$base . '_' . $l] = \App\Core\Sanitize::html((string) ($this->req->body[$base . '_' . $l] ?? ''), $profile) ?: null;
+        }
+        return $out;
+    }
+
+    /** Trilingual value of a name[fa|en|es] input (settings, repeater rows): complete array, missing languages fall back en → fa. */
+    protected static function langSet(mixed $raw, int $max = 500, bool $html = false): array
+    {
+        $v = ['fa' => '', 'en' => '', 'es' => ''];
+        if (is_string($raw)) {
+            $v['fa'] = $raw; // legacy plain value
+        } else {
+            foreach (\App\Core\Lang::ALL as $l) {
+                $s = trim((string) (is_array($raw) ? ($raw[$l] ?? '') : ''));
+                $v[$l] = $html ? \App\Core\Sanitize::html($s) : $s;
+            }
+        }
+        foreach (\App\Core\Lang::ALL as $l) {
+            $v[$l] = mb_substr($v[$l], 0, $max);
+            if ($v[$l] === '' && $l !== 'fa') {
+                $v[$l] = $l === 'en' ? $v['fa'] : ($v['en'] !== '' ? $v['en'] : $v['fa']);
+            }
+        }
+        return $v;
+    }
+
     /** Optional uploaded file for a field; returns the stored path or '' when nothing was uploaded. */
     protected function upload(string $field, string $kind = 'auto'): string
     {

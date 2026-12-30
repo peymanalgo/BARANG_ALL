@@ -16,12 +16,10 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
     <div class="card-body">
       <?= admin_form_open($row ? admin_url('process/' . $row['id']) : admin_url('process'), ['id' => 'step-form']) ?>
       <div class="form">
-        <?= admin_field(['name' => 'name_fa', 'label' => 'نام مرحله (فارسی)', 'value' => $v('name_fa'), 'required' => true, 'readonly' => !$canEdit, 'half' => true]) ?>
-        <?= admin_field(['name' => 'name_en', 'label' => 'نام مرحله (انگلیسی)', 'value' => $v('name_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
+        <?= admin_field(['name' => 'name', 'label' => 'نام مرحله', 'tri' => true, 'value' => ['fa' => $v('name_fa'), 'en' => $v('name_en'), 'es' => $v('name_es')], 'readonly' => !$canEdit]) ?>
         <?= admin_field(['name' => 'code', 'label' => 'کد مرحله', 'value' => $v('code'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true, 'hint' => 'مثال: ERP یا POD؛ در برچسب «۰۱ / ERP» نمایش داده می‌شود.']) ?>
         <?= admin_field(['name' => 'core', 'label' => 'هسته مرحله', 'value' => $v('core'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true, 'hint' => 'شناسه یکتا برای شمارنده پیمایش؛ اگر خالی بماند از نام انگلیسی ساخته می‌شود.']) ?>
-        <?= admin_field(['name' => 'desc_fa', 'label' => 'توضیح (فارسی)', 'type' => 'textarea', 'value' => $v('desc_fa'), 'readonly' => !$canEdit]) ?>
-        <?= admin_field(['name' => 'desc_en', 'label' => 'توضیح (انگلیسی)', 'type' => 'textarea', 'value' => $v('desc_en'), 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
+        <?= admin_field(['name' => 'desc', 'label' => 'توضیح', 'type' => 'textarea', 'plain' => true, 'tri' => true, 'value' => ['fa' => $v('desc_fa'), 'en' => $v('desc_en'), 'es' => $v('desc_es')], 'readonly' => !$canEdit]) ?>
         <?php if ($canEdit): ?>
         <div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div>
         <?php endif; ?>

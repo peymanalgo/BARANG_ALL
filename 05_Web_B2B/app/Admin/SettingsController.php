@@ -29,12 +29,20 @@ final class SettingsController extends Controller
         return $g;
     }
 
+    /** Module the settings group belongs to (shown as the way back and highlighted in the sidebar). */
+    public static function parentOf(string $group): array
+    {
+        $nav = array_values(array_filter(admin_nav(), static fn (array $i): bool => ($i['key'] ?? '') === SettingsSchema::get($group)['nav']));
+        $item = $nav[0] ?? ['label' => 'داشبورد', 'url' => admin_url()];
+        return ['label' => $item['label'], 'url' => $item['url']];
+    }
+
     private function edit(string $group): void
     {
         $g = $this->setup($group);
         $this->protect('view');
         $this->render('settings/form', [
-            'group' => $group, 'g' => $g, 'values' => SettingsSchema::values($group), 'tabs' => SettingsSchema::visible(),
+            'group' => $group, 'g' => $g, 'values' => SettingsSchema::values($group), 'parent' => self::parentOf($group),
         ]);
     }
 
@@ -63,8 +71,8 @@ final class SettingsController extends Controller
                     foreach (SettingsSchema::repeater($name) as $sub => $ss) {
                         $sv = $row[$sub] ?? null;
                         if (!empty($ss['bi'])) {
-                            $v = ['fa' => trim((string) ($sv['fa'] ?? '')), 'en' => trim((string) ($sv['en'] ?? ''))];
-                            $any = $any || $v['fa'] !== '' || $v['en'] !== '';
+                            $v = self::langSet($sv, 500);
+                            $any = $any || $v['fa'] !== '';
                         } else {
                             $v = trim((string) ($sv ?? ''));
                             $any = $any || $v !== '';
@@ -92,19 +100,14 @@ final class SettingsController extends Controller
                     $new = $decoded;
                 }
             } elseif (!empty($spec['bi'])) {
-                $raw = is_array($raw) ? $raw : [];
-                $new = [];
-                foreach (['fa', 'en'] as $l) {
-                    $v = trim((string) ($raw[$l] ?? ''));
-                    $new[$l] = $type === 'html' ? Sanitize::html($v) : $v;
-                }
+                $new = self::langSet($raw, 100000, $type === 'html');
                 if (!empty($spec['required']) && $new['fa'] === '') {
                     $errors[$name] = '«' . $label . '» الزامی است.';
                     continue;
                 }
             } else {
                 $v = trim((string) ($raw ?? ''));
-                $new = $type === 'html' ? Sanitize::html($v) : $v;
+                $new = in_array($type, ['html', 'textarea'], true) && empty($spec['plain']) ? Sanitize::html($v, $type === 'html' ? 'content' : 'inline') : $v;
                 if ($type === 'url' && $v !== '' && !Sanitize::safeUrl($v)) {
                     $errors[$name] = '«' . $label . '» یک نشانی معتبر نیست.';
                     continue;

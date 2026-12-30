@@ -58,23 +58,26 @@ final class PartnershipController extends Controller
     private function save(?int $id): void
     {
         $this->protect('edit');
-        [$ok, $d, $errors] = $this->validate($this->req->body, ['label_fa' => 'required|max:100', 'label_en' => 'nullable|max:100', 'title_fa' => 'required|max:200', 'title_en' => 'nullable|max:200', 'desc_fa' => 'nullable|max:1000', 'desc_en' => 'nullable|max:1000'],
-            ['label_fa' => 'برچسب مسیر (فارسی)', 'label_en' => 'برچسب مسیر (انگلیسی)', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'desc_fa' => 'توضیح (فارسی)', 'desc_en' => 'توضیح (انگلیسی)']);
+        [$ok, $d, $errors] = $this->validate($this->req->body, ['label_fa' => 'required|max:100', 'label_en' => 'nullable|max:100', 'label_es' => 'nullable|max:100', 'title_fa' => 'required|max:200', 'title_en' => 'nullable|max:200', 'title_es' => 'nullable|max:200', 'desc_fa' => 'nullable|max:1000', 'desc_en' => 'nullable|max:1000', 'desc_es' => 'nullable|max:1000'],
+            ['label_fa' => 'برچسب مسیر (فارسی)', 'label_en' => 'برچسب مسیر (انگلیسی)', 'label_es' => 'برچسب مسیر (اسپانیایی)', 'title_fa' => 'عنوان (فارسی)', 'title_en' => 'عنوان (انگلیسی)', 'title_es' => 'عنوان (اسپانیایی)', 'desc_fa' => 'توضیح (فارسی)', 'desc_en' => 'توضیح (انگلیسی)', 'desc_es' => 'توضیح (اسپانیایی)']);
         if (!$ok) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
         $data = [
             'label_fa' => $d['label_fa'], 'label_en' => mb_substr((string) ($d['label_en'] ?? ''), 0, 100) ?: null, 'title_fa' => $d['title_fa'], 'title_en' => mb_substr((string) ($d['title_en'] ?? ''), 0, 200) ?: null,
-            'desc_fa' => mb_substr((string) ($d['desc_fa'] ?? ''), 0, 1000) ?: null, 'desc_en' => mb_substr((string) ($d['desc_en'] ?? ''), 0, 1000) ?: null, 'enabled' => $this->bool('enabled'),
+            'desc_fa' => mb_substr((string) ($d['desc_fa'] ?? ''), 0, 1000) ?: null, 'desc_en' => mb_substr((string) ($d['desc_en'] ?? ''), 0, 1000) ?: null, 'desc_es' => mb_substr((string) ($d['desc_es'] ?? ''), 0, 1000) ?: null,
+            'label_es' => mb_substr((string) ($d['label_es'] ?? ''), 0, 100) ?: null, 'title_es' => mb_substr((string) ($d['title_es'] ?? ''), 0, 200) ?: null, 'enabled' => $this->bool('enabled'),
         ];
         $buttons = [];
         foreach ((array) ($this->req->input('buttons', []) ?: []) as $b) {
-            $fa = trim((string) ($b['label_fa'] ?? ''));
+            // the form posts label[fa|en|es]
+            $label = is_array($b['label'] ?? null) ? $b['label'] : $b;
+            $fa = trim((string) ($label['fa'] ?? $label['label_fa'] ?? ''));
             if ($fa === '') {
                 continue;
             }
             $style = (string) ($b['style'] ?? 'out');
-            $buttons[] = ['label_fa' => mb_substr($fa, 0, 200), 'label_en' => mb_substr(trim((string) ($b['label_en'] ?? '')), 0, 200) ?: null, 'style' => $style === 'gold' ? 'gold' : 'out',
+            $buttons[] = ['label_fa' => mb_substr($fa, 0, 200), 'label_en' => mb_substr(trim((string) ($label['en'] ?? $label['label_en'] ?? '')), 0, 200) ?: null, 'label_es' => mb_substr(trim((string) ($label['es'] ?? $label['label_es'] ?? '')), 0, 200) ?: null, 'style' => $style === 'gold' ? 'gold' : 'out',
                 'service' => mb_substr(trim((string) ($b['service'] ?? '')), 0, 40) ?: null];
         }
         $rid = $id;

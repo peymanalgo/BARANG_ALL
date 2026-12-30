@@ -56,6 +56,7 @@ function admin_icon(string $name, int $size = 18): string
         'plus' => '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
         'trash' => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
         'eye' => '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+        'eye-off' => '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
         'search' => '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
         'upload' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
         'check' => '<polyline points="20 6 9 17 4 12"/>',
@@ -85,25 +86,114 @@ function admin_icon(string $name, int $size = 18): string
     return '<svg class="icon" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
 }
 
-/** Sidebar structure; items the current user may not see are dropped in the layout. */
+/** Opening of the standalone sign-in pages (login / forgot / reset): document head, brand panel and card header. */
+function admin_auth_open(string $title, string $headline, string $sub, ?string $logo, bool $solo = false): void
+{
+    $brandLogo = media_url($logo ?? '/media/seed/brand/logo.webp');
+    ?>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title><?= e($title) ?> — کنترل پنل</title>
+<link rel="icon" href="/media/seed/brand/favicon-32.png">
+<link rel="stylesheet" href="<?= admin_asset('admin.css') ?>">
+</head>
+<body class="login-page">
+<div class="login-shell<?= $solo ? ' solo' : '' ?>">
+  <?php if (!$solo): ?>
+  <aside class="login-art" aria-hidden="true">
+    <div class="login-glow"></div>
+    <div class="login-grid"></div>
+    <div class="login-art-inner">
+      <div class="login-mark"><img src="<?= h($brandLogo) ?>" alt=""></div>
+      <p class="login-kicker">BARANG · برنگ</p>
+      <h2>مدیریت محتوا و سامانه<br>وب‌سایت برنگ</h2>
+      <p class="login-lead">از این‌جا محتوای صفحه اصلی، صفحات، دانشنامه، فرم‌ها و رسانه‌ها را ویرایش کنید و در سه زبان منتشر کنید.</p>
+      <ul class="login-feats">
+        <li><span>فارسی</span><span>English</span><span>Español</span></li>
+        <li>ویرایشگر حرفه‌ای متن</li>
+        <li>رسانه‌ها، فرم‌ها و آمار بازدید</li>
+      </ul>
+    </div>
+    <div class="login-tiles">
+      <span class="tile t1"><?= admin_icon('book-open', 22) ?></span>
+      <span class="tile t2"><?= admin_icon('collage', 22) ?></span>
+      <span class="tile t3"><?= admin_icon('film', 22) ?></span>
+      <span class="tile t4"><?= admin_icon('grid', 22) ?></span>
+    </div>
+    <div class="login-art-foot"><a href="/">مشاهده سایت <?= admin_icon('external', 14) ?></a></div>
+  </aside>
+  <?php endif; ?>
+  <main class="login-card">
+    <div class="login-card-head">
+      <img class="login-logo-sm" src="<?= h($brandLogo) ?>" alt="BARANG">
+      <h1><?= e($headline) ?></h1>
+      <p class="sub"><?= e($sub) ?></p>
+    </div>
+<?php
+}
+
+/** Closing of the sign-in pages, with the show/hide-password behaviour (eye button at the far end of the LTR field). */
+function admin_auth_close(): void
+{
+    ?>
+  </main>
+</div>
+<script>
+(function () {
+  var EYE = '<?= admin_icon('eye', 20) ?>', EYE_OFF = '<?= admin_icon('eye-off', 20) ?>';
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('.pw-toggle');
+    if (!t) { return; }
+    var inp = t.parentElement.querySelector('input');
+    var show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    t.innerHTML = show ? EYE_OFF : EYE;
+    t.setAttribute('aria-label', show ? 'پنهان کردن رمز' : 'نمایش رمز');
+    t.setAttribute('title', show ? 'پنهان کردن رمز' : 'نمایش رمز');
+    t.setAttribute('aria-pressed', show ? 'true' : 'false');
+    inp.focus();
+    try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) { }
+  });
+})();
+</script>
+</body>
+</html>
+<?php
+}
+
+/**
+ * Sidebar structure; items the current user may not see are dropped in the layout.
+ * 'children' => [[admin path, label], …] renders a collapsible sub-menu under the item (settings groups that belong to the module).
+ */
 function admin_nav(): array
 {
     return [
         ['key' => 'dashboard', 'label' => 'داشبورد', 'url' => admin_url(), 'icon' => 'home', 'perm' => 'dashboard.view'],
         ['header' => 'ساختار و ظاهر'],
         ['key' => 'settings', 'label' => 'تنظیمات عمومی سایت', 'url' => admin_url('settings/site'), 'icon' => 'settings', 'perm' => 'settings.view'],
-        ['key' => 'sections', 'label' => 'فصل‌ها و ترتیب بخش‌ها', 'url' => admin_url('sections'), 'icon' => 'layers', 'perm' => 'sections.view'],
+        ['key' => 'sections', 'label' => 'فصل‌ها و ترتیب بخش‌ها', 'url' => admin_url('sections'), 'icon' => 'layers', 'perm' => 'sections.view',
+            'children' => [['settings/chapters', 'متن‌های نوار فصل‌ها']]],
         ['key' => 'header', 'label' => 'هدر و لوگو', 'url' => admin_url('settings/header'), 'icon' => 'header', 'perm' => 'header.view'],
         ['key' => 'menu', 'label' => 'منوها', 'url' => admin_url('menus'), 'icon' => 'list', 'perm' => 'menu.view'],
         ['key' => 'footer', 'label' => 'فوتر', 'url' => admin_url('settings/footer'), 'icon' => 'footer', 'perm' => 'footer.view'],
         ['header' => 'صفحه اصلی'],
-        ['key' => 'hero', 'label' => 'هیرو و کلاژ', 'url' => admin_url('hero'), 'icon' => 'collage', 'perm' => 'hero.view'],
-        ['key' => 'story', 'label' => 'داستان ما', 'url' => admin_url('story'), 'icon' => 'book-open', 'perm' => 'story.view'],
+        ['key' => 'hero', 'label' => 'هیرو و کلاژ', 'url' => admin_url('hero'), 'icon' => 'collage', 'perm' => 'hero.view',
+            'children' => [['settings/hero', 'متن‌های بخش']]],
+        ['key' => 'story', 'label' => 'داستان ما', 'url' => admin_url('story'), 'icon' => 'book-open', 'perm' => 'story.view',
+            'children' => [['settings/story', 'متن‌های بخش']]],
         ['key' => 'film', 'label' => 'فیلم برند', 'url' => admin_url('settings/film'), 'icon' => 'film', 'perm' => 'film.view'],
-        ['key' => 'process', 'label' => 'معماری تولید', 'url' => admin_url('process'), 'icon' => 'workflow', 'perm' => 'process.view'],
-        ['key' => 'services', 'label' => 'خدمات و قابلیت‌ها', 'url' => admin_url('services'), 'icon' => 'grid', 'perm' => 'services.view'],
-        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view'],
-        ['key' => 'partnership', 'label' => 'همکاری و تماس', 'url' => admin_url('partnership'), 'icon' => 'link', 'perm' => 'partnership.view'],
+        ['key' => 'process', 'label' => 'معماری تولید', 'url' => admin_url('process'), 'icon' => 'workflow', 'perm' => 'process.view',
+            'children' => [['settings/system', 'متن‌های بخش']]],
+        ['key' => 'services', 'label' => 'خدمات و قابلیت‌ها', 'url' => admin_url('services'), 'icon' => 'grid', 'perm' => 'services.view',
+            'children' => [['settings/services', 'متن‌های بخش']]],
+        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view',
+            'children' => [['settings/knowledge', 'متن‌های بخش']]],
+        ['key' => 'partnership', 'label' => 'همکاری و تماس', 'url' => admin_url('partnership'), 'icon' => 'link', 'perm' => 'partnership.view',
+            'children' => [['settings/partnership', 'متن‌های بخش'], ['settings/contact', 'تماس با ما'], ['settings/guide', 'یادداشت انتقال']]],
         ['header' => 'محتوا و پیام‌ها'],
         ['key' => 'pages', 'label' => 'صفحات', 'url' => admin_url('pages'), 'icon' => 'file', 'perm' => 'page.view'],
         ['key' => 'forms', 'label' => 'فرم‌ها', 'url' => admin_url('forms'), 'icon' => 'edit', 'perm' => 'form.view'],
@@ -170,10 +260,20 @@ function admin_input(string $type, string $name, mixed $value, array $opt = []):
     $types = ['text', 'email', 'url', 'tel', 'password', 'number', 'color', 'datetime-local', 'date', 'time', 'hidden', 'search'];
     if (in_array($type, $types, true)) {
         $inputType = $type === 'datetime-local' ? 'text' : $type;
-        return '<input type="' . $inputType . '" name="' . h($name) . '" value="' . h($v) . '" class="input ' . $cls . '"' . $attrs . '>';
+        $html = '<input type="' . $inputType . '" name="' . h($name) . '" value="' . h($v) . '" class="input ' . $cls . '"' . $attrs . '>';
+        if ($inputType === 'password') {
+            $html = '<div class="pw-wrap">' . $html . '<button type="button" class="pw-toggle" aria-label="نمایش رمز" title="نمایش رمز" aria-pressed="false">' . admin_icon('eye', 18) . '</button></div>';
+        }
+        return $html;
     }
-    if ($type === 'textarea') {
-        return '<textarea name="' . h($name) . '" class="input ' . $cls . '" rows="' . (int) ($opt['rows'] ?? 4) . '"' . $attrs . '>' . h($v) . '</textarea>';
+    if ($type === 'textarea' || $type === 'html') {
+        // Rich-text editor (TinyMCE, initialised by admin.js): "full" for page-like content, "light" (inline formatting) for
+        // multi-line texts, none for ['plain' => true] fields. Without JavaScript the plain textarea remains usable.
+        $mode = $type === 'html' ? 'full' : (empty($opt['plain']) ? 'light' : '');
+        $rows = (int) ($opt['rows'] ?? ($type === 'html' ? 6 : 3));
+        $ta = '<textarea name="' . h($name) . '" class="input" rows="' . $rows . '"' . $attrs . ($mode !== '' ? ' data-editor="' . $mode . '" data-dir="' . $dir . '"' : '')
+            . (!empty($opt['readonly']) ? ' data-readonly="1" readonly' : '') . '>' . h($v) . '</textarea>';
+        return '<div class="editor' . ($mode !== '' ? ' editor-' . $mode : ' editor-plain') . '">' . $ta . '</div>';
     }
     if ($type === 'select') {
         // Native select text is hidden (color: transparent) and drawn by .sel-text so every browser renders the RTL label identically.
@@ -193,24 +293,6 @@ function admin_input(string $type, string $name, mixed $value, array $opt = []):
     }
     if ($type === 'checkbox') {
         return '<input type="checkbox" name="' . h($name) . '" value="1"' . ($v === '1' || $v === 1 || $v === true ? ' checked' : '') . $attrs . '>';
-    }
-    if ($type === 'html') {
-        $id = 'rt_' . preg_replace('/[^A-Za-z0-9]/', '', $name) . '_' . bin2hex(random_bytes(3));
-        return '<div class="rt" data-rt>' .
-            '<div class="rt-toolbar">' .
-            '<button type="button" data-cmd="bold" title="پررنگ"><b>B</b></button>' .
-            '<button type="button" data-cmd="italic" title="مورب"><i>I</i></button>' .
-            '<button type="button" data-cmd="underline" title="زیرخط"><u>U</u></button>' .
-            '<button type="button" data-cmd="link" title="پیوند">پیوند</button>' .
-            '<button type="button" data-cmd="insertUnorderedList" title="فهرست">• فهرست</button>' .
-            '<button type="button" data-cmd="insertParagraph" title="پاراگراف جدید">¶ پاراگراف</button>' .
-            '<button type="button" data-cmd="insertLineBreak" title="شکست خط">⏎ خط</button>' .
-            '<button type="button" data-cmd="bdi" title="اصطلاح انگلیسی (bdi)">EN</button>' .
-            '<button type="button" data-cmd="removeFormat" title="پاک‌کردن قالب">پاک‌کردن قالب</button>' .
-            '</div>' .
-            '<div class="rt-edit" contenteditable="true" data-rt-edit dir="' . $dir . '"' . ($opt['rows'] ? ' style="min-height:' . ((int) $opt['rows'] * 1.6) . 'em"' : '') . '>' . ($v !== '' ? $v : '<p><br></p>') . '</div>' .
-            '<textarea name="' . h($name) . '" class="input" data-rt-area rows="' . (int) ($opt['rows'] ?? 4) . '" hidden' . $form . ($opt['readonly'] ?? false ? ' readonly' : '') . '>' . h($v) . '</textarea>' .
-            '</div>';
     }
     if (in_array($type, ['image', 'video', 'file'], true)) {
         $accept = $type === 'image' ? 'image/*' : ($type === 'video' ? 'video/*' : '');
@@ -241,8 +323,9 @@ function admin_media_preview(string $path, string $type = 'image'): string
 /**
  * A labelled field.
  *   ['name' => 'title', 'label' => 'عنوان', 'type' => 'text|textarea|html|select|checkbox|image|video|url|…', 'value' => …,
- *    'bi' => true (two inputs name[fa] / name[en]); 'options' => [v => label], 'hint' => '…', 'required' => true, 'rows' => 4,
- *    'dir' => 'ltr|rtl|auto', 'placeholder' => '…', 'class' => 'half', 'dir_en' => 'ltr']
+ *    'bi' => true (three inputs name[fa] / name[en] / name[es]); 'tri' => true (three inputs name_fa / name_en / name_es);
+ *    'options' => [v => label], 'hint' => '…', 'required' => true, 'required_en' => true, 'rows' => 4, 'plain' => true (textarea without editor),
+ *    'dir' => 'ltr|rtl|auto', 'placeholder' => '…', 'class' => 'half', 'dir_en' => 'ltr', 'dir_es' => 'ltr']
  */
 function admin_field(array $f): string
 {
@@ -251,6 +334,7 @@ function admin_field(array $f): string
     $label = (string) ($f['label'] ?? '');
     $type = (string) ($f['type'] ?? 'text');
     $bi = !empty($f['bi']);
+    $tri = !empty($f['tri']);
     $value = $f['value'] ?? '';
     $id = 'f_' . preg_replace('/[^A-Za-z0-9]/', '', $name) . '_' . (++$seq);
     $req = !empty($f['required']);
@@ -276,19 +360,38 @@ function admin_field(array $f): string
     if ($label !== '') {
         $out .= '<div class="field-label"><label for="' . $id . '">' . $label . ($req ? ' <span class="req">*</span>' : '') . '</label>' . (!empty($f['badge']) ? '<span class="badge badge-light">' . h((string) $f['badge']) . '</span>' : '') . '</div>';
     }
-    if ($bi) {
-        $fa = is_array($value) ? (string) ($value['fa'] ?? '') : (string) $value;
-        $en = is_array($value) ? (string) ($value['en'] ?? '') : '';
-        $o1 = $opt;
-        $o1['dir'] = 'rtl';
-        $o2 = $opt;
-        $o2['id'] = $id . '_en';
-        $o2['dir'] = $f['dir_en'] ?? 'ltr';
-        unset($o2['required']); // only the Persian text is mandatory
-        $out .= '<div class="bi">' .
-            '<div class="bi-item"><span class="bi-tag">فا</span>' . admin_input($type, $name . '[fa]', $fa, $o1) . '</div>' .
-            '<div class="bi-item"><span class="bi-tag bi-tag-en">EN</span>' . admin_input($type, $name . '[en]', $en, $o2) . '</div>' .
-            '</div>';
+    if ($tri) {
+        // flat names "<name>_fa|en|es"; a failed submission re-fills them through admin_old()
+        $parts = [];
+        foreach (['fa' => 'rtl', 'en' => 'ltr', 'es' => 'ltr'] as $l => $dir) {
+            $o = $opt;
+            $o['id'] = $id . '_' . $l;
+            $o['dir'] = $f['dir_' . $l] ?? $dir;
+            if ($l !== 'fa') {
+                unset($o['required']);
+                if (!empty($f['required_' . $l])) {
+                    $o['required'] = true;
+                }
+            }
+            $v = admin_old($name . '_' . $l, is_array($value) ? (string) ($value[$l] ?? '') : '');
+            $parts[] = '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . '</span>' . admin_input($type, $name . '_' . $l, $v, $o) . '</div>';
+        }
+        $out .= '<div class="bi bi-3">' . implode('', $parts) . '</div>';
+    } elseif ($bi) {
+        $out .= '<div class="bi bi-3">';
+        foreach (['fa' => 'rtl', 'en' => 'ltr', 'es' => 'ltr'] as $l => $dir) {
+            $o = $opt;
+            $o['dir'] = $f['dir_' . $l] ?? ($l === 'fa' ? ($f['dir'] ?? 'rtl') : $dir);
+            if ($l !== 'fa') {
+                unset($o['required']);
+                if (!empty($f['required_' . $l])) {
+                    $o['required'] = true;
+                }
+            }
+            $o['id'] = $id . '_' . $l;
+            $out .= '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . '</span>' . admin_input($type, $name . '[' . $l . ']', is_array($value) ? (string) ($value[$l] ?? '') : ($l === 'fa' ? (string) $value : ''), $o) . '</div>';
+        }
+        $out .= '</div>';
     } else {
         $out .= admin_input($type, $name, $value, $opt);
     }

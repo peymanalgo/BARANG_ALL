@@ -131,14 +131,14 @@ final class HeroController extends Controller
     private function worldSave(?int $id): void
     {
         $this->protect('edit');
-        [$ok, $d, $errors] = $this->validate($this->req->body, ['name_fa' => 'required|max:200', 'name_en' => 'nullable|max:200'], ['name_fa' => 'نام (فارسی)', 'name_en' => 'نام (انگلیسی)']);
+        [$ok, $d, $errors] = $this->validate($this->req->body, ['name_fa' => 'required|max:200', 'name_en' => 'nullable|max:200', 'name_es' => 'nullable|max:200'], ['name_fa' => 'نام (فارسی)', 'name_en' => 'نام (انگلیسی)', 'name_es' => 'نام (اسپانیایی)']);
         if (!$ok) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
         $accent = preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('accent', '')) ? (string) $this->req->input('accent') : null;
         $data = [
-            'name_fa' => $d['name_fa'], 'name_en' => $this->str('name_en') ?: null, 'name' => mb_substr($d['name_fa'], 0, 200),
-            'aria_fa' => mb_substr($this->str('aria_fa'), 0, 300) ?: null, 'aria_en' => mb_substr($this->str('aria_en'), 0, 300) ?: null,
+            'name_fa' => $d['name_fa'], 'name_en' => $this->str('name_en') ?: null, 'name_es' => $this->str('name_es') ?: null, 'name' => mb_substr($d['name_fa'], 0, 200),
+            'aria_fa' => mb_substr($this->str('aria_fa'), 0, 300) ?: null, 'aria_en' => mb_substr($this->str('aria_en'), 0, 300) ?: null, 'aria_es' => mb_substr($this->str('aria_es'), 0, 300) ?: null,
             'accent' => $accent, 'heritage' => $this->bool('heritage'), 'enabled' => $this->bool('enabled'),
             'thumb' => $this->imageField('thumb', 'thumb_file'), 'scene_image' => $this->imageField('scene_image', 'scene_file'),
         ];
@@ -203,6 +203,7 @@ final class HeroController extends Controller
             'world_id' => $worldId, 'sort' => $id ? (int) Database::value('SELECT sort FROM collage_scenes WHERE id = ?', [$id]) : (int) Database::value('SELECT COALESCE(MAX(sort), 0) + 1 FROM collage_scenes'),
             'category' => max(0, $this->int('category')), 'layer' => $this->int('layer') === 1 ? 1 : 0,
             'arrangement_en' => mb_substr($this->str('arrangement_en'), 0, 200) ?: null, 'arrangement_fa' => mb_substr($this->str('arrangement_fa'), 0, 200) ?: null,
+            'arrangement_es' => mb_substr($this->str('arrangement_es'), 0, 200) ?: null,
             'heritage' => $this->bool('heritage'), 'bg' => array_key_exists($this->str('bg'), self::BG) ? ($this->str('bg') ?: null) : null,
             'scene_image' => mb_substr(preg_replace('/\s*,\s*/', ',', trim((string) $this->req->input('scene_image', ''))), 0, 200) ?: null,
             'color' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('color', '')) ? (string) $this->req->input('color') : null,

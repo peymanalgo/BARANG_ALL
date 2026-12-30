@@ -1,21 +1,26 @@
 <?php
-/** Settings group form. @var string $group @var array $g @var array $values @var array $tabs @var array $old @var array $errors */
+/** Settings group form. @var string $group @var array $g @var array $values @var array $parent @var array $old @var array $errors */
 $canEdit = $can($g['perm'] . '.edit');
 $valueOf = static fn (string $name) => array_key_exists($name, $old) ? $old[$name] : ($values[$name] ?? null);
-$render = function (string $name, array $spec) use ($valueOf, $canEdit): void {
+$render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): void {
     $type = $spec['type'] ?? 'text';
     $bi = !empty($spec['bi']);
+    // short single inputs sit two per row; trilingual fields (three inputs) take the whole row
     $short = in_array($type, ['text', 'select', 'checkbox', 'url', 'email', 'image', 'video', 'color'], true) && !$bi;
-    $shortBi = $bi && $type === 'text';
     $field = [
         'name' => $name, 'label' => $spec[0], 'type' => $type, 'bi' => $bi, 'value' => $valueOf($name),
         'hint' => $spec['hint'] ?? '', 'options' => $spec['options'] ?? [], 'rows' => $spec['rows'] ?? 4,
         'required' => !empty($spec['required']), 'readonly' => !$canEdit,
-        'half' => $short || $shortBi, 'dir' => (!empty($spec['ltr']) ? 'ltr' : 'auto'),
+        'half' => $short, 'plain' => !empty($spec['plain']), 'dir' => (!empty($spec['ltr']) ? 'ltr' : 'auto'),
     ];
     if (!empty($spec['ltr'])) {
         $field['dir_en'] = 'ltr';
+        $field['dir_es'] = 'ltr';
         $field['dir'] = 'ltr';
+    }
+    // failed submissions re-fill plain fields through admin_old(); trilingual ones read name[fa|en|es] from the old input themselves
+    if (!$bi && !$short && $type !== 'checkbox' && is_string($field['value']) && array_key_exists($name, $old)) {
+        $field['value'] = $old[$name];
     }
     if ($type === 'repeater') {
         $rows = (array) ($valueOf($name) ?: []);
@@ -37,7 +42,7 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit): void {
             </fieldset>
             <?php
         };
-        echo '<div class="field"><div class="field-label"><label>' . e($spec[0]) . '</label></div>';
+        echo '<div class="field"><div class="field-label"><label>' . h($spec[0]) . '</label></div>';
         if ($spec['hint'] ?? '') {
             echo '<p class="hint">' . $spec['hint'] . '</p>';
         }
@@ -63,14 +68,10 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit): void {
     <p class="desc"><?= e($g['desc']) ?></p>
   </div>
   <div class="actions">
+    <?php if (!empty($parent)): ?><a class="btn btn-light" href="<?= h($parent['url']) ?>"><?= admin_icon('layers', 15) ?> <?= e($parent['label']) ?></a><?php endif; ?>
     <a class="btn btn-light" href="<?= admin_url() ?>"><?= admin_icon('home', 15) ?> داشبورد</a>
   </div>
 </div>
-<nav class="tabs" aria-label="بخش‌های تنظیمات">
-  <?php foreach ($tabs as $key => $tg): ?>
-    <a href="<?= admin_url('settings/' . $key) ?>"<?= $key === $group ? ' class="active"' : '' ?>><?= e($tg['title']) ?></a>
-  <?php endforeach; ?>
-</nav>
 <?= admin_alerts() ?>
 <?php if (!$canEdit): ?>
   <div class="alert alert-info"><?= admin_icon('eye') ?><div>شما فقط می‌توانید این بخش را مشاهده کنید؛ برای ویرایش به نقش خود دسترسی «مدیریت» بدهید.</div></div>
@@ -84,7 +85,7 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit): void {
       foreach ($g['fields'] as $name => $spec) {
           if (!empty($spec['section'])) {
               if ($open) { echo '</div>'; }
-              echo '<div class="form-section"><h3>' . admin_icon('edit', 16) . ' ' . e($spec['section']) . '</h3><div class="form">';
+              echo '<div class="form-section"><h3>' . admin_icon('edit', 16) . ' ' . h($spec['section']) . '</h3><div class="form">';
               $open = true;
           }
           $render((string) $name, $spec);

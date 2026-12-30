@@ -15,7 +15,7 @@ $link = static function (string $url) use ($isHome): string {
 $website = (string) $sd->s('footer', 'website_url', $sd->s('site', 'website_url', ''));
 $lic = $sd->s('footer', 'licenses');
 $lic = is_array($lic) && isset($lic['fa']) ? $lic : ['fa' => (string) $lic, 'en' => (string) $lic];
-$licenses = $sd->html($lic['fa'], $lic['en']);
+$licenses = $sd->html($lic['fa'], $lic['en'], $lic['es'] ?? null);
 // Social networks: only the ones with an address appear (text labels are plain so they need no translation pair).
 $social = [];
 foreach (['instagram' => 'Instagram', 'linkedin' => 'LinkedIn', 'whatsapp' => 'WhatsApp', 'telegram' => 'Telegram', 'youtube' => 'YouTube'] as $k => $label) {

@@ -50,6 +50,7 @@ final class MenusController extends Controller
         return [
             'title_fa' => mb_substr(trim((string) ($body['title_fa'] ?? '')), 0, 255),
             'title_en' => mb_substr(trim((string) ($body['title_en'] ?? '')), 0, 255) ?: null,
+            'title_es' => mb_substr(trim((string) ($body['title_es'] ?? '')), 0, 255) ?: null,
             'url' => mb_substr($url, 0, 500),
             'target' => $target === '_blank' ? '_blank' : '',
             'enabled' => !empty($body['enabled']) ? 1 : 0,

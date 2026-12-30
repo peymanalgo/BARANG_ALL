@@ -24,7 +24,9 @@
     if (msg) { msg.textContent = j.message || ''; msg.dataset.error = String(!j.ok); }
     if (j.ok) f.reset();
   } catch (err) {
-    if (msg) { msg.textContent = window.BARANG.formError || ''; msg.dataset.error = 'true'; }
+    // generic failure text in the visitor's language (formError = fa, formErrorEn, formErrorEs)
+    const l = document.documentElement.lang, key = l === 'en' || l === 'es' ? 'formError' + (l === 'en' ? 'En' : 'Es') : 'formError';
+    if (msg) { msg.textContent = window.BARANG[key] || window.BARANG.formError || ''; msg.dataset.error = 'true'; }
   } finally {
     f.classList.remove('is-sending'); if (btn) btn.disabled = false;
   }

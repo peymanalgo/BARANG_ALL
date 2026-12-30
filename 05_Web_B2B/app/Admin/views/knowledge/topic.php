@@ -27,8 +27,7 @@ $readRow = function (string|int $i, array $r) use ($f, $termOptions): void {
       </div>
       <div class="grid grid-3">
         <?= admin_field($f + ['name' => 'reading[' . $i . '][target]', 'label' => 'اصطلاح مقصد', 'type' => 'select', 'options' => $termOptions, 'value' => $g('target'), 'placeholder' => '— انتخاب کنید —', 'two' => true, 'hint' => 'اصطلاحی از هر موضوع که با کلیک باز می‌شود (★ اصطلاحات همین موضوع).']) ?>
-        <?= admin_field($f + ['name' => 'reading[' . $i . '][fa]', 'label' => 'عنوان پیوند (فارسی)', 'value' => $g('fa')]) ?>
-        <?= admin_field($f + ['name' => 'reading[' . $i . '][en]', 'label' => 'عنوان پیوند (انگلیسی)', 'value' => $g('en'), 'dir' => 'ltr']) ?>
+        <?= admin_field($f + ['name' => 'reading[' . $i . ']', 'label' => 'عنوان پیوند', 'bi' => true, 'value' => ['fa' => $g('fa'), 'en' => $g('en'), 'es' => $g('es')]]) ?>
       </div>
     </fieldset>
     <?php
@@ -44,9 +43,8 @@ $refRow = function (string|int $i, array $r) use ($f): void {
         <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-3">
-        <?= admin_field($f + ['name' => 'references[' . $i . '][url]', 'label' => 'نشانی منبع', 'type' => 'url', 'value' => $g('url'), 'dir' => 'ltr', 'required' => true]) ?>
-        <?= admin_field($f + ['name' => 'references[' . $i . '][fa]', 'label' => 'عنوان منبع (فارسی)', 'value' => $g('fa')]) ?>
-        <?= admin_field($f + ['name' => 'references[' . $i . '][en]', 'label' => 'عنوان منبع (انگلیسی)', 'value' => $g('en'), 'dir' => 'ltr']) ?>
+        <?= admin_field($f + ['name' => 'references[' . $i . '][url]', 'label' => 'نشانی منبع', 'type' => 'url', 'value' => $g('url'), 'dir' => 'ltr', 'required' => true, 'two' => true]) ?>
+        <?= admin_field($f + ['name' => 'references[' . $i . ']', 'label' => 'عنوان منبع', 'bi' => true, 'value' => ['fa' => $g('fa'), 'en' => $g('en'), 'es' => $g('es')]]) ?>
       </div>
     </fieldset>
     <?php
@@ -72,10 +70,8 @@ $refRow = function (string|int $i, array $r) use ($f): void {
           <?php else: ?>
             <div class="field"><div class="field-label"><label>شناسه موضوع</label></div><input class="input" value="<?= h($row['id']) ?>" dir="ltr" readonly></div>
           <?php endif; ?>
-          <?= admin_field(['name' => 'title_fa', 'label' => 'عنوان (فارسی)', 'type' => 'html', 'value' => $v('title_fa'), 'rows' => 1, 'readonly' => !$canEdit, 'required' => true, 'half' => true, 'dir' => 'rtl']) ?>
-          <?= admin_field(['name' => 'title_en', 'label' => 'عنوان (انگلیسی)', 'type' => 'html', 'value' => $v('title_en'), 'rows' => 1, 'dir' => 'ltr', 'readonly' => !$canEdit, 'required' => true, 'half' => true]) ?>
-          <?= admin_field(['name' => 'article_fa', 'label' => 'متن مقاله (فارسی)', 'type' => 'html', 'value' => $v('article_fa'), 'rows' => 12, 'readonly' => !$canEdit]) ?>
-          <?= admin_field(['name' => 'article_en', 'label' => 'متن مقاله (انگلیسی)', 'type' => 'html', 'value' => $v('article_en'), 'rows' => 12, 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
+          <?= admin_field(['name' => 'title', 'label' => 'عنوان موضوع', 'type' => 'html', 'tri' => true, 'required_en' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'rows' => 1, 'readonly' => !$canEdit, 'hint' => 'فارسی و انگلیسی الزامی است. برای اصطلاحات انگلیسی داخل عنوان فارسی، متن انگلیسی را انتخاب کنید و دکمه «EN» ویرایشگر را بزنید.']) ?>
+          <?= admin_field(['name' => 'article', 'label' => 'متن مقاله', 'type' => 'html', 'tri' => true, 'value' => ['fa' => $v('article_fa'), 'en' => $v('article_en'), 'es' => $v('article_es')], 'rows' => 12, 'readonly' => !$canEdit]) ?>
           <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>
         </div>
         </form>
@@ -86,17 +82,18 @@ $refRow = function (string|int $i, array $r) use ($f): void {
         <div class="card-head"><h2>اصطلاحات این موضوع</h2><span class="sub"><?= fa_num(count($terms)) ?> اصطلاح</span><?php if ($canEdit): ?><a class="btn btn-light btn-sm" href="<?= admin_url('knowledge/terms/new?topic=' . rawurlencode((string) $row['id'])) ?>"><?= admin_icon('plus', 14) ?> اصطلاح جدید</a><?php endif; ?></div>
         <div class="card-body tight">
           <table class="table">
-            <thead><tr><th>اصطلاح</th><th>انگلیسی</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+            <thead><tr><th>اصطلاح</th><th>انگلیسی</th><th>اسپانیایی</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
             <tbody>
             <?php foreach ($terms as $t): ?>
               <tr>
                 <td><?= \App\Core\Sanitize::html((string) $t['title_fa'], 'inline') ?: '<span class="muted">—</span>' ?></td>
                 <td class="ltr"><?= \App\Core\Sanitize::html((string) $t['title_en'], 'inline') ?: '<span class="muted">—</span>' ?></td>
+                <td class="ltr"><?= \App\Core\Sanitize::html((string) ($t['title_es'] ?? ''), 'inline') ?: '<span class="muted">—</span>' ?></td>
                 <td><?= $t['enabled'] ? admin_badge('فعال', 'ok') : admin_badge('غیرفعال', 'light') ?></td>
                 <td class="row-actions"><a class="btn btn-light btn-xs" href="<?= admin_url('knowledge/terms/' . $t['id']) ?>"><?= admin_icon('edit', 13) ?> <?= $canEdit ? 'ویرایش' : 'مشاهده' ?></a></td>
               </tr>
             <?php endforeach; ?>
-            <?php if (!$terms): ?><tr><td colspan="4" class="empty">این موضوع هنوز اصطلاحی ندارد.</td></tr><?php endif; ?>
+            <?php if (!$terms): ?><tr><td colspan="5" class="empty">این موضوع هنوز اصطلاحی ندارد.</td></tr><?php endif; ?>
             </tbody>
           </table>
         </div>
@@ -136,12 +133,9 @@ $refRow = function (string|int $i, array $r) use ($f): void {
       <div class="card-head"><h2>برچسب‌ها و تنظیمات</h2></div>
       <div class="card-body">
         <div class="form">
-          <?= admin_field($f + ['name' => 'reading_label_fa', 'label' => 'عنوان بخش مطالعه (فارسی)', 'value' => $v('reading_label_fa'), 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'reading_label_en', 'label' => 'عنوان بخش مطالعه (انگلیسی)', 'value' => $v('reading_label_en'), 'dir' => 'ltr', 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'references_label_fa', 'label' => 'عنوان بخش منابع (فارسی)', 'value' => $v('references_label_fa'), 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'references_label_en', 'label' => 'عنوان بخش منابع (انگلیسی)', 'value' => $v('references_label_en'), 'dir' => 'ltr', 'half' => true]) ?>
-          <?= admin_field($f + ['name' => 'index_note_fa', 'label' => 'یادداشت فهرست اصطلاحات (فارسی)', 'type' => 'textarea', 'rows' => 2, 'value' => $v('index_note_fa')]) ?>
-          <?= admin_field($f + ['name' => 'index_note_en', 'label' => 'یادداشت فهرست اصطلاحات (انگلیسی)', 'type' => 'textarea', 'rows' => 2, 'dir' => 'ltr', 'value' => $v('index_note_en')]) ?>
+          <?= admin_field($f + ['name' => 'reading_label', 'label' => 'عنوان بخش مطالعه', 'tri' => true, 'value' => ['fa' => $v('reading_label_fa'), 'en' => $v('reading_label_en'), 'es' => $v('reading_label_es')]]) ?>
+          <?= admin_field($f + ['name' => 'references_label', 'label' => 'عنوان بخش منابع', 'tri' => true, 'value' => ['fa' => $v('references_label_fa'), 'en' => $v('references_label_en'), 'es' => $v('references_label_es')]]) ?>
+          <?= admin_field($f + ['name' => 'index_note', 'label' => 'یادداشت فهرست اصطلاحات', 'type' => 'textarea', 'tri' => true, 'plain' => true, 'rows' => 2, 'value' => ['fa' => $v('index_note_fa'), 'en' => $v('index_note_en'), 'es' => $v('index_note_es')]]) ?>
           <?= admin_field($f + ['name' => 'enabled', 'label' => 'نمایش این موضوع در دانشنامه', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1']) ?>
           <p class="hint">برچسب‌های خالی، از متن پیش‌فرض بخش («متن‌های بخش») استفاده می‌کنند.</p>
         </div>

@@ -53,13 +53,13 @@ final class ProcessController extends Controller
     private function save(?int $id): void
     {
         $this->protect('edit');
-        [$ok, $d, $errors] = $this->validate($this->req->body, ['name_fa' => 'required|max:200', 'name_en' => 'nullable|max:200', 'code' => 'nullable|max:40', 'core' => 'nullable|max:40', 'desc_fa' => 'nullable|max:500', 'desc_en' => 'nullable|max:500'], ['name_fa' => 'نام مرحله (فارسی)', 'name_en' => 'نام مرحله (انگلیسی)', 'code' => 'کد مرحله', 'core' => 'هسته مرحله', 'desc_fa' => 'توضیح (فارسی)', 'desc_en' => 'توضیح (انگلیسی)']);
+        [$ok, $d, $errors] = $this->validate($this->req->body, ['name_fa' => 'required|max:200', 'name_en' => 'nullable|max:200', 'name_es' => 'nullable|max:200', 'code' => 'nullable|max:40', 'core' => 'nullable|max:40', 'desc_fa' => 'nullable|max:500', 'desc_en' => 'nullable|max:500', 'desc_es' => 'nullable|max:500'], ['name_fa' => 'نام مرحله (فارسی)', 'name_en' => 'نام مرحله (انگلیسی)', 'name_es' => 'نام مرحله (اسپانیایی)', 'code' => 'کد مرحله', 'core' => 'هسته مرحله', 'desc_fa' => 'توضیح (فارسی)', 'desc_en' => 'توضیح (انگلیسی)', 'desc_es' => 'توضیح (اسپانیایی)']);
         if (!$ok) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
         $data = [
             'name_fa' => $d['name_fa'], 'name_en' => $d['name_en'] ?: null, 'code' => $d['code'] ?: null, 'core' => $d['core'] ?: null,
-            'desc_fa' => $d['desc_fa'] ?: null, 'desc_en' => $d['desc_en'] ?: null, 'enabled' => $this->bool('enabled'),
+            'desc_fa' => $d['desc_fa'] ?: null, 'desc_en' => $d['desc_en'] ?: null, 'desc_es' => $d['desc_es'] ?: null, 'name_es' => $d['name_es'] ?: null, 'enabled' => $this->bool('enabled'),
         ];
         if (($data['core'] ?? '') === '') {
             $data['core'] = $this->slugify($d['name_en'] ?: $d['name_fa']);

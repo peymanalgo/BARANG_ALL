@@ -7,8 +7,8 @@
  readerBody=document.getElementById('kb-reader-body'),locationBar=document.getElementById('kb-location'),
  back=document.getElementById('kb-nav-back'),forward=document.getElementById('kb-nav-forward');
  const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
- const lang=()=>document.documentElement.lang==='en'?'en':'fa',tr=(fa,en)=>lang()==='fa'?fa:en;
- const num=n=>new Intl.NumberFormat(lang()==='fa'?'fa-IR':'en-US').format(n);
+ const lang=()=>{const l=document.documentElement.lang;return l==='es'?'es':l==='en'?'en':'fa'},tr=(fa,en,es)=>lang()==='fa'?fa:lang()==='es'?(es||en):en;
+ const num=n=>new Intl.NumberFormat(lang()==='fa'?'fa-IR':lang()==='es'?'es-ES':'en-US').format(n);
  const cloneChildren=node=>[...node.children].map(x=>x.cloneNode(true));
  const unique=arr=>[...new Set(arr)];
  const getTitle=(node)=>node.querySelector('.kb-source-title,.kb-source-term-title');
@@ -41,7 +41,7 @@
    return unique([parent.id,...(rec.kind==='definition'?[rec.id,...rec.related]:[]),...parent.related,...parent.terms]).filter(id=>records.has(id));
  }
  function kindText(rec){
-  return rec.kind==='definition'?tr('مدخل تخصصی','Technical entry'):rec.kind==='research'?tr('پژوهش','Research article'):tr('درباره دانشنامه','About the encyclopedia');
+  return rec.kind==='definition'?tr('مدخل تخصصی','Technical entry','Entrada técnica'):rec.kind==='research'?tr('پژوهش','Research article','Artículo de investigación'):tr('درباره دانشنامه','About the encyclopedia','Acerca de la enciclopedia');
  }
  function save(){
   state.topicScroll=topicList.scrollTop;state.branchScroll=branchList.scrollTop;state.readerScroll=readerScroll.scrollTop;
@@ -90,7 +90,7 @@
  }
  function renderLocation(rec){
   locationBar.replaceChildren();
-  crumb(tr('دانشنامه','Encyclopedia'),'kb-location-link',about.id);
+  crumb(tr('دانشنامه','Encyclopedia','Enciclopedia'),'kb-location-link',about.id);
   if(rec.kind==='about')return;
   const parent=records.get(rec.parent);
   const sep=make('span','kb-location-sep');sep.setAttribute('aria-hidden','true');locationBar.append(sep);
@@ -106,18 +106,18 @@
   rows(branchList,list,'branch',rec.id);
   branchCount.textContent=num(list.length);
   const branchHeading=document.getElementById('kb-branches-heading');
-  branchHeading.textContent=tr('شاخه‌های مرتبط','Explore branches');
+  branchHeading.textContent=tr('شاخه‌های مرتبط','Explore branches','Explorar ramas');
   readerTitle.replaceChildren(...cloneChildren(rec.title));readerKind.textContent=kindText(rec);
   readerCategory.textContent=rec.kind==='definition'?titleText(records.get(rec.parent)):'';
   readerCategory.hidden=rec.kind!=='definition';
   readerBody.replaceChildren(...rec.body.map(x=>x.cloneNode(true)));
   if(rec.kind==='about'){
    const note=make('p','kb-source-note');
-   note.textContent=tr('تعاریف فارسی بر اساس سند تخصصی برنگ ارائه شده‌اند؛ نسخه انگلیسی ترجمه و بازنویسی تخصصی فشرده است.','The Persian definitions are based on BARANG’s specialist document; the English edition uses concise editorial translations.');
+   note.textContent=tr('تعاریف فارسی بر اساس سند تخصصی برنگ ارائه شده‌اند؛ نسخه انگلیسی ترجمه و بازنویسی تخصصی فشرده است.','The Persian definitions are based on BARANG’s specialist document; the English edition uses concise editorial translations.','Las definiciones en persa se basan en el documento especializado de BARANG; las ediciones inglesa y española son traducciones editoriales concisas.');
    readerBody.append(note);
   }
   renderLocation(rec);back.disabled=cursor<=0;forward.disabled=cursor>=timeline.length-1;
-  back.setAttribute('aria-label',tr('بازگشت به مدخل قبلی','Go back'));forward.setAttribute('aria-label',tr('رفتن به مدخل بعدی','Go forward'));
+  back.setAttribute('aria-label',tr('بازگشت به مدخل قبلی','Go back','Atrás'));forward.setAttribute('aria-label',tr('رفتن به مدخل بعدی','Go forward','Adelante'));
   topicList.scrollTop=state.topicScroll||0;branchList.scrollTop=state.branchScroll||0;readerScroll.scrollTop=state.readerScroll||0;
   step(state.step);
  }
