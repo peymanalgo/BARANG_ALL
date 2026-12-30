@@ -23,3 +23,8 @@ storage/export/
 storage/secret.key
 storage/schema.v*
 storage/i18n-work/
+
+# written by tools/pack-deploy.ps1 for an upload by hand, or by the updater after an update
+/config/version.json
+# runtime files of the control panel updater
+storage/update/

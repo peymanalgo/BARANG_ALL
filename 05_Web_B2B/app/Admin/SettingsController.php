@@ -29,12 +29,15 @@ final class SettingsController extends Controller
         return $g;
     }
 
-    /** Module the settings group belongs to (shown as the way back and highlighted in the sidebar). */
+    /** Where the button in the page header leads: for a module's texts page its data page (collage, scenes, steps…), otherwise the module itself. */
     public static function parentOf(string $group): array
     {
         $nav = array_values(array_filter(admin_nav(), static fn (array $i): bool => ($i['key'] ?? '') === SettingsSchema::get($group)['nav']));
-        $item = $nav[0] ?? ['label' => 'داشبورد', 'url' => admin_url()];
-        return ['label' => $item['label'], 'url' => $item['url']];
+        $item = $nav[0] ?? null;
+        if ($item && isset($item['module'])) {
+            return ['label' => $item['module'][1], 'url' => admin_url($item['module'][0])];
+        }
+        return $item ? ['label' => $item['label'], 'url' => $item['url']] : ['label' => 'داشبورد', 'url' => admin_url()];
     }
 
     private function edit(string $group): void

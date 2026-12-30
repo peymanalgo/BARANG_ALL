@@ -3,478 +3,706 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-use ZipArchive;
+use App\Install\Installer;
+use App\Install\Migrations;
 
 /**
- * Self-update from a zip package (GitHub release asset, direct URL or an upload through the panel).
- * Only the code paths in APPLY are replaced; .env, storage/ and public/media/uploads are never touched.
- * The previous version is kept under storage/updates/prev-<time>/ so it can be restored with one click.
+ * Self-update of an installed copy from the project folder of the GitHub repository (branch main).
+ *
+ * The installed files are compared with the branch tree through their git blob hashes. Files that differ are
+ * downloaded to storage/update/staging in small steps (so no request runs long) and checked against their hash;
+ * only once everything is on the server do the pending SQL update files run and the files go into place, the
+ * replaced ones being kept as a restore point. Development-only paths, .env, storage/ and uploaded media are
+ * never touched.
+ *
+ * Production environment only: the development copy is where the branch comes from, never its target.
  */
 final class Updater
 {
-    private const DIR = STORAGE_PATH . '/updates';
-    private const TTL = 3600;
-    public const MAX_KEEP = 3;
+    public const REPO = 'peymanalgo/BARANG_ALL';
+    public const BRANCH = 'main';
+    public const PATH = '05_Web_B2B';
+    private const API = 'https://api.github.com/repos/' . self::REPO . '/';
+    private const RAW = 'https://raw.githubusercontent.com/' . self::REPO . '/';
+    private const DIR = STORAGE_PATH . '/update';
+    private const VERSION = APP_ROOT . '/config/version.json';
+    private const TTL = 300;            // seconds the answer of GitHub is reused
+    private const STEP_SECONDS = 20;    // time budget of one download step
+    private const REQUEST_TIMEOUT = 40; // seconds per single HTTP request while downloading
+    public const MAX_KEEP = 3;          // restore points kept
 
-    /** Code paths that an update package may replace (prefix match). */
-    public const APPLY = ['app', 'bin', 'config', 'database', 'docker', 'public/index.php', 'public/.htaccess', 'public/.user.ini', 'public/assets', 'public/media/seed', 'public/media/film',
-        '.htaccess', '.env.example', 'README.md', 'DEPLOY-DirectAdmin.md', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore'];
-    /** Paths no package may ever write to. */
-    private const NEVER = ['.env', 'storage', 'public/media/uploads', 'public/index.php.bak'];
+    /** Tree paths that are neither compared nor replaced: development-only files and the server's own data. */
+    private const SKIP = ['tools/', 'docker/', 'UI/', 'storage/', 'public/media/uploads/', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore', '.gitattributes', '.env',
+        'config/version.json'];
 
-    public static function current(): string
+    public static function enabled(): bool
     {
-        return (string) APP_VERSION;
+        return config('app.env') === 'production';
     }
 
-    /* ------------------------------------------------------------------ settings + feed */
-
-    /** @return array{repo: string, asset: string, token: string} */
-    public static function settings(): array
-    {
-        $s = is_file(self::DIR . '/update.json') ? (json_decode((string) file_get_contents(self::DIR . '/update.json'), true) ?: []) : [];
-        return ['repo' => (string) ($s['repo'] ?? 'peymanalgo/BARANG_ALL'), 'asset' => (string) ($s['asset'] ?? 'b2b-site.zip'), 'token' => (string) ($s['token'] ?? '')];
-    }
-
-    public static function saveSettings(array $s): void
-    {
-        self::ensureDir(self::DIR);
-        $cur = self::settings();
-        $s = ['repo' => trim((string) ($s['repo'] ?? $cur['repo'])), 'asset' => trim((string) ($s['asset'] ?? $cur['asset'])), 'token' => trim((string) ($s['token'] ?? $cur['token']))];
-        file_put_contents(self::DIR . '/update.json', json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
-        @chmod(self::DIR . '/update.json', 0600);
-        @unlink(self::DIR . '/latest.json');
-    }
-
-    /** Requirements for updating from the panel. @return array<string, array{ok: bool, label: string}> */
+    /** @return array<string, array{ok: bool, label: string}> */
     public static function requirements(): array
     {
+        $writable = static function (string $dir): bool {
+            while (!is_dir($dir) && dirname($dir) !== $dir) {
+                $dir = dirname($dir);
+            }
+            return is_dir($dir) && is_writable($dir);
+        };
         return [
-            'zip' => ['ok' => class_exists(ZipArchive::class), 'label' => 'افزونه‌ی zip (بازکردن بسته‌ی به‌روزرسانی)'],
             'http' => ['ok' => function_exists('curl_init') || (bool) ini_get('allow_url_fopen'), 'label' => 'دانلود از اینترنت (curl یا allow_url_fopen)'],
             'https' => ['ok' => extension_loaded('openssl') || function_exists('curl_init'), 'label' => 'اتصال HTTPS به GitHub'],
-            'writable' => ['ok' => is_writable(APP_ROOT), 'label' => 'پوشه‌ی پروژه برای جایگزینی فایل‌ها قابل نوشتن'],
-            'storage' => ['ok' => is_writable(STORAGE_PATH), 'label' => 'پوشه‌ی storage برای نگهداری نسخه‌ی قبلی'],
+            'root' => ['ok' => $writable(APP_ROOT) && $writable(APP_ROOT . '/app') && $writable(APP_ROOT . '/database') && $writable(PUBLIC_PATH . '/assets'), 'label' => 'پوشه‌های پروژه برای جایگزینی فایل‌ها قابل نوشتن هستند'],
+            'storage' => ['ok' => $writable(STORAGE_PATH), 'label' => 'پوشه‌ی storage قابل نوشتن است'],
         ];
     }
 
-    /** Latest GitHub release (cached for an hour). @return array{ok: bool, error?: string, tag?: string, version?: string, name?: string, body?: string, date?: string, url?: string, assets?: array<int, array{name: string, url: string, size: int, digest: string}>, newer?: bool} */
-    public static function latest(bool $refresh = false): array
+    /** Version record of the installed files: written by the pack script for an upload by hand and by apply() after an update. @return array{sha: ?string, date: string, dirty: bool} */
+    public static function installed(): array
     {
-        $cache = self::DIR . '/latest.json';
+        $v = self::readJson(self::VERSION);
+        return [
+            'sha' => is_string($v['sha'] ?? null) && preg_match('#^[0-9a-f]{40}$#', (string) $v['sha']) ? (string) $v['sha'] : null,
+            'date' => (string) ($v['date'] ?? ''),
+            'dirty' => !empty($v['dirty']),
+        ];
+    }
+
+    private static function writeVersion(string $sha): void
+    {
+        self::json(self::VERSION, ['sha' => $sha, 'date' => now(), 'source' => 'update']);
+    }
+
+    /* ------------------------------------------------------------------ status */
+
+    /**
+     * Compare the installed files with the branch.
+     * @return array{state: string, message: string, error: string, checked: int, cached: bool, remote: array|null, local: array, changed: int, missing: int, removed: int, bytes: int, files: string[], requirements: array, compare?: string}
+     * state: uptodate | available | blocked | error
+     */
+    public static function status(bool $refresh = false): array
+    {
+        $failed = array_column(array_filter(self::requirements(), static fn (array $r): bool => !$r['ok']), 'label');
+        $out = ['state' => 'error', 'message' => 'سرور برای بروزرسانی آماده نیست.', 'error' => implode('؛ ', $failed), 'checked' => time(), 'cached' => false, 'remote' => null,
+            'local' => self::installed(), 'changed' => 0, 'missing' => 0, 'removed' => 0, 'bytes' => 0, 'files' => [], 'requirements' => self::requirements()];
+        if ($failed) {
+            return $out;
+        }
+        try {
+            $remote = self::remote($refresh);
+        } catch (\RuntimeException $e) {
+            $out['message'] = 'بررسی نسخه‌ی جدید انجام نشد.';
+            $out['error'] = $e->getMessage();
+            return $out;
+        }
+        $out['remote'] = [
+            'sha' => $remote['sha'], 'short' => substr($remote['sha'], 0, 7), 'date' => $remote['date'], 'message' => $remote['message'],
+            'url' => 'https://github.com/' . self::REPO . '/commit/' . $remote['sha'],
+        ];
+        $out['cached'] = $remote['cached'];
+        $plan = self::plan($remote);
+        $out['changed'] = count($plan['changed']);
+        $out['missing'] = count($plan['missing']);
+        $out['removed'] = count($plan['remove']);
+        $out['bytes'] = $plan['bytes'];
+        $out['files'] = array_slice(array_merge($plan['missing'], $plan['changed'], array_map(static fn (string $p): string => '− ' . $p, $plan['remove'])), 0, 400);
+        if ($plan['total'] === 0 && !$plan['remove']) {
+            if (self::installed()['sha'] !== $remote['sha'] || self::installed()['dirty']) {
+                self::writeVersion($remote['sha']); // the files are the branch: remember which commit that is
+            }
+            self::rrmdir(self::DIR . '/staging');
+            @unlink(self::DIR . '/plan.json');
+            $out['local'] = self::installed();
+            $out['state'] = 'uptodate';
+            $out['message'] = 'بروزرسانی جدیدی وجود ندارد.';
+            return $out;
+        }
+        if (self::installed()['dirty']) {
+            $out['state'] = 'blocked';
+            $out['message'] = 'فایل‌های نصب‌شده از تغییرات کامیت‌نشده ساخته شده‌اند؛ تا همین نسخه روی GitHub پوش نشود، بروزرسانی خودکار غیرفعال است.';
+            return $out;
+        }
+        if (self::installed()['sha'] !== null && self::installed()['sha'] !== $remote['sha']) {
+            $cmp = self::compare(self::installed()['sha'], $remote['sha']);
+            $out['compare'] = $cmp['status'];
+            if (in_array($cmp['status'], ['behind', 'diverged'], true)) {
+                $out['state'] = 'blocked';
+                $out['message'] = 'نسخه‌ی نصب‌شده روی این سایت از شاخه‌ی ' . self::BRANCH . ' جدیدتر است؛ اول تغییرات لوکال را به GitHub پوش کنید.';
+                return $out;
+            }
+        }
+        $plan['sha'] = $remote['sha'];
+        $plan['date'] = $remote['date'];
+        $plan['managed'] = array_keys($remote['files']);
+        self::json(self::DIR . '/plan.json', $plan);
+        $out['state'] = 'available';
+        $out['message'] = 'بروزرسانی جدید وجود دارد؛ برای بروزرسانی سایت روی دکمه‌ی «بروزرسانی» کلیک کنید.';
+        return $out;
+    }
+
+    /** Branch head and the file list of the project folder (cached for TTL seconds). @return array{sha: string, date: string, message: string, files: array<string, array{sha: string, size: int}>, cached: bool} */
+    private static function remote(bool $refresh): array
+    {
+        $cache = self::DIR . '/remote.json';
         if (!$refresh && is_file($cache) && (time() - (int) filemtime($cache)) < self::TTL) {
-            $c = json_decode((string) file_get_contents($cache), true);
-            if (is_array($c) && isset($c['ok'])) {
-                return $c + ['newer' => isset($c['version']) && self::isNewer((string) $c['version'], self::current())];
+            $c = self::readJson($cache);
+            if (isset($c['sha'], $c['files']) && is_array($c['files'])) {
+                return ['sha' => (string) $c['sha'], 'date' => (string) ($c['date'] ?? ''), 'message' => (string) ($c['message'] ?? ''), 'files' => $c['files'], 'cached' => true];
             }
         }
-        $s = self::settings();
-        if (!preg_match('#^[\w.-]+/[\w.-]+$#', $s['repo'])) {
-            return ['ok' => false, 'error' => 'نشانی مخزن معتبر نیست؛ به شکل owner/repo وارد کنید.'];
+        $head = self::api('commits/' . self::BRANCH);
+        $sha = (string) ($head['sha'] ?? '');
+        if (!preg_match('#^[0-9a-f]{40}$#', $sha)) {
+            throw new \RuntimeException('GitHub نشانی آخرین commit شاخه را برنگرداند.');
         }
-        $r = self::fetch('https://api.github.com/repos/' . $s['repo'] . '/releases/latest', $s['token'] !== '' ? ['Authorization: Bearer ' . $s['token']] : []);
-        if (!$r['ok']) {
-            return ['ok' => false, 'error' => $r['error']];
-        }
-        $j = json_decode($r['data'], true);
-        if (!is_array($j)) {
-            return ['ok' => false, 'error' => 'پاسخ GitHub قابل خواندن نبود.'];
-        }
-        if (isset($j['message']) && !isset($j['tag_name'])) {
-            return ['ok' => false, 'error' => stripos((string) $j['message'], 'not found') !== false
-                ? 'هنوز هیچ Release‌ای برای این مخزن ساخته نشده است (یا مخزن خصوصی است و توکن نداده‌اید).'
-                : 'GitHub: ' . (string) $j['message'], 'status' => $r['status']];
-        }
-        $assets = [];
-        foreach ((array) ($j['assets'] ?? []) as $a) {
-            if (str_ends_with((string) ($a['name'] ?? ''), '.zip')) {
-                $assets[] = ['name' => (string) $a['name'], 'url' => (string) $a['browser_download_url'], 'size' => (int) ($a['size'] ?? 0), 'digest' => (string) ($a['digest'] ?? '')];
+        $sub = '';
+        $root = self::api('git/trees/' . (string) ($head['commit']['tree']['sha'] ?? $sha));
+        foreach ((array) ($root['tree'] ?? []) as $e) {
+            if (($e['path'] ?? '') === self::PATH && ($e['type'] ?? '') === 'tree') {
+                $sub = (string) $e['sha'];
             }
         }
-        $tag = (string) ($j['tag_name'] ?? '');
-        $out = [
-            'ok' => true, 'tag' => $tag, 'version' => self::versionOf($tag), 'name' => (string) ($j['name'] ?? $tag), 'body' => (string) ($j['body'] ?? ''),
-            'date' => (string) substr((string) ($j['published_at'] ?? ''), 0, 10), 'url' => (string) ($j['html_url'] ?? ''), 'assets' => $assets,
-        ];
-        self::ensureDir(self::DIR);
-        file_put_contents($cache, json_encode($out, JSON_UNESCAPED_UNICODE), LOCK_EX);
-        return $out + ['newer' => self::isNewer($out['version'], self::current())];
+        if ($sub === '') {
+            throw new \RuntimeException('پوشه‌ی ' . self::PATH . ' در شاخه‌ی ' . self::BRANCH . ' پیدا نشد.');
+        }
+        $tree = self::api('git/trees/' . $sub . '?recursive=1');
+        if (!empty($tree['truncated'])) {
+            throw new \RuntimeException('فهرست فایل‌های GitHub کامل نبود (بیش از حد مجاز در یک پاسخ).');
+        }
+        $files = [];
+        foreach ((array) ($tree['tree'] ?? []) as $e) {
+            if (($e['type'] ?? '') !== 'blob' || self::skip((string) ($e['path'] ?? ''))) {
+                continue;
+            }
+            $files[(string) $e['path']] = ['sha' => (string) ($e['sha'] ?? ''), 'size' => (int) ($e['size'] ?? 0)];
+        }
+        if (!$files) {
+            throw new \RuntimeException('فهرست فایل‌های پوشه در GitHub خالی بود.');
+        }
+        $out = ['sha' => $sha, 'date' => substr((string) ($head['commit']['committer']['date'] ?? ''), 0, 10), 'message' => mb_substr((string) ($head['commit']['message'] ?? ''), 0, 120), 'files' => $files];
+        self::json($cache, $out);
+        return $out + ['cached' => false];
     }
 
-    /** HTTP GET with curl (preferred) or fopen. @return array{ok: bool, data: string, error: string, status: int} */
-    public static function fetch(string $url, array $headers = [], ?string $toFile = null): array
+    private static function skip(string $path): bool
     {
-        if (!preg_match('#^https://[^\s<>"\']+$#i', $url)) {
-            return ['ok' => false, 'data' => '', 'error' => 'نشانی باید با https:// شروع شود.', 'status' => 0];
+        if (str_starts_with($path, '/') || str_contains($path, '..') || str_contains($path, '\\')) {
+            return true;
         }
-        $headers = array_merge(['User-Agent: BARANG-CMS-Updater', 'Accept: application/vnd.github+json, application/octet-stream, */*'], $headers);
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            $opts = [CURLOPT_RETURNTRANSFER => !$toFile, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_TIMEOUT => 180, CURLOPT_CONNECTTIMEOUT => 20,
-                CURLOPT_HTTPHEADER => $headers, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_ENCODING => ''];
-            if ($toFile !== null) {
-                $fp = fopen($toFile, 'wb');
-                if (!$fp) {
-                    return ['ok' => false, 'data' => '', 'error' => 'فایل موقت برای دانلود ساخته نشد.', 'status' => 0];
+        foreach (self::SKIP as $p) {
+            if ($path === $p || str_starts_with($path, $p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Branch files that differ from the installed copy, and files an earlier update put in place that the branch no longer has.
+     * @param array{files: array<string, array{sha: string, size: int}>} $remote
+     * @return array{changed: string[], missing: string[], remove: string[], bytes: int, total: int, files: array<string, array{sha: string, size: int}>}
+     */
+    private static function plan(array $remote): array
+    {
+        $cache = self::DIR . '/local-hashes.json';
+        $known = self::readJson($cache);
+        $keep = [];
+        $changed = $missing = [];
+        $bytes = 0;
+        foreach ($remote['files'] as $path => $f) {
+            $file = APP_ROOT . '/' . $path;
+            if (!is_file($file)) {
+                $missing[] = $path;
+                $bytes += $f['size'];
+                continue;
+            }
+            $m = (int) filemtime($file);
+            $s = (int) filesize($file);
+            if (!isset($known[$path]) || (int) $known[$path][0] !== $m || (int) $known[$path][1] !== $s) {
+                $known[$path] = [$m, $s, self::blobHash($file)];
+            }
+            $keep[$path] = $known[$path];
+            if (!in_array($f['sha'], (array) $known[$path][2], true)) {
+                $changed[] = $path;
+                $bytes += $f['size'];
+            }
+        }
+        self::json($cache, $keep);
+        $manifest = self::readJson(self::DIR . '/manifest.json');
+        $remove = [];
+        foreach ((array) ($manifest['files'] ?? []) as $p) {
+            if (!isset($remote['files'][$p]) && is_file(APP_ROOT . '/' . $p) && !self::skip((string) $p)) {
+                $remove[] = (string) $p;
+            }
+        }
+        return ['changed' => $changed, 'missing' => $missing, 'remove' => $remove, 'bytes' => $bytes, 'total' => count($changed) + count($missing), 'files' => $remote['files']];
+    }
+
+    /**
+     * git blob ids of a file: as stored, and — for text files — with CRLF line endings normalised (files that reached this server from
+     * a Windows checkout). Both are streamed, so a file of any size costs a fixed amount of memory. @return string[]
+     */
+    private static function blobHash(string $file): array
+    {
+        $size = (int) filesize($file);
+        $fp = @fopen($file, 'rb');
+        if (!$fp) {
+            return [''];
+        }
+        // first pass: the raw id, and whether this is text with CRLF pairs (a pair may be split between two chunks)
+        $ctx = hash_init('sha1');
+        hash_update($ctx, 'blob ' . $size . "\0");
+        $pairs = 0;
+        $held = false;
+        $text = true;
+        while (!feof($fp)) {
+            $chunk = (string) fread($fp, 1048576);
+            hash_update($ctx, $chunk);
+            $text = $text && !str_contains($chunk, "\0");
+            $c = ($held ? "\r" : '') . $chunk;
+            $held = str_ends_with($c, "\r");
+            $pairs += substr_count($held ? substr($c, 0, -1) : $c, "\r\n");
+        }
+        $raw = hash_final($ctx);
+        if (!$text || $pairs === 0) {
+            fclose($fp);
+            return [$raw];
+        }
+        // second pass: the id of the same content with every "\r\n" turned into "\n"
+        rewind($fp);
+        $ctx = hash_init('sha1');
+        hash_update($ctx, 'blob ' . ($size - $pairs) . "\0");
+        $held = false;
+        while (!feof($fp)) {
+            $c = ($held ? "\r" : '') . (string) fread($fp, 1048576);
+            $held = str_ends_with($c, "\r");
+            hash_update($ctx, str_replace("\r\n", "\n", $held ? substr($c, 0, -1) : $c));
+        }
+        fclose($fp);
+        if ($held) {
+            hash_update($ctx, "\r");
+        }
+        return [$raw, hash_final($ctx)];
+    }
+
+    /** Relation of the branch head to the installed commit (GitHub compare API): ahead, behind, diverged, identical or unknown. @return array{status: string, commits: int} */
+    private static function compare(string $installed, string $remote): array
+    {
+        try {
+            $c = self::api('compare/' . $installed . '...' . $remote . '?per_page=1');
+        } catch (\RuntimeException $e) {
+            if (stripos($e->getMessage(), 'محدودیت') === false) {
+                return ['status' => 'unknown', 'commits' => 0]; // commit unknown to GitHub (other branch, rebased): the file comparison decides
+            }
+            throw $e;
+        }
+        $s = (string) ($c['status'] ?? 'unknown');
+        return ['status' => in_array($s, ['ahead', 'behind', 'diverged', 'identical'], true) ? $s : 'unknown', 'commits' => (int) ($c['ahead_by'] ?? 0)];
+    }
+
+    /* ------------------------------------------------------------------ download */
+
+    /**
+     * Download part of the planned files into the staging folder; called again until finished.
+     * @return array{ok: bool, finished: bool, done: int, total: int, error?: string, failed?: string}
+     */
+    public static function downloadStep(): array
+    {
+        $plan = self::readJson(self::DIR . '/plan.json');
+        if (!$plan || empty($plan['sha'])) {
+            return ['ok' => false, 'finished' => false, 'done' => 0, 'total' => 0, 'error' => 'فهرست بروزرسانی پیدا نشد؛ صفحه را دوباره باز کنید.'];
+        }
+        $all = array_merge((array) $plan['missing'], (array) $plan['changed']);
+        $total = count($all);
+        $t0 = microtime(true);
+        $done = 0;
+        foreach ($all as $path) {
+            $want = (array) ($plan['files'][$path] ?? []);
+            $want['name'] = $path;
+            $target = self::DIR . '/staging/' . $path;
+            if (is_file($target) && self::blobHash($target)[0] === ($want['sha'] ?? '')) {
+                $done++;
+                continue;
+            }
+            try {
+                $complete = self::fetchFile(self::RAW . $plan['sha'] . '/' . self::PATH . '/' . $path, $target, $want, $t0);
+            } catch (\RuntimeException $e) {
+                Log::error('update: download failed: ' . $e->getMessage());
+                return ['ok' => false, 'finished' => false, 'done' => $done, 'total' => $total, 'error' => $e->getMessage(), 'failed' => $path];
+            }
+            if (!$complete) {
+                break; // time budget of this step is over; the next call goes on from here
+            }
+            $done++;
+            if (microtime(true) - $t0 > self::STEP_SECONDS) {
+                break;
+            }
+        }
+        return ['ok' => true, 'finished' => $done === $total, 'done' => $done, 'total' => $total];
+    }
+
+    /** Downloads one branch file into the staging folder, resuming a partial download. @return bool complete and verified (false: budget over, continue later) */
+    private static function fetchFile(string $url, string $target, array $want, float $t0): bool
+    {
+        $part = $target . '.part';
+        $size = (int) ($want['size'] ?? 0);
+        self::ensureDir(dirname($target));
+        if (!is_file($part) && $size === 0) {
+            touch($part);
+        }
+        $have = is_file($part) ? (int) filesize($part) : 0;
+        if ($have > $size) {
+            @unlink($part);
+            $have = 0;
+        }
+        $auth = self::token() !== '' ? ['Authorization: Bearer ' . self::token()] : [];
+        $failures = 0;
+        while (true) {
+            if (is_file($part) && $have >= $size) {
+                if (self::blobHash($part)[0] === ($want['sha'] ?? '')) {
+                    rename($part, $target);
+                    return true;
                 }
-                $opts[CURLOPT_FILE] = $fp;
-            }
-            curl_setopt_array($ch, $opts);
-            $data = (string) curl_exec($ch);
-            $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            $err = (string) curl_error($ch);
-            curl_close($ch);
-            if (isset($fp)) {
-                fclose($fp);
-            }
-            $statusOk = $status >= 200 && $status < 300;
-            $fileOk = $toFile === null || (is_file($toFile) && filesize($toFile) >= 1000);
-            if (!$statusOk || !$fileOk) {
-                if ($toFile !== null && is_file($toFile)) {
-                    @unlink($toFile);
+                @unlink($part);
+                $have = 0;
+                if (++$failures > 2) {
+                    throw new \RuntimeException('فایل دانلودشده با نسخه‌ی GitHub یکی نیست: ' . ($want['name'] ?? ''));
                 }
-                return ['ok' => false, 'data' => $toFile === null ? $data : '', 'error' => $err !== '' ? 'ارتباط با سرور برقرار نشد: ' . $err : 'سرور پاسخ معتبری نداد (HTTP ' . $status . ').', 'status' => $status];
+                continue;
             }
-            return ['ok' => true, 'data' => $data, 'error' => '', 'status' => $status];
+            $resume = $have > 0;
+            $tmp = $part . '.tmp';
+            $r = self::request($url, array_merge($auth, $resume ? ['Range: bytes=' . $have . '-'] : []), $tmp);
+            if ($r['status'] >= 200 && $r['status'] < 300) {
+                if ($resume && $r['status'] === 206) {
+                    $fp = fopen($part, 'ab');
+                    $in = fopen($tmp, 'rb');
+                    if ($fp && $in) {
+                        stream_copy_to_stream($in, $fp);
+                    }
+                    if ($fp) {
+                        fclose($fp);
+                    }
+                    if ($in) {
+                        fclose($in);
+                    }
+                    @unlink($tmp);
+                } else { // whole file (the server ignored the range): start over with it
+                    rename($tmp, $part);
+                }
+                $have = (int) filesize($part);
+            } else {
+                @unlink($tmp);
+                if (++$failures > 2) {
+                    throw new \RuntimeException('دانلود ناموفق بود (' . ($r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status']) . '): ' . ($want['name'] ?? ''));
+                }
+            }
+            if (is_file($part) && $have >= $size) {
+                continue;
+            }
+            if (microtime(true) - $t0 > self::STEP_SECONDS) {
+                return false;
+            }
         }
-        if (!(bool) ini_get('allow_url_fopen')) {
-            return ['ok' => false, 'data' => '', 'error' => 'نه curl در دسترس است و نه allow_url_fopen روشن است؛ از پشتیبانی هاست بخواهید یکی از این دو را فعال کند.', 'status' => 0];
-        }
-        $ctx = stream_context_create(['http' => ['timeout' => 180, 'follow_location' => 1, 'max_redirects' => 5, 'header' => implode("\r\n", $headers)], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-        $data = @file_get_contents($url, false, $ctx);
-        if ($data === false) {
-            return ['ok' => false, 'data' => '', 'error' => 'دانلود ناموفق بود (allow_url_fopen).', 'status' => 0];
-        }
-        if ($toFile !== null) {
-            file_put_contents($toFile, $data);
-        }
-        return ['ok' => true, 'data' => $data, 'error' => '', 'status' => 0];
     }
 
-    /* ------------------------------------------------------------------ packages */
+    /* ------------------------------------------------------------------ apply */
 
-    /** Read a zip package without applying it. @return array{ok: bool, error?: string, version?: string, files?: int, skipped?: array<string>, size?: int} */
-    public static function inspect(string $zipPath): array
+    /**
+     * Put the staged files in place (pending SQL update files first) and keep the replaced ones as a restore point.
+     * @return array{ok: bool, files: int, added: int, removed: int, migrations: array, backup: string, sha: string, seconds: float}
+     */
+    public static function apply(): array
     {
-        if (!is_file($zipPath) || filesize($zipPath) < 1000) {
-            return ['ok' => false, 'error' => 'فایل بسته پیدا نشد یا خالی است.'];
-        }
-        if (!class_exists(ZipArchive::class)) {
-            return ['ok' => false, 'error' => 'افزونه‌ی zip روی این سرور فعال نیست.'];
-        }
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
-            return ['ok' => false, 'error' => 'فایل یک بسته‌ی zip معتبر نیست.'];
-        }
-        $entries = self::entries($zip);
-        $zip->close();
-        if (($entries['error'] ?? null)) {
-            return ['ok' => false, 'error' => (string) $entries['error']];
-        }
-        $version = self::versionIn((string) ($entries['version_source'] ?? ''));
-        return ['ok' => true, 'version' => $version, 'files' => count($entries['apply']), 'skipped' => $entries['skipped'], 'size' => (int) filesize($zipPath)];
-    }
-
-    /** Replace the code with the package contents. @return array{ok: bool, error?: string, files?: int, version?: string, backup?: string, skipped?: array<string>} */
-    public static function apply(string $zipPath, ?string $expectedSha256 = null): array
-    {
+        $t0 = microtime(true);
         @set_time_limit(0);
         @ignore_user_abort(true);
-        if (!class_exists(ZipArchive::class)) {
-            return ['ok' => false, 'error' => 'افزونه‌ی zip روی این سرور فعال نیست.'];
+        $plan = self::readJson(self::DIR . '/plan.json');
+        if (!$plan || empty($plan['sha'])) {
+            throw new \RuntimeException('فهرست بروزرسانی پیدا نشد؛ صفحه را دوباره باز کنید.');
         }
-        if (!is_file($zipPath) || filesize($zipPath) < 1000) {
-            return ['ok' => false, 'error' => 'فایل بسته پیدا نشد یا خالی است.'];
-        }
-        if ($expectedSha256 !== null && $expectedSha256 !== '') {
-            $hash = hash_file('sha256', $zipPath);
-            if (!hash_equals(strtolower(preg_replace('/^sha256[:-]/i', '', strtolower($expectedSha256))), (string) $hash)) {
-                @unlink($zipPath);
-                return ['ok' => false, 'error' => 'امضای دیجیتال (sha256) فایل دانلودشده با اعلام GitHub یکسان نیست؛ بسته اعمال نشد.'];
+        $all = array_merge((array) $plan['missing'], (array) $plan['changed']);
+        $staging = self::DIR . '/staging';
+        $unwritable = $unverified = [];
+        foreach ($all as $path) {
+            $dst = APP_ROOT . '/' . $path;
+            if (!is_file($staging . '/' . $path) || self::blobHash($staging . '/' . $path)[0] !== ($plan['files'][$path]['sha'] ?? '')) {
+                $unverified[] = $path;
+            }
+            if (is_file($dst) ? !is_writable($dst) : !self::writableDir(dirname($dst))) {
+                $unwritable[] = $path;
             }
         }
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
-            return ['ok' => false, 'error' => 'فایل یک بسته‌ی zip معتبر نیست.'];
+        if ($unverified) {
+            throw new \RuntimeException('همه‌ی فایل‌ها هنوز دانلود نشده‌اند؛ دانلود را کامل کنید (' . count($unverified) . ' فایل کم).');
         }
-        $entries = self::entries($zip);
-        if (($entries['error'] ?? null)) {
-            $zip->close();
-            return ['ok' => false, 'error' => (string) $entries['error']];
+        if ($unwritable) {
+            throw new \RuntimeException('این فایل‌ها روی سرور قابل نوشتن نیستند: ' . implode('، ', array_slice($unwritable, 0, 5)) . (count($unwritable) > 5 ? ' …' : ''));
         }
-        foreach (['app/bootstrap.php', 'public/index.php', 'database/schema.sql'] as $must) {
-            if (!isset($entries['apply'][$must])) {
-                $zip->close();
-                return ['ok' => false, 'error' => 'بسته کامل نیست؛ ' . $must . ' در آن پیدا نشد.'];
-            }
+        self::ensureDir(self::DIR);
+        $lock = fopen(self::DIR . '/lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+            throw new \RuntimeException('یک بروزرسانی دیگر در حال اجراست؛ چند لحظه بعد دوباره تلاش کنید.');
         }
-        $version = self::versionIn((string) $entries['version_source']);
-        $stamp = date('Ymd-His');
-        $staging = self::DIR . '/staging-' . $stamp;
-        $prev = self::DIR . '/prev-' . $stamp;
-        self::rrmdir($staging);
-        self::ensureDir($staging);
-        // Extract only the allowed entries, under their original names; a wrapping folder becomes $root.
-        if (!$zip->extractTo($staging . '/', array_values($entries['apply']))) {
-            $zip->close();
-            self::rrmdir($staging);
-            return ['ok' => false, 'error' => 'بازکردن بسته روی سرور ممکن نشد (دسترسی نوشتن در storage).'];
-        }
-        $zip->close();
-        $root = $staging . ($entries['prefix'] !== '' ? '/' . rtrim($entries['prefix'], '/') : '');
-        $missing = 0;
-        foreach (array_keys($entries['apply']) as $f) {
-            if (!is_file($root . '/' . $f)) {
-                $missing++;
-            }
-        }
-        if ($missing > 0) {
-            self::rrmdir($staging);
-            return ['ok' => false, 'error' => 'فایل‌های بسته کامل روی سرور باز نشدند (' . $missing . ' فایل کم).'];
-        }
-        // Database backup first (kept with the previous version).
-        self::ensureDir($prev);
         try {
-            $sql = Backup::export();
-            file_put_contents($prev . '/database-before-update.sql', function_exists('gzencode') ? gzencode($sql, 6) : $sql);
-        } catch (\Throwable $e) {
-            Log::error('update: database backup failed: ' . $e->getMessage());
-        }
-        // Move the current code aside, then the staged files into place; any failure moves everything back.
-        $moved = [];
-        try {
-            foreach (self::APPLY as $p) {
-                $src = APP_ROOT . '/' . $p;
-                if (file_exists($src)) {
-                    $dst = $prev . '/' . $p;
+            // 1) the SQL update files of the new version, then the pending ones: the database is ready before the new code goes live
+            $added = array_values(array_filter(array_merge($all, (array) $plan['remove']), static fn (string $p): bool => !is_file(APP_ROOT . '/' . $p)));
+            $sql = array_values(array_filter($all, static fn (string $p): bool => str_starts_with($p, 'database/updates/') && str_ends_with($p, '.sql')));
+            $rest = array_values(array_diff($all, $sql));
+            foreach ($sql as $path) {
+                self::ensureDir(dirname(APP_ROOT . '/' . $path));
+                copy($staging . '/' . $path, APP_ROOT . '/' . $path);
+            }
+            $migrations = Migrations::run();
+            // 2) keep what is about to be replaced or removed
+            $backup = self::DIR . '/prev-' . date('Ymd-His');
+            foreach (array_merge(array_diff($all, $added), (array) $plan['remove']) as $path) {
+                if (is_file(APP_ROOT . '/' . $path)) {
+                    self::ensureDir(dirname($backup . '/' . $path));
+                    copy(APP_ROOT . '/' . $path, $backup . '/' . $path);
+                }
+            }
+            // 3) the new files (a failed copy puts everything back)
+            $copied = [];
+            try {
+                foreach ($rest as $path) {
+                    $dst = APP_ROOT . '/' . $path;
                     self::ensureDir(dirname($dst));
-                    if (!@rename($src, $dst)) {
-                        throw new \RuntimeException('نمی‌توان ' . $p . ' را جابه‌جا کرد (دسترسی فایل).');
+                    if (!copy($staging . '/' . $path, $dst)) {
+                        throw new \RuntimeException('نوشتن فایل ممکن نشد: ' . $path);
                     }
-                    $moved[] = $p;
+                    @chmod($dst, 0644);
+                    $copied[] = $path;
                 }
-            }
-            foreach (self::APPLY as $p) {
-                $src = $root . '/' . $p;
-                if (file_exists($src)) {
-                    $dst = APP_ROOT . '/' . $p;
-                    if (!is_dir(dirname($dst))) {
-                        self::ensureDir(dirname($dst));
-                    }
-                    if (!@rename($src, $dst)) {
-                        throw new \RuntimeException('نمی‌توان ' . $p . ' را در جای خود گذاشت (دسترسی نوشتن در پوشه‌ی پروژه).');
+            } catch (\Throwable $e) {
+                foreach ($copied as $path) {
+                    if (in_array($path, $added, true)) {
+                        @unlink(APP_ROOT . '/' . $path);
+                    } else {
+                        copy($backup . '/' . $path, APP_ROOT . '/' . $path);
                     }
                 }
+                throw new \RuntimeException('کپی فایل‌ها نیمه‌کاره ماند و وضعیت قبل برگشت داده شد: ' . $e->getMessage(), 0, $e);
             }
-        } catch (\Throwable $e) {
-            foreach (self::APPLY as $p) {
-                $src = $root . '/' . $p;
-                if (file_exists($src)) {
-                    @rename($src, APP_ROOT . '/' . $p . '.new');
-                }
+            // 4) files the branch no longer has
+            foreach ((array) $plan['remove'] as $path) {
+                @unlink(APP_ROOT . '/' . $path);
             }
-            foreach ($moved as $p) {
-                @rename($prev . '/' . $p, APP_ROOT . '/' . $p);
+            $previous = self::installed()['sha'];
+            self::json($backup . '/info.json', ['date' => now(), 'sha' => $plan['sha'], 'previous_sha' => $previous, 'replaced' => array_values(array_diff($all, $added)),
+                'added' => $added, 'removed' => (array) $plan['remove']]);
+            self::writeVersion((string) $plan['sha']);
+            self::json(self::DIR . '/manifest.json', ['sha' => (string) $plan['sha'], 'date' => now(), 'files' => (array) ($plan['managed'] ?? [])]);
+            // 5) caches, then the regular upgrade of the installed database (new tables/columns/permissions)
+            foreach (glob(STORAGE_PATH . '/schema.v*') ?: [] as $m) {
+                @unlink($m);
+            }
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            Cache::forget();
+            Content::bump();
+            try {
+                Installer::ensureSchema();
+            } catch (\Throwable $e) {
+                Log::error('update: schema upgrade deferred to the next request: ' . $e->getMessage());
             }
             self::rrmdir($staging);
-            self::rrmdir($prev);
-            Log::error('update failed, rolled back: ' . $e->getMessage());
-            return ['ok' => false, 'error' => 'به‌روزرسانی نیمه‌کاره ماند و به وضعیت قبل برگشت: ' . $e->getMessage()];
+            @unlink(self::DIR . '/plan.json');
+            self::prune();
+            $result = ['ok' => true, 'files' => count($all), 'added' => count($added), 'removed' => count((array) $plan['remove']), 'migrations' => $migrations,
+                'backup' => basename($backup), 'sha' => (string) $plan['sha'], 'seconds' => round(microtime(true) - $t0, 1)];
+            Log::info(sprintf('updated to %s: %d files (%d new, %d removed), %d update file(s) in %.1fs', $plan['sha'], count($all), count($added), count((array) $plan['remove']), count($migrations['applied']), $result['seconds']));
+            Audit::log('system_update', 'system', null, ['sha' => substr((string) $plan['sha'], 0, 7), 'files' => count($all), 'update_files' => $migrations['applied']] + $result);
+            return $result;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
-        self::rrmdir($staging);
-        file_put_contents($prev . '/info.json', json_encode(['version' => self::current(), 'date' => now(), 'backup_of' => 'before ' . $version], JSON_UNESCAPED_UNICODE));
-        @unlink($zipPath);
-        self::prune();
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        // New code may need new tables / permissions: drop the schema marker so the next request upgrades.
-        foreach (glob(STORAGE_PATH . '/schema.v*') ?: [] as $m) {
-            @unlink($m);
-        }
-        try {
-            Installer::ensureSchema();
-        } catch (\Throwable $e) {
-            Log::error('update: schema upgrade deferred: ' . $e->getMessage());
-        }
-        Cache::forget();
-        Content::bump();
-        Log::info('updated to version ' . $version . ' (from ' . self::current() . ')');
-        return ['ok' => true, 'files' => count($entries['apply']), 'version' => $version, 'backup' => basename($prev), 'skipped' => $entries['skipped']];
     }
 
-    /** @return array<int, array{dir: string, version: string, date: string}> newest first */
+    /** Restore points kept by apply(), newest first. @return array<int, array{dir: string, date: string, sha: string, files: int}> */
     public static function backups(): array
     {
         $out = [];
         foreach (glob(self::DIR . '/prev-*', GLOB_ONLYDIR) ?: [] as $d) {
-            $info = is_file($d . '/info.json') ? (json_decode((string) file_get_contents($d . '/info.json'), true) ?: []) : [];
-            $out[] = ['dir' => basename($d), 'version' => (string) ($info['version'] ?? '?'), 'date' => (string) ($info['date'] ?? '')] + ['has_db' => is_file($d . '/database-before-update.sql')];
+            $info = self::readJson($d . '/info.json');
+            if ($info) {
+                $out[] = ['dir' => basename($d), 'date' => (string) ($info['date'] ?? ''), 'sha' => substr((string) ($info['sha'] ?? ''), 0, 7), 'files' => count((array) ($info['replaced'] ?? [])) + count((array) ($info['added'] ?? []))];
+            }
         }
         usort($out, static fn (array $a, array $b): int => strcmp($b['dir'], $a['dir']));
         return $out;
     }
 
-    /** Put a previously kept version back. @return array{ok: bool, error?: string, version?: string} */
+    /** Put the files of a restore point back (database changes of that update are not undone). @return array{ok: bool, files: int} */
     public static function rollback(string $dir): array
     {
         @set_time_limit(0);
         @ignore_user_abort(true);
-        if (!preg_match('#^prev-\d{8}-\d{6}$#', $dir) || !is_dir(self::DIR . '/' . $dir)) {
-            return ['ok' => false, 'error' => 'نسخه‌ی قبلی پیدا نشد.'];
+        if (!preg_match('#^prev-\d{8}-\d{6}$#', $dir)) {
+            throw new \RuntimeException('نسخه‌ی قبلی معتبر نیست.');
         }
         $prev = self::DIR . '/' . $dir;
-        $failed = self::DIR . '/failed-' . date('Ymd-His');
-        try {
-            foreach (self::APPLY as $p) {
-                $cur = APP_ROOT . '/' . $p;
-                if (file_exists($cur)) {
-                    self::ensureDir(dirname($failed . '/' . $p));
-                    if (!@rename($cur, $failed . '/' . $p)) {
-                        throw new \RuntimeException('نمی‌توان ' . $p . ' را کنار گذاشت.');
-                    }
-                }
-            }
-            foreach (self::APPLY as $p) {
-                $src = $prev . '/' . $p;
-                if (file_exists($src)) {
-                    $dst = APP_ROOT . '/' . $p;
-                    if (!is_dir(dirname($dst))) {
-                        self::ensureDir(dirname($dst));
-                    }
-                    if (!@rename($src, $dst)) {
-                        throw new \RuntimeException('نمی‌توان ' . $p . ' را برگرداند.');
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            foreach (self::APPLY as $p) {
-                if (file_exists($failed . '/' . $p)) {
-                    @rename($failed . '/' . $p, APP_ROOT . '/' . $p);
-                }
-            }
-            self::rrmdir($failed);
-            return ['ok' => false, 'error' => 'بازگشت ناموفق بود و وضعیت فعلی حفظ شد: ' . $e->getMessage()];
+        $info = self::readJson($prev . '/info.json');
+        if (!$info) {
+            throw new \RuntimeException('نسخه‌ی قبلی پیدا نشد.');
         }
-        self::rrmdir($failed);
-        self::rrmdir($prev);
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
+        foreach ((array) ($info['replaced'] ?? []) as $path) {
+            if (!is_file($prev . '/' . $path) || !copy($prev . '/' . $path, APP_ROOT . '/' . $path)) {
+                throw new \RuntimeException('برگرداندن فایل ممکن نشد: ' . $path);
+            }
         }
+        $n = count((array) ($info['replaced'] ?? []));
+        foreach ((array) ($info['added'] ?? []) as $path) {
+            if (@unlink(APP_ROOT . '/' . $path)) {
+                $n++;
+            }
+        }
+        if (!empty($info['previous_sha'])) {
+            self::writeVersion((string) $info['previous_sha']);
+        } else {
+            @unlink(self::VERSION);
+        }
+        @unlink(self::DIR . '/manifest.json');
         foreach (glob(STORAGE_PATH . '/schema.v*') ?: [] as $m) {
             @unlink($m);
         }
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
         Cache::forget();
         Content::bump();
-        Log::info('rolled back to the version kept in ' . $dir);
-        return ['ok' => true, 'version' => self::current()];
+        self::rrmdir($prev);
+        Log::info('restored the files kept in ' . $dir);
+        Audit::log('system_rollback', 'system', null, ['backup' => $dir, 'files' => $n]);
+        return ['ok' => true, 'files' => $n];
+    }
+
+    /* ------------------------------------------------------------------ http */
+
+    private static function token(): string
+    {
+        return trim((string) Env::get('GITHUB_TOKEN', '')); // only needed for a private repository
+    }
+
+    /** One GitHub REST call. @throws \RuntimeException with a message for the panel */
+    private static function api(string $path): array
+    {
+        $headers = ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28'];
+        if (self::token() !== '') {
+            $headers[] = 'Authorization: Bearer ' . self::token();
+        }
+        $r = self::request(self::API . $path, $headers, sys_get_temp_dir() . '/barang-update-response', true);
+        $data = (string) ($r['body'] ?? '');
+        if ($r['status'] === 403 || $r['status'] === 429) {
+            throw new \RuntimeException('GitHub محدودیت درخواست را اعمال کرده است؛ چند دقیقه بعد دوباره بررسی کنید.');
+        }
+        if ($r['status'] === 404) {
+            throw new \RuntimeException('مخزن یا شاخه در GitHub پیدا نشد' . (self::token() === '' ? ' (یا مخزن خصوصی است و GITHUB_TOKEN تنظیم نشده)' : '') . '.');
+        }
+        if ($r['status'] === 401) {
+            throw new \RuntimeException('توکن GitHub معتبر نیست (GITHUB_TOKEN در .env).');
+        }
+        if ($r['status'] < 200 || $r['status'] >= 300) {
+            throw new \RuntimeException($r['error'] !== '' ? 'ارتباط با GitHub برقرار نشد: ' . $r['error'] : 'GitHub پاسخ معتبری نداد (HTTP ' . $r['status'] . ').');
+        }
+        $j = json_decode($data, true);
+        if (!is_array($j)) {
+            throw new \RuntimeException('پاسخ GitHub قابل خواندن نبود.');
+        }
+        if (isset($j['message']) && !isset($j['sha']) && !isset($j['tree'])) {
+            throw new \RuntimeException('GitHub: ' . (string) $j['message']);
+        }
+        return $j;
+    }
+
+    /** HTTP GET to a file (curl) or to memory (fopen fallback when $body is wanted). @return array{status: int, error: string, body?: string} */
+    private static function request(string $url, array $headers, string $toFile, bool $wantBody = false): array
+    {
+        $headers = array_merge(['User-Agent: BARANG-CMS-Updater'], $headers);
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            $opts = [CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => $wantBody ? 30 : self::REQUEST_TIMEOUT,
+                CURLOPT_ENCODING => '', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_HTTPHEADER => $headers];
+            $fp = null;
+            if ($wantBody) {
+                $opts[CURLOPT_RETURNTRANSFER] = true;
+            } else {
+                $fp = @fopen($toFile, 'wb');
+                if (!$fp) {
+                    return ['status' => 0, 'error' => 'فایل موقت برای دانلود ساخته نشد (' . basename($toFile) . ')'];
+                }
+                $opts[CURLOPT_FILE] = $fp;
+            }
+            curl_setopt_array($ch, $opts);
+            $data = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $err = (string) curl_error($ch);
+            curl_close($ch);
+            if ($fp) {
+                fclose($fp);
+            }
+            $out = ['status' => $status, 'error' => $data === false && $err !== '' ? $err : ''];
+            if ($wantBody) {
+                $out['body'] = (string) $data;
+            }
+            return $out;
+        }
+        if (!(bool) ini_get('allow_url_fopen')) {
+            return ['status' => 0, 'error' => 'نه curl در دسترس است و نه allow_url_fopen روشن است؛ از پشتیبانی هاست بخواهید یکی از این دو را فعال کند.'];
+        }
+        $ctx = stream_context_create(['http' => ['timeout' => self::REQUEST_TIMEOUT, 'follow_location' => 1, 'max_redirects' => 5, 'header' => implode("\r\n", $headers), 'ignore_errors' => true],
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+        $data = @file_get_contents($url, false, $ctx);
+        if ($data === false) {
+            return ['status' => 0, 'error' => 'دانلود ناموفق بود (allow_url_fopen).'];
+        }
+        if (!$wantBody) {
+            file_put_contents($toFile, $data);
+        }
+        preg_match('#HTTP/\S+\s+(\d{3})#', (string) ($http_response_header[0] ?? ''), $m);
+        return ['status' => (int) ($m[1] ?? 200), 'error' => ''] + ($wantBody ? ['body' => $data] : []);
     }
 
     /* ------------------------------------------------------------------ helpers */
 
-    /** Classify the zip entries. @return array{apply: array<string, string>, skipped: array<string, string>, prefix: string, version_source?: string, error?: string}  (apply: package path => zip entry name) */
-    private static function entries(ZipArchive $zip): array
+    private static function writableDir(string $dir): bool
     {
-        $names = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $st = $zip->statIndex($i);
-            $name = str_replace('\\', '/', (string) ($st['name'] ?? ''));
-            $names[] = ['name' => $name, 'index' => $i];
+        while (!is_dir($dir) && dirname($dir) !== $dir) {
+            $dir = dirname($dir);
         }
-        // Strip a single wrapping folder ("./", "b2b-site/", "BARANG_ALL-main/05_Web_B2B/").
-        $prefix = '';
-        foreach ($names as $n) {
-            $clean = preg_replace('#^(\./)+#', '', $n['name']);
-            if (preg_match('#(^|/)app/bootstrap\.php$#', $clean, $m)) {
-                $prefix = substr($clean, 0, strlen($clean) - strlen('app/bootstrap.php'));
-                break;
-            }
-        }
-        $apply = $skipped = [];
-        $versionSource = '';
-        $bad = [];
-        foreach ($names as $n) {
-            $clean = preg_replace('#^(\./)+#', '', $n['name']);
-            if ($prefix !== '' && !str_starts_with($clean, $prefix)) {
-                $skipped[$clean] = 'outside';
-                continue;
-            }
-            $rel = $prefix !== '' ? substr($clean, strlen($prefix)) : $clean;
-            if ($rel === '' || $rel === '.') {
-                continue;
-            }
-            if (str_starts_with($rel, '/') || preg_match('#(^|/)\.\.(/|$)#', $rel) || str_starts_with($rel, './')) {
-                $bad[] = $rel;
-                continue;
-            }
-            if (str_ends_with($rel, '/')) {
-                continue; // folder entry: parents are created when the files are extracted
-            }
-            foreach (self::NEVER as $never) {
-                if ($rel === $never || str_starts_with($rel, $never . '/')) {
-                    $skipped[$rel] = 'protected';
-                    continue 2;
-                }
-            }
-            $allowed = false;
-            foreach (self::APPLY as $p) {
-                if ($rel === $p || str_starts_with($rel, $p . '/')) {
-                    $allowed = true;
-                    break;
-                }
-            }
-            if (!$allowed) {
-                $skipped[$rel] = 'not-code';
-                continue;
-            }
-            $apply[$rel] = $n['name'];
-            if ($rel === 'app/bootstrap.php') {
-                $versionSource = (string) $zip->getFromIndex($n['index']);
-            }
-        }
-        if ($bad) {
-            return ['error' => 'بسته شامل مسیرهای غیرامن است: ' . implode('، ', array_slice($bad, 0, 3))];
-        }
-        return ['apply' => $apply, 'skipped' => $skipped, 'prefix' => $prefix, 'version_source' => $versionSource];
+        return is_dir($dir) && is_writable($dir);
     }
 
-    /** Version string inside a bootstrap.php source ("define('APP_VERSION', '1.2.0')"). */
-    public static function versionIn(string $source): string
+    private static function json(string $file, array $data): void
     {
-        return preg_match("#define\('APP_VERSION',\s*'([^']+)'#", $source, $m) ? (string) $m[1] : '?';
+        self::ensureDir(dirname($file));
+        file_put_contents($file, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
     }
 
-    /** Version number inside a release tag ("v1.2.0", "b2b-v1.2.0-rc1"). */
-    public static function versionOf(string $tag): string
+    private static function readJson(string $file): array
     {
-        return preg_match('#(\d+(?:\.\d+){1,3})#', $tag, $m) ? (string) $m[1] : (string) $tag;
-    }
-
-    public static function isNewer(string $candidate, string $current): bool
-    {
-        return $candidate !== '?' && $candidate !== '' && version_compare($candidate, $current, '>');
+        $v = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        return is_array($v) ? $v : [];
     }
 
     private static function ensureDir(string $dir): void
     {
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0755, true);
         }
-        if (!is_file(self::DIR . '/.htaccess') && is_dir(self::DIR)) {
+        if (is_dir(self::DIR) && !is_file(self::DIR . '/.htaccess')) {
             @file_put_contents(self::DIR . '/.htaccess', "Require all denied\n");
         }
     }
 
     private static function prune(): void
     {
-        $keep = self::MAX_KEEP;
         $all = glob(self::DIR . '/prev-*', GLOB_ONLYDIR) ?: [];
         rsort($all, SORT_STRING);
-        foreach (array_slice($all, $keep) as $old) {
+        foreach (array_slice($all, self::MAX_KEEP) as $old) {
             self::rrmdir($old);
-        }
-        foreach (array_merge(glob(self::DIR . '/staging-*') ?: [], glob(self::DIR . '/failed-*') ?: [], glob(self::DIR . '/incoming-*') ?: []) as $tmp) {
-            self::rrmdir($tmp);
         }
     }
 

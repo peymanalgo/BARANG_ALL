@@ -124,7 +124,6 @@ function admin_auth_open(string $title, string $headline, string $sub, ?string $
       <span class="tile t3"><?= admin_icon('film', 22) ?></span>
       <span class="tile t4"><?= admin_icon('grid', 22) ?></span>
     </div>
-    <div class="login-art-foot"><a href="/">مشاهده سایت <?= admin_icon('external', 14) ?></a></div>
   </aside>
   <?php endif; ?>
   <main class="login-card">
@@ -167,31 +166,26 @@ function admin_auth_close(): void
 
 /**
  * Sidebar structure; items the current user may not see are dropped in the layout.
- * 'children' => [[admin path, label], …] renders a collapsible sub-menu under the item (settings groups that belong to the module).
+ * 'children' => [[admin path, label], …] renders a collapsible sub-menu under the item.
+ * 'module' => [admin path, label] marks an item whose link is the texts page of a home section; the button named here leads to the module's own data page.
  */
 function admin_nav(): array
 {
     return [
         ['key' => 'dashboard', 'label' => 'داشبورد', 'url' => admin_url(), 'icon' => 'home', 'perm' => 'dashboard.view'],
-        ['header' => 'ساختار و ظاهر'],
+        ['header' => 'ساختار و ظاهر سایت'],
         ['key' => 'settings', 'label' => 'تنظیمات عمومی سایت', 'url' => admin_url('settings/site'), 'icon' => 'settings', 'perm' => 'settings.view'],
-        ['key' => 'sections', 'label' => 'فصل‌ها و ترتیب بخش‌ها', 'url' => admin_url('sections'), 'icon' => 'layers', 'perm' => 'sections.view',
-            'children' => [['settings/chapters', 'متن‌های نوار فصل‌ها']]],
+        ['key' => 'sections', 'label' => 'فصل‌ها و ترتیب بخش‌ها', 'url' => admin_url('settings/chapters'), 'icon' => 'layers', 'perm' => 'sections.view', 'module' => ['sections', 'ترتیب و نمایش فصل‌ها']],
         ['key' => 'header', 'label' => 'هدر و لوگو', 'url' => admin_url('settings/header'), 'icon' => 'header', 'perm' => 'header.view'],
         ['key' => 'menu', 'label' => 'منوها', 'url' => admin_url('menus'), 'icon' => 'list', 'perm' => 'menu.view'],
         ['key' => 'footer', 'label' => 'فوتر', 'url' => admin_url('settings/footer'), 'icon' => 'footer', 'perm' => 'footer.view'],
         ['header' => 'صفحه اصلی'],
-        ['key' => 'hero', 'label' => 'هیرو و کلاژ', 'url' => admin_url('hero'), 'icon' => 'collage', 'perm' => 'hero.view',
-            'children' => [['settings/hero', 'متن‌های بخش']]],
-        ['key' => 'story', 'label' => 'داستان ما', 'url' => admin_url('story'), 'icon' => 'book-open', 'perm' => 'story.view',
-            'children' => [['settings/story', 'متن‌های بخش']]],
+        ['key' => 'hero', 'label' => 'هیرو و کلاژ', 'url' => admin_url('settings/hero'), 'icon' => 'collage', 'perm' => 'hero.view', 'module' => ['hero', 'دنیاها، صحنه‌ها و قطعه‌ها']],
+        ['key' => 'story', 'label' => 'داستان ما', 'url' => admin_url('settings/story'), 'icon' => 'book-open', 'perm' => 'story.view', 'module' => ['story', 'صحنه‌ها و مقادیر']],
         ['key' => 'film', 'label' => 'فیلم برند', 'url' => admin_url('settings/film'), 'icon' => 'film', 'perm' => 'film.view'],
-        ['key' => 'process', 'label' => 'معماری تولید', 'url' => admin_url('process'), 'icon' => 'workflow', 'perm' => 'process.view',
-            'children' => [['settings/system', 'متن‌های بخش']]],
-        ['key' => 'services', 'label' => 'خدمات و قابلیت‌ها', 'url' => admin_url('services'), 'icon' => 'grid', 'perm' => 'services.view',
-            'children' => [['settings/services', 'متن‌های بخش']]],
-        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view',
-            'children' => [['settings/knowledge', 'متن‌های بخش']]],
+        ['key' => 'process', 'label' => 'معماری تولید', 'url' => admin_url('settings/system'), 'icon' => 'workflow', 'perm' => 'process.view', 'module' => ['process', 'مراحل تولید']],
+        ['key' => 'services', 'label' => 'خدمات و قابلیت‌ها', 'url' => admin_url('settings/services'), 'icon' => 'grid', 'perm' => 'services.view', 'module' => ['services', 'کارت‌های خدمات']],
+        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('settings/knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view', 'module' => ['knowledge', 'موضوعات و اصطلاحات']],
         ['key' => 'partnership', 'label' => 'همکاری و تماس', 'url' => admin_url('partnership'), 'icon' => 'link', 'perm' => 'partnership.view',
             'children' => [['settings/partnership', 'متن‌های بخش'], ['settings/contact', 'تماس با ما'], ['settings/guide', 'یادداشت انتقال']]],
         ['header' => 'محتوا و پیام‌ها'],
@@ -207,6 +201,7 @@ function admin_nav(): array
         ['key' => 'visits', 'label' => 'آمار بازدید', 'url' => admin_url('visits'), 'icon' => 'chart', 'perm' => 'stats.view'],
         ['key' => 'redirects', 'label' => 'ریدایرکت‌ها', 'url' => admin_url('redirects'), 'icon' => 'repeat', 'perm' => 'redirect.view'],
         ['key' => 'system', 'label' => 'نگهداشت سامانه', 'url' => admin_url('system'), 'icon' => 'tool', 'perm' => 'system.view'],
+        ['key' => 'update', 'label' => 'بروزرسانی سیستم', 'url' => admin_url('update'), 'icon' => 'refresh', 'perm' => 'update.view'],
     ];
 }
 

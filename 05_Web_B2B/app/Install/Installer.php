@@ -10,8 +10,8 @@ use App\Core\Log;
 /** Creates tables, default roles and the first administrator. Safe to run repeatedly. */
 final class Installer
 {
-    /** Bump whenever database/schema.sql, permissions() or the i18n dictionaries change; installed copies are upgraded automatically. */
-    public const SCHEMA_VERSION = 3;
+    /** Bump whenever database/schema.sql changes; installed copies are upgraded automatically (new permissions and update files re-trigger it on their own). */
+    public const SCHEMA_VERSION = 4;
 
     public static function lockFile(): string
     {
@@ -35,18 +35,28 @@ final class Installer
         return STORAGE_PATH . '/schema.v' . self::SCHEMA_VERSION;
     }
 
+    /** Content of the marker file: differs as soon as the schema version, the permission list or the set of update files differs from the last run. */
+    private static function markerState(): string
+    {
+        return self::SCHEMA_VERSION . '|' . Migrations::latest() . '|' . md5(implode(',', array_column(self::permissions(), 'key')));
+    }
+
     /**
      * Upgrade an installed copy after new code was uploaded: tables added since the last run are created
      * (CREATE TABLE IF NOT EXISTS), columns added since then are appended, new permissions are granted to the
-     * system roles and the Spanish texts of the shipped content are filled in. A marker file in storage/
-     * keeps this to a single is_file() call per request.
+     * system roles, pending SQL update files (database/updates) are run and the Spanish texts of the shipped
+     * content are filled in. A marker file in storage/ keeps this to a few file calls per request.
      */
     public static function ensureSchema(): void
     {
-        if (is_file(self::schemaMarker()) || !is_file(self::lockFile())) {
+        if (!is_file(self::lockFile())) {
             return;
         }
-        self::upgrade() && file_put_contents(self::schemaMarker(), date('c'));
+        $marker = self::schemaMarker();
+        if (is_file($marker) && (string) file_get_contents($marker) === self::markerState()) {
+            return;
+        }
+        self::upgrade() && file_put_contents($marker, self::markerState());
     }
 
     /** The steps of an upgrade; each one is logged and skipped on failure so a half-upgraded copy keeps serving. @return bool all steps ran */
@@ -56,6 +66,7 @@ final class Installer
             'tables' => static function (): void { self::createSchema(); },
             'columns' => static function (): void { self::syncColumns(); },
             'permissions' => static function (): void { self::syncPermissions(); },
+            'updates' => static function (): void { Migrations::run(); },
             // one transaction: the fill is ~2000 single-row writes, each a disk sync on its own
             'translations' => static function (): void { Database::transaction(static fn (): array => Translations::fill('es')); },
         ];
@@ -188,7 +199,7 @@ final class Installer
             @mkdir(STORAGE_PATH, 0775, true);
         }
         file_put_contents(self::lockFile(), json_encode(['installed_at' => now(), 'version' => APP_VERSION, 'php' => PHP_VERSION], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        file_put_contents(self::schemaMarker(), date('c'));
+        file_put_contents(self::schemaMarker(), self::markerState());
         Log::info('Installation finished');
     }
 
@@ -234,6 +245,7 @@ final class Installer
         $add('سامانه', 'stats', 'آمار بازدید');
         $add('سامانه', 'redirect', 'ریدایرکت‌ها');
         $add('سامانه', 'system', 'نگهداشت سامانه');
+        $add('سامانه', 'update', 'بروزرسانی سیستم');
         return $list;
     }
 

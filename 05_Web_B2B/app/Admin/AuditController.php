@@ -18,7 +18,8 @@ final class AuditController extends Controller
     /** @var array<string, string> */
     public const ACTIONS = ['login' => 'ورود', 'logout' => 'خروج', 'create' => 'ایجاد', 'update' => 'ویرایش', 'delete' => 'حذف', 'reorder' => 'تغییر ترتیب', 'upload' => 'بارگذاری فایل', 'spam' => 'هرزنامه',
         'password' => 'تغییر رمز', 'profile' => 'ویرایش پروفایل', 'submission' => 'ثبت پیام', 'reply' => 'پاسخ به پیام', 'export' => 'خروجی گرفتن', 'redirect' => 'انتقال نشانی',
-        'backup' => 'پشتیبان دیتابیس', 'testmail' => 'ایمیل آزمایشی', 'maintenance_on' => 'روش‌کردن حالت تعطیلی', 'maintenance_off' => 'خاموش‌کردن حالت تعطیلی', 'clearlogs' => 'خالی‌کردن لاگ‌ها', 'cache' => 'خالی‌کردن کش'];
+        'backup' => 'پشتیبان دیتابیس', 'testmail' => 'ایمیل آزمایشی', 'maintenance_on' => 'روش‌کردن حالت تعطیلی', 'maintenance_off' => 'خاموش‌کردن حالت تعطیلی', 'clearlogs' => 'خالی‌کردن لاگ‌ها', 'cache' => 'خالی‌کردن کش',
+        'system_update' => 'بروزرسانی سیستم', 'system_rollback' => 'بازگشت به نسخه‌ی قبل'];
 
     public function routes(Router $router): void
     {

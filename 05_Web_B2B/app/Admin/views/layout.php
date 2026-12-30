@@ -56,9 +56,30 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
     <?php
     // current admin path ("/settings/hero") → highlights the open sub-menu entry
     $adminPath = rtrim((string) preg_replace('#^/ADMIN#i', '', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)), '/');
+    // the titled groups work as an accordion: the group holding the current page is the open one, otherwise the first
+    $activeGroup = -1;
+    $openGroup = -1;
+    foreach ($groups as $i => $g) {
+        if ($g['title'] === '' || !$g['items']) {
+            continue;
+        }
+        if ($openGroup < 0) {
+            $openGroup = $i;
+        }
+        foreach ($g['items'] as $item) {
+            if (admin_is_active($item['key'])) {
+                $activeGroup = $openGroup = $i;
+                break 2;
+            }
+        }
+    }
     ?>
-    <?php foreach ($groups as $g): if (!$g['items']) { continue; } ?>
-      <?php if ($g['title'] !== ''): ?><h6><?= e($g['title']) ?></h6><?php endif; ?>
+    <?php foreach ($groups as $i => $g): if (!$g['items']) { continue; } $titled = $g['title'] !== ''; $groupOpen = $titled && $i === $openGroup; ?>
+      <?php if ($titled): ?>
+      <div class="nav-group<?= $groupOpen ? ' open' : '' ?>" data-nav-group<?= $i === $activeGroup ? ' data-nav-group-active' : '' ?>>
+        <button type="button" class="nav-head" data-nav-group-toggle aria-expanded="<?= $groupOpen ? 'true' : 'false' ?>" aria-controls="nav-group-<?= $i ?>"><span><?= e($g['title']) ?></span><?= admin_icon('chevron-down', 15) ?></button>
+        <div class="nav-items" id="nav-group-<?= $i ?>" data-nav-group-items<?= $groupOpen ? '' : ' hidden' ?>>
+      <?php endif; ?>
       <?php foreach ($g['items'] as $item):
         $subs = [];
         foreach ((array) ($item['children'] ?? []) as $child) {
@@ -87,11 +108,12 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
         <a href="<?= h($item['url']) ?>"<?= $active ? ' class="active"' : '' ?>><?= admin_icon($item['icon']) ?><span><?= e($item['label']) ?></span><?php if ($item['key'] === 'submissions' && $newSubs > 0): ?><span class="count"><?= fa_num($newSubs) ?></span><?php endif; ?></a>
         <?php endif; ?>
       <?php endforeach; ?>
+      <?php if ($titled): ?>
+        </div>
+      </div>
+      <?php endif; ?>
     <?php endforeach; ?>
   </nav>
-  <div class="side-foot">
-    <a href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external') ?> مشاهده سایت</a>
-  </div>
 </aside>
 <div class="backdrop"></div>
 <div class="main">

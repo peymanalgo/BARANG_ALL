@@ -13,9 +13,6 @@ $subjectLabel = ['form_field' => 'فیلد فرم', 'menu_item' => 'آیتم م�
     <h1>سلام، <?= e($user['name'] ?? '') ?> 👋</h1>
     <p class="desc">مروری بر وضعیت سایت و آخرین فعالیت‌ها</p>
   </div>
-  <div class="actions">
-    <a class="btn btn-gold" href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external') ?> مشاهده سایت</a>
-  </div>
 </div>
 
 <div class="stats">

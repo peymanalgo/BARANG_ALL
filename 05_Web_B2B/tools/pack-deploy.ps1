@@ -10,6 +10,22 @@ $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 $export = Join-Path $root 'storage\export'
 New-Item -ItemType Directory -Force -Path $export | Out-Null
 
+# Version record of the package for the control panel updater ("بروزرسانی سیستم"): the commit it was built from.
+# The file is git-ignored and only travels inside the package; the updater on the host refuses a package of uncommitted changes.
+$sha = (& git rev-parse HEAD 2>$null)
+if ($sha) {
+    $changes = @(& git status --porcelain -- . 2>$null) | Where-Object { $_ -notmatch '^ ?D ' }   # a deleted file cannot be inside the package
+    $dirty = $changes.Count -gt 0
+    $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $json = '{"sha":"' + $sha + '","date":"' + $stamp + '","source":"pack","dirty":' + $(if ($dirty) { 'true' } else { 'false' }) + '}'
+    [System.IO.File]::WriteAllText((Join-Path $root 'config\version.json'), $json)
+    if ($dirty) {
+        Write-Host ('package built from commit ' + $sha.Substring(0, 7) + ' WITH UNCOMMITTED CHANGES: the updater on the host stays disabled until this is committed and pushed') -ForegroundColor Yellow
+    } else {
+        Write-Host ('package built from commit ' + $sha.Substring(0, 7)) -ForegroundColor Green
+    }
+}
+
 Write-Host '[1/3] database dump ...' -ForegroundColor Cyan
 docker compose exec -T app php bin/console.php db:dump storage/export/b2b-for-host.sql
 if ($LASTEXITCODE -ne 0) { throw 'db:dump failed - is the docker project running?' }

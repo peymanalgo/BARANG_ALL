@@ -41,6 +41,9 @@
       if (um) { dd.classList.toggle('open'); return; }
       if (!e.target.closest('.usermenu')) { dd.classList.remove('open'); }
     }
+    // sidebar group headings: an accordion — opening one closes the others; the choice is remembered for the session
+    var gh = e.target.closest('[data-nav-group-toggle]');
+    if (gh) { openNavGroup(gh.closest('[data-nav-group]'), true); return; }
     // sidebar sub-menu (chevron beside the item); the open state is remembered for the session
     var tog = e.target.closest('[data-nav-toggle]');
     if (tog) {
@@ -58,6 +61,7 @@
     }
   });
   (function () {
+    // item sub-menus: restore the state remembered for the session
     var st;
     try { st = JSON.parse(sessionStorage.getItem('admin-nav') || '{}'); } catch (err) { st = {}; }
     document.querySelectorAll('[data-nav-item]').forEach(function (item) {
@@ -67,7 +71,27 @@
         var t = item.querySelector('[data-nav-toggle]'); if (t) { t.setAttribute('aria-expanded', 'true'); }
       }
     });
+    // no group holds the current page (dashboard, error pages): keep the group opened last
+    if (!document.querySelector('[data-nav-group][data-nav-group-active]')) {
+      var name;
+      try { name = sessionStorage.getItem('admin-nav-group'); } catch (err) { name = null; }
+      var groups = document.querySelectorAll('[data-nav-group]');
+      for (var i = 0; name && i < groups.length; i++) {
+        if (groups[i].querySelector('[data-nav-group-toggle]').textContent.trim() === name) { openNavGroup(groups[i], false); break; }
+      }
+    }
   })();
+  function openNavGroup(group, remember) {
+    document.querySelectorAll('[data-nav-group]').forEach(function (g) {
+      var on = g === group;
+      g.classList.toggle('open', on);
+      g.querySelector('[data-nav-group-toggle]').setAttribute('aria-expanded', on ? 'true' : 'false');
+      g.querySelector('[data-nav-group-items]').hidden = !on;
+    });
+    if (remember) {
+      try { sessionStorage.setItem('admin-nav-group', group.querySelector('[data-nav-group-toggle]').textContent.trim()); } catch (err) { }
+    }
+  }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-confirm]');
     if (a && !confirm(a.getAttribute('data-confirm'))) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -573,4 +597,62 @@
   });
 
   initEditors(document);
+
+  /* ---------- system update page: download in steps, then apply ---------- */
+  (function () {
+    var page = document.querySelector('[data-update-status]') ? document.querySelector('.upd-body') : null;
+    if (!page) { return; }
+    var btn = page.querySelector('[data-update-run]');
+    var box = page.querySelector('[data-update-progress]');
+    if (!btn || !box) { return; }
+    var bar = box.querySelector('[data-update-bar]');
+    var log = box.querySelector('[data-update-log]');
+    var result = page.querySelector('[data-update-result]');
+    function showResult(j) {
+      box.hidden = true;
+      result.hidden = false;
+      if (j.ok) {
+        var sql = j.migrations && j.migrations.applied && j.migrations.applied.length ? '، ' + fa(j.migrations.applied.length) + ' فایل SQL اجرا شد' : '';
+        result.className = 'upd-result alert alert-ok';
+        result.innerHTML = '<div><strong>سایت به‌روزرسانی شد.</strong> ' + fa(j.files) + ' فایل جایگزین شد' + (j.removed ? '، ' + fa(j.removed) + ' فایل حذف شد' : '') + sql + ' — ' + fa(j.seconds) + ' ثانیه.<br><span class="small">فایل‌های نسخه‌ی قبل برای بازگشت نگه داشته شد.</span></div>' +
+          '<p class="center" style="margin-top:10px"><a class="btn btn-primary" href="' + ADMIN + '/update">بارگذاری دوباره‌ی صفحه</a></p>';
+      } else {
+        result.className = 'upd-result alert alert-error';
+        result.innerHTML = '<div><strong>' + esc(j.message || 'بروزرسانی انجام نشد.') + '</strong>' + (j.error ? '<br>' + esc(j.error) : '') + '</div>';
+        btn.disabled = false;
+        btn.removeAttribute('aria-disabled');
+      }
+    }
+    function step() {
+      post(ADMIN + '/update/download', {}).then(function (j) {
+        if (!j.ok) { showResult(j); return; }
+        bar.style.width = (j.total ? Math.round(j.done * 100 / j.total) : 100) + '%';
+        if (j.finished) {
+          log.textContent = 'همه‌ی فایل‌ها دانلود شد؛ در حال نصب…';
+          post(ADMIN + '/update/apply', {}).then(showResult);
+          return;
+        }
+        log.textContent = 'دانلود فایل‌ها… ' + fa(j.done) + ' از ' + fa(j.total);
+        setTimeout(step, 300);
+      }).catch(function () { showResult({ ok: false, message: 'ارتباط با سرور قطع شد؛ دوباره روی «بروزرسانی» بزنید (دانلود از جای خودش ادامه می‌یابد).' }); });
+    }
+    btn.addEventListener('click', function () {
+      if (btn.disabled) { return; }
+      btn.disabled = true;
+      btn.classList.add('is-sending');
+      box.hidden = false;
+      if (result) { result.hidden = true; }
+      bar.style.width = '0%';
+      log.textContent = 'آماده‌سازی…';
+      step();
+    });
+  })();
+  document.addEventListener('click', function (e) {
+    var r = e.target.closest('[data-update-rollback]');
+    if (!r) { return; }
+    r.disabled = true;
+    post(ADMIN + '/update/rollback', { dir: r.getAttribute('data-update-rollback') }).then(function (j) {
+      if (j.ok) { location.reload(); } else { alert((j.message || 'بازگشت انجام نشد.') + (j.error ? '\n' + j.error : '')); r.disabled = false; }
+    });
+  });
 })();

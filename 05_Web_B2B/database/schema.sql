@@ -566,4 +566,12 @@ CREATE TABLE IF NOT EXISTS `form_replies` (
   CONSTRAINT `fk_reply_submission` FOREIGN KEY (`submission_id`) REFERENCES `form_submissions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `updates` (
+  `name` VARCHAR(120) NOT NULL,
+  `checksum` CHAR(40) NOT NULL,
+  `applied_at` DATETIME NOT NULL,
+  `took` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

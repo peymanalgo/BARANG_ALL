@@ -1,0 +1,87 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Admin;
+
+use App\Core\Log;
+use App\Core\Request;
+use App\Core\Router;
+use App\Core\Updater;
+use App\Install\Migrations;
+
+/** «بروزرسانی سیستم»: compare the installed files with the GitHub branch and bring them up to date. */
+final class UpdateController extends Controller
+{
+    protected string $perm = 'update';
+    protected string $title = 'بروزرسانی سیستم';
+    protected string $nav = 'update';
+
+    public function routes(Router $router): void
+    {
+        $router->get('/update', fn () => $this->index());
+        $router->post('/update/check', fn () => $this->check());
+        $router->post('/update/download', fn () => $this->download());
+        $router->post('/update/apply', fn () => $this->apply());
+        $router->post('/update/rollback', fn () => $this->rollback());
+    }
+
+    private function index(): void
+    {
+        $this->protect();
+        $refresh = $this->req->query('refresh') === '1';
+        $enabled = Updater::enabled();
+        $updates = [];
+        $updatesError = '';
+        try {
+            $updates = Migrations::state();
+        } catch (\Throwable $e) {
+            Log::error('update: ' . $e->getMessage());
+            $updatesError = $e->getMessage();
+        }
+        $this->render('update/index', [
+            'enabled' => $enabled,
+            'canRun' => $this->can('update.edit'),
+            'status' => $enabled ? $this->guard(static fn (): array => Updater::status($refresh)) : null,
+            'backups' => $enabled ? Updater::backups() : [],
+            'updates' => array_values($updates),
+            'updatesError' => $updatesError,
+        ]);
+    }
+
+    private function check(): never
+    {
+        $this->protect('edit');
+        Request::json($this->guard(static fn (): array => Updater::status(true)));
+    }
+
+    private function download(): never
+    {
+        $this->protect('edit');
+        Request::json($this->guard(static fn (): array => Updater::downloadStep()));
+    }
+
+    private function apply(): never
+    {
+        $this->protect('edit');
+        Request::json($this->guard(static fn (): array => Updater::apply()));
+    }
+
+    private function rollback(): never
+    {
+        $this->protect('edit');
+        $dir = $this->str('dir');
+        Request::json($this->guard(static fn (): array => Updater::rollback($dir)));
+    }
+
+    /** Run an updater call; a failure comes back as a JSON error instead of an HTML error page. @return array<string, mixed> */
+    private function guard(callable $fn): array
+    {
+        try {
+            $r = $fn();
+        } catch (\Throwable $e) {
+            Log::error('update: ' . $e->getMessage());
+            return ['ok' => false, 'state' => 'error', 'message' => 'بروزرسانی انجام نشد.', 'error' => $e->getMessage()];
+        }
+        return $r + ['ok' => true];
+    }
+}

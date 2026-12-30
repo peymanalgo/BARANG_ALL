@@ -18,7 +18,7 @@ final class Kernel
         $router = new Router();
         $classes = ['AuthController', 'DashboardController', 'SettingsController', 'SectionsController', 'MenusController', 'PagesController', 'HeroController', 'StoryController',
             'FilmController', 'ProcessController', 'ServicesController', 'KnowledgeController', 'PartnershipController', 'FormsController', 'SubmissionsController', 'MediaController',
-            'TranslationsController', 'UsersController', 'RolesController', 'AuditController', 'RedirectsController', 'VisitsController', 'SystemController'];
+            'TranslationsController', 'UsersController', 'RolesController', 'AuditController', 'RedirectsController', 'VisitsController', 'SystemController', 'UpdateController'];
         foreach ($classes as $class) {
             $fq = __NAMESPACE__ . '\\' . $class;
             if (class_exists($fq)) {
