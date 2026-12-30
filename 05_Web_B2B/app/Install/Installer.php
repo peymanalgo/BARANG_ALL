@@ -56,7 +56,8 @@ final class Installer
             'tables' => static function (): void { self::createSchema(); },
             'columns' => static function (): void { self::syncColumns(); },
             'permissions' => static function (): void { self::syncPermissions(); },
-            'translations' => static function (): void { Translations::fill('es'); },
+            // one transaction: the fill is ~2000 single-row writes, each a disk sync on its own
+            'translations' => static function (): void { Database::transaction(static fn (): array => Translations::fill('es')); },
         ];
         foreach ($steps as $name => $step) {
             try {
