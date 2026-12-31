@@ -42,10 +42,10 @@ final class RolesController extends Controller
         return $groups;
     }
 
+    /** The matrix page: every holder of role.view may look (read-only); only the super administrator changes anything. */
     private function form(?int $id): void
     {
         $this->protect();
-        $this->requireSuper();
         $row = $id ? Database::fetch('SELECT * FROM roles WHERE id = ?', [$id]) : null;
         if ($id && !$row) {
             HttpException::abort(404, 'نقش پیدا نشد.');
@@ -108,7 +108,10 @@ final class RolesController extends Controller
                 $rid = Database::insert('roles', $data);
             } else {
                 if ($row['is_super']) {
-                    unset($data['slug']); // the super administrator role keeps its identity and always has every permission
+                    // the super administrator role keeps its identity and always has every permission: only its name/description are saved
+                    unset($data['slug']);
+                    Database::update('roles', $data, 'id = ?', [$rid]);
+                    return;
                 }
                 Database::update('roles', $data, 'id = ?', [$rid]);
                 Database::delete('role_permissions', 'role_id = ?', [$rid]);

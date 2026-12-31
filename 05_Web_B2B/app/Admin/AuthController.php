@@ -15,7 +15,8 @@ final class AuthController extends Controller
     {
         $router->get('/login', fn () => $this->login());
         $router->post('/login', fn () => $this->doLogin());
-        $router->get('/logout', fn () => $this->logout());
+        $router->get('/logout', fn () => redirect(admin_url())); // a plain link must not be able to sign anybody out
+        $router->post('/logout', fn () => $this->logout());
         $router->get('/forgot', fn () => $this->forgotPage());
         $router->post('/forgot', fn () => $this->sendReset());
         $router->get('/reset', fn () => $this->resetPage());
@@ -61,8 +62,9 @@ final class AuthController extends Controller
             $r = \App\Core\Mail::send((string) $user['email'], '[' . config('app.name') . '] بازیابی رمز عبور کنترل پنل',
                 "سلام {$user['name']},\n\nدرخواستی برای تنظیم رمز عبور جدید حساب «{$user['username']}» ثبت شده است.\nبرای انتخاب رمز جدید روی این لینک کلیک کنید (تا ۳۰ دقیقه معتبر است و فقط یک‌بار استفاده می‌شود):\n\n{$link}\n\nاگر این درخواست از شما نیست، این ایمیل را نادیده بگیرید؛ رمز فعلی تغییری نمی‌کند.\n\n--\n" . config('app.name'));
             \App\Core\Log::write('auth', 'Password reset requested for "' . $user['username'] . '" from ' . $ip . ' — mail ' . ($r['ok'] ? 'sent' : 'FAILED: ' . $r['error']));
+            // a failed send stays in the log: the page gives the same generic answer as for an unknown account (no probing of user names)
             if (!$r['ok']) {
-                \App\Core\Session::flash('reset_error', 'ارسال ایمیل ممکن نشد (' . $r['error'] . ')؛ از «نگهداشت سامانه» ارسال ایمیل را بررسی کنید یا با مدیر سامانه تماس بگیرید.');
+                \App\Core\Session::flash('reset_ok', $generic);
                 redirect(admin_url('forgot'));
             }
         } else {
@@ -108,6 +110,7 @@ final class AuthController extends Controller
         \App\Core\Session::regenerate();
         \App\Core\Session::set('auth_id', (int) $user['id']);
         \App\Core\Session::set('auth_time', time());
+        \App\Core\Session::set('auth_pw', Auth::fingerprint((string) Database::value('SELECT password FROM users WHERE id = ?', [(int) $user['id']])));
         \App\Core\Session::forget('_csrf');
         Audit::log('password', 'user', (string) $user['id'], ['via' => 'reset']);
         \App\Core\Session::flash('ok', 'رمز عبور جدید ذخیره شد و وارد کنترل پنل هستید.');
@@ -138,7 +141,8 @@ final class AuthController extends Controller
     private function nextUrl(): string
     {
         $next = (string) $this->req->input('next', admin_url());
-        if (!str_starts_with($next, '/') || str_starts_with($next, '//')) {
+        // only a path inside the panel: "//host" and the "\\\\host" form browsers normalise to it are rejected, as are control characters
+        if (!str_starts_with($next, '/') || str_starts_with($next, '//') || strpbrk($next, "\\\\\r\n\t") !== false) {
             $next = admin_url();
         }
         return $next;
@@ -164,6 +168,7 @@ final class AuthController extends Controller
 
     private function logout(): void
     {
+        $this->req->validateCsrf();
         Auth::logout();
         \App\Core\Session::flash('ok', 'از حساب کاربری خارج شدید.');
         redirect(admin_url('login'));
@@ -194,6 +199,10 @@ final class AuthController extends Controller
         }
         $new = (string) $this->req->input('password', '');
         if ($new !== '') {
+            if (strlen($new) > 100) {
+                $ok = false;
+                $errors['password'] = 'رمز عبور حداکثر ۱۰۰ کاراکتر است.';
+            }
             if ($new !== $this->req->string('password_confirm')) {
                 $ok = false;
                 $errors['password_confirm'] = 'تکرار رمز عبور با رمز جدید یکسان نیست.';
@@ -211,6 +220,7 @@ final class AuthController extends Controller
             $data['password'] = password_hash($new, PASSWORD_DEFAULT);
             \App\Core\PasswordReset::purge((int) $u['id']);
             \App\Core\Session::regenerate(); // fresh session id after a password change
+            \App\Core\Session::set('auth_pw', Auth::fingerprint($data['password'])); // this session stays open, the account's other sessions close
         }
         Database::update('users', $data, 'id = ?', [$u['id']]);
         $this->audit($new !== '' ? 'password' : 'profile', 'user', (string) $u['id']);

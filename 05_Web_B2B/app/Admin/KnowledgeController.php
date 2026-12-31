@@ -174,8 +174,10 @@ final class KnowledgeController extends Controller
         $where = [];
         $params = [];
         if ($q !== '') {
-            $where[] = '(t.title_fa LIKE ? OR t.title_en LIKE ? OR t.id LIKE ?)';
-            array_push($params, "%$q%", "%$q%", "%$q%");
+            // % and _ are searched for literally
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $where[] = '(t.title_fa LIKE ? OR t.title_en LIKE ? OR t.title_es LIKE ? OR t.id LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
         }
         if ($topic !== '' && Database::fetch('SELECT id FROM kb_topics WHERE id = ?', [$topic])) {
             $where[] = 't.topic_id = ?';

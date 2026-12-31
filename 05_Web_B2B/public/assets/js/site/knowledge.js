@@ -30,7 +30,9 @@
      records.set(term.id,term);topic.terms.push(term.id);
    }
  }
- const defaultId=records.has('kb-core')?'kb-core':subjects[0].id;
+ // the topic the explorer opens on is chosen in the panel («موضوع پیش‌فرض»); an unknown or missing choice falls back to the core record
+ const wanted=(window.BARANG.texts||{}).kbDefaultTopic;
+ const defaultId=wanted&&records.has(wanted)?wanted:(records.has('kb-core')?'kb-core':subjects[0].id);
  let state={id:defaultId,step:'topics',topicScroll:0,branchScroll:0,readerScroll:0};
  let timeline=[{...state}],cursor=0;
  function branchIds(rec){

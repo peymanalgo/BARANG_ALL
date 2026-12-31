@@ -25,13 +25,14 @@ $canEdit = $can('translation.edit');
     </form>
   </div>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>متن فارسی</th><th>متن انگلیسی</th><th>نوع</th><th>متن اصلی در صفحه</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col">متن فارسی</th><th scope="col">متن انگلیسی</th><th scope="col">نوع</th><th scope="col">متن اصلی در صفحه</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
           <td><?= e(mb_substr((string) $r['fa'], 0, 160)) ?></td>
-          <td class="ltr"><?= e(mb_substr((string) $r['en'], 0, 160)) ?: '<span class="muted">—</span>' ?></td>
+          <td class="ltr"><?= h(mb_substr((string) $r['en'], 0, 160)) ?: '<span class="muted">—</span>' ?></td>
           <td><?= $r['is_override'] ? admin_badge('جایگزینی', 'info') : admin_badge('جفت', 'light') ?></td>
           <td class="small muted"><?= e((string) ($r['note'] ?: '—')) ?></td>
           <td class="row-actions"><a class="btn btn-light btn-xs" href="<?= admin_url('translations/' . $r['id']) ?>"><?= admin_icon('edit', 13) ?> <?= $canEdit ? 'ویرایش' : 'مشاهده' ?></a></td>
@@ -40,6 +41,7 @@ $canEdit = $can('translation.edit');
       <?php if (!$rows): ?><tr><td colspan="5" class="empty">ترجمه‌ای پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?= $total > $perPage ? admin_pager($total, $perPage, $page, admin_url('translations'), array_filter(['q' => $q, 'type' => $type])) : '<div class="pager"><span class="pager-info">' . fa_num($total) . ' مورد</span></div>' ?>
 </div>

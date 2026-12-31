@@ -31,8 +31,8 @@ $v = static fn (string $k): string => (string) admin_old($k, (string) ($row[$k] 
       <div class="card-body">
         <?= admin_form_open(admin_url('media/' . $row['id']), ['id' => 'media-form']) ?>
         <div class="form">
-          <?= admin_field(['name' => 'title', 'label' => 'عنوان فایل', 'value' => $v('title'), 'readonly' => !$canEdit, 'hint' => 'نمایش داده می‌شود در کتابخانه رسانه؛ اجباری نیست.']) ?>
-          <?= admin_field(['name' => 'alt', 'label' => 'متن جایگزین تصویر', 'tri' => true, 'value' => ['fa' => $v('alt_fa'), 'en' => $v('alt_en'), 'es' => $v('alt_es')], 'readonly' => !$canEdit, 'hint' => 'برای دسترس‌پذیری و سئو؛ در صورت خالی بودن می‌توانید در هر بخش متن جایگزین جداگانه وارد کنید.']) ?>
+          <?= admin_field(['name' => 'title', 'label' => 'عنوان فایل', 'value' => $v('title'), 'readonly' => !$canEdit, 'maxlength' => 200, 'hint' => 'نمایش داده می‌شود در کتابخانه رسانه؛ اجباری نیست.']) ?>
+          <?= admin_field(['name' => 'alt', 'label' => 'متن جایگزین تصویر', 'tri' => true, 'value' => ['fa' => $v('alt_fa'), 'en' => $v('alt_en'), 'es' => $v('alt_es')], 'readonly' => !$canEdit, 'maxlength' => 300, 'hint' => 'برای دسترس‌پذیری و سئو. وقتی این تصویر از کتابخانه در ویرایشگر متن درج شود، این متن به‌عنوان متن جایگزین پیشنهاد می‌شود.']) ?>
           <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>
         </div>
         </form>

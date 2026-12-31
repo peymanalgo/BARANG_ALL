@@ -60,7 +60,7 @@ final class StoryController extends Controller
         $b = $this->req->body;
         $s = static fn (string $k, int $max = 1000): ?string => (mb_substr(trim((string) ($b[$k] ?? '')), 0, $max) ?: null);
         $data = [
-            'index_fa' => $d['index_fa'], 'index_en' => $s('index_en', 60), 'index_label_fa' => $s('index_label_fa', 60), 'index_label_en' => $s('index_label_en', 60), 'index_label_es' => $s('index_label_es', 60),
+            'index_fa' => $d['index_fa'], 'index_en' => $s('index_en', 60), 'index_es' => $s('index_es', 60), 'index_label_fa' => $s('index_label_fa', 60), 'index_label_en' => $s('index_label_en', 60), 'index_label_es' => $s('index_label_es', 60),
             'title_fa' => $this->html('title_fa', 'inline') ?: null, 'title_en' => $this->html('title_en', 'inline') ?: null, 'title_es' => $this->html('title_es', 'inline') ?: null,
             'en_line' => $s('en_line', 500), 'caption' => $s('caption'),
             'small_fa' => $this->html('small_fa', 'inline') ?: null, 'small_en' => $this->html('small_en', 'inline') ?: null, 'small_es' => $this->html('small_es', 'inline') ?: null,
@@ -70,13 +70,11 @@ final class StoryController extends Controller
             'tab_fa' => $s('tab_fa', 100), 'tab_en' => $s('tab_en', 100), 'tab_es' => $s('tab_es', 100), 'concept' => $s('concept', 20), 'has_film_link' => $this->bool('has_film_link'),
             'enabled' => $this->bool('enabled'),
         ];
-        $img = $this->upload('plate_file', 'image');
-        if ($img !== '') {
-            $data['plate_image'] = $img;
-        } else {
-            $cur = trim((string) $this->req->input('plate_image', ''));
-            $data['plate_image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
-        }
+        // the picture is uploaded through the media library (admin.js) and posted as a path
+        $cur = trim((string) $this->req->input('plate_image', ''));
+        $data['plate_image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
+        // the scene and its value rows ("چرا برنگ", replaced as a whole) are saved together or not at all
+        Database::transaction(function () use (&$sid, &$action, $id, $data): void {
         if ($id) {
             Database::update('story_scenes', $data, 'id = ?', [$id]);
             $sid = $id;
@@ -86,7 +84,6 @@ final class StoryController extends Controller
             $sid = Database::insert('story_scenes', $data);
             $action = 'create';
         }
-        // value rows ("چرا برنگ") are replaced as a whole
         Database::delete('story_values', 'scene_id = ?', [$sid]);
         $n = 0;
         foreach ((array) ($this->req->input('values', []) ?: []) as $v) {
@@ -106,6 +103,7 @@ final class StoryController extends Controller
                 'sort' => $n++,
             ]);
         }
+        });
         $this->audit($action, 'story_scene', (string) $sid, ['title' => $data['title_fa']]);
         $this->bump();
         $this->redirect(admin_url('story/' . $sid), $action === 'create' ? 'صحنه جدید ساخته شد.' : 'صحنه ذخیره شد.');

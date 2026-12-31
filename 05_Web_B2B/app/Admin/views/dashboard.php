@@ -1,12 +1,12 @@
 <?php
 /** @var array $stats @var array $recentSubs @var array $recentAudit @var int $version @var string $php @var string $dbVersion @var string $siteUrl @var array $sections @var array $user @var array|null $visits @var bool $maintenance @var callable $can */
-$icons = ['dashboard' => 'home', 'settings' => 'settings', 'sections' => 'layers', 'header' => 'header', 'menu' => 'list', 'footer' => 'footer', 'hero' => 'collage', 'story' => 'book-open', 'film' => 'film', 'process' => 'workflow', 'services' => 'grid', 'knowledge' => 'book', 'partnership' => 'link', 'page' => 'file', 'form' => 'edit', 'submission' => 'inbox', 'media' => 'folder', 'translation' => 'globe', 'user' => 'users', 'role' => 'shield', 'audit' => 'activity', 'visits' => 'chart', 'redirects' => 'repeat', 'system' => 'tool'];
-$actionLabel = ['bulk' => 'عملیات گروهی', 'status' => 'تغییر وضعیت'] + \App\Admin\AuditController::ACTIONS;
-$subjectLabel = ['form_field' => 'فیلد فرم', 'menu_item' => 'آیتم منو', 'hero_world' => 'دنیای کلاژ', 'hero_scene' => 'صحنه کلاژ', 'hero_piece' => 'قطعه کلاژ', 'hero_art' => 'اثر کلاژ', 'role_permission' => 'دسترسی نقش'] + \App\Admin\AuditController::subjects();
+$actionLabel = \App\Admin\AuditController::ACTIONS;
+$subjectLabel = \App\Admin\AuditController::subjects();
+$siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
 ?>
 <?= admin_alerts() ?>
 <?php if ($maintenance): ?>
-<div class="alert alert-warn"><?= admin_icon('alert') ?><div><strong>حالت تعطیلی (تعمیرات) روشن است.</strong> بازدیدکنندگان صفحه «در حال به‌روزرسانی» می‌بینند. <a href="<?= admin_url('system') ?>">خاموش‌کردن</a></div></div>
+<div class="alert alert-warn"><?= admin_icon('alert') ?><div><strong>حالت تعطیلی (تعمیرات) روشن است.</strong> بازدیدکنندگان صفحه «در حال به‌روزرسانی» می‌بینند.<?php if ($can('system.edit')): ?> <a href="<?= admin_url('system') ?>">خاموش‌کردن</a><?php endif; ?></div></div>
 <?php endif; ?>
 <div class="page-head">
   <div>
@@ -25,28 +25,31 @@ $subjectLabel = ['form_field' => 'فیلد فرم', 'menu_item' => 'آیتم م�
   <div class="card">
     <div class="card-head"><h2>پیام‌های دریافتی اخیر</h2><a class="btn btn-light btn-sm" href="<?= admin_url('submissions') ?>">همه پیام‌ها <?= admin_icon('chevron-left', 14) ?></a></div>
     <div class="card-body tight">
+      <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>فرم</th><th>خلاصه</th><th>وضعیت</th><th>زمان</th></tr></thead>
+        <tr><th scope="col">فرم</th><th scope="col">خلاصه</th><th scope="col">وضعیت</th><th scope="col">زمان</th></tr>
         <tbody>
         <?php foreach ($recentSubs as $s): $d = json_decode((string) $s['data'], true) ?: []; $first = ''; foreach ($d as $v) { if (is_array($v) && ($v['value'] ?? '') !== '') { $first = (string) $v['value']; break; } } ?>
           <tr>
-            <td><?= admin_badge($s['form_key'] === 'partner' ? 'همکاری' : 'تماس', 'navy') ?></td>
+            <td><?= admin_badge($s['form_title'] ?: (string) $s['form_key'], 'navy') ?></td>
             <td><a href="<?= admin_url('submissions/' . $s['id']) ?>" class="cell-main"><?= e(str_limit($first, 36)) ?></a></td>
-            <td><?= admin_badge(\App\Admin\SubmissionsController::STATUS[$s['status']] ?? (string) $s['status'], ['new' => 'warn', 'read' => 'ok', 'answered' => 'info', 'spam' => 'light'][$s['status']] ?? 'light') ?></td>
+            <td><?= admin_badge(\App\Admin\SubmissionsController::STATUS[$s['status']] ?? (string) $s['status'], \App\Admin\SubmissionsController::BADGE[$s['status']] ?? 'light') ?></td>
             <td class="cell-sub nowrap"><?= e(jalali($s['created_at'])) ?></td>
           </tr>
         <?php endforeach; ?>
         <?php if (!$recentSubs): ?><tr><td colspan="4" class="center muted">پیامی دریافت نشده است.</td></tr><?php endif; ?>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-head"><h2>آخرین فعالیت‌ها</h2><a class="btn btn-light btn-sm" href="<?= admin_url('audit') ?>">گزارش کامل <?= admin_icon('chevron-left', 14) ?></a></div>
     <div class="card-body tight">
+      <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>کاربر</th><th>عملیات</th><th>زمان</th></tr></thead>
+        <tr><th scope="col">کاربر</th><th scope="col">عملیات</th><th scope="col">زمان</th></tr>
         <tbody>
         <?php foreach ($recentAudit as $a): ?>
           <tr>
@@ -58,6 +61,7 @@ $subjectLabel = ['form_field' => 'فیلد فرم', 'menu_item' => 'آیتم م�
         <?php if (!$recentAudit): ?><tr><td colspan="3" class="center muted">فعالیتی ثبت نشده است.</td></tr><?php endif; ?>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 
@@ -81,7 +85,7 @@ $subjectLabel = ['form_field' => 'فیلد فرم', 'menu_item' => 'آیتم م�
           <dt>پایگاه داده</dt><dd class="mono">MySQL <?= e($dbVersion) ?></dd>
           <dt>محیط</dt><dd><?= config('app.env') === 'production' ? admin_badge('تولید', 'ok') : admin_badge('توسعه', 'warn') ?></dd>
           <dt>فصل‌های فعال</dt><dd><?= fa_num(count($sections)) ?></dd>
-          <dt>نگهداشت</dt><dd><a href="<?= admin_url('system') ?>">کش، پشتیبان، ایمیل، حالت تعطیلی</a></dd>
+          <?php if ($can('system.view')): ?><dt>نگهداشت</dt><dd><a href="<?= admin_url('system') ?>">کش، پشتیبان، ایمیل، حالت تعطیلی</a></dd><?php endif; ?>
         </dl>
       </div>
     </div>

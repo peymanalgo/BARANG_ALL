@@ -80,7 +80,8 @@ final class UpdateController extends Controller
             $r = $fn();
         } catch (\Throwable $e) {
             Log::error('update: ' . $e->getMessage());
-            return ['ok' => false, 'state' => 'error', 'message' => 'بروزرسانی انجام نشد.', 'error' => $e->getMessage()];
+            // the message helps the administrator; the server's own paths stay out of it
+            return ['ok' => false, 'state' => 'error', 'message' => 'بروزرسانی انجام نشد.', 'error' => str_replace(dirname(__DIR__, 2), '…', $e->getMessage())];
         }
         return $r + ['ok' => true];
     }

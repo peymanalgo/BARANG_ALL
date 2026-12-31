@@ -11,7 +11,10 @@ use App\Core\Log;
 final class Installer
 {
     /** Bump whenever database/schema.sql changes; installed copies are upgraded automatically (new permissions and update files re-trigger it on their own). */
-    public const SCHEMA_VERSION = 4;
+    public const SCHEMA_VERSION = 5;
+
+    /** View permissions the built-in «ناظر» role does not get: customers' messages, staff accounts, site keys and system information. */
+    private const VIEWER_WITHOUT = ['settings.view', 'user.view', 'submission.view', 'audit.view', 'system.view', 'update.view'];
 
     public static function lockFile(): string
     {
@@ -153,7 +156,7 @@ final class Installer
         };
         $grant('superadmin', $fresh);
         $grant('admin', array_values(array_filter($fresh, static fn (string $k): bool => !str_starts_with($k, 'role.'))));
-        $grant('viewer', array_values(array_filter($fresh, static fn (string $k): bool => str_ends_with($k, '.view'))));
+        $grant('viewer', array_values(array_filter($fresh, static fn (string $k): bool => self::viewerMay($k))));
     }
 
     /** @return array<string, array{ok: bool, message: string}> */
@@ -249,6 +252,12 @@ final class Installer
         return $list;
     }
 
+    /** May the built-in «ناظر» role have this permission? (Read-only, and nothing from VIEWER_WITHOUT.) */
+    private static function viewerMay(string $key): bool
+    {
+        return str_ends_with($key, '.view') && !in_array($key, self::VIEWER_WITHOUT, true);
+    }
+
     public static function seedRbac(): void
     {
         if ((int) Database::value('SELECT COUNT(*) FROM permissions') > 0) {
@@ -265,7 +274,7 @@ final class Installer
                 'process.view', 'process.edit', 'services.view', 'services.edit', 'knowledge.view', 'knowledge.edit', 'partnership.view', 'partnership.edit', 'contact.view', 'contact.edit',
                 'footer.view', 'footer.edit', 'page.view', 'page.edit', 'form.view', 'form.edit', 'submission.view', 'submission.edit', 'media.view', 'media.edit', 'translation.view', 'translation.edit'];
             $content = array_map(static fn ($k) => $ids[$k], $contentKeys);
-            $viewer = array_values(array_map(static fn ($p) => $ids[$p['key']], array_filter(self::permissions(), static fn ($p) => str_ends_with($p['key'], '.view'))));
+            $viewer = array_values(array_map(static fn ($p) => $ids[$p['key']], array_filter(self::permissions(), static fn ($p) => self::viewerMay($p['key']))));
             $roles = [
                 ['name' => 'مدیر کل سامانه', 'slug' => 'superadmin', 'description' => 'دسترسی کامل و غیرقابل محدودیت', 'is_super' => 1, 'perms' => $all],
                 ['name' => 'مدیر', 'slug' => 'admin', 'description' => 'همه بخش‌ها به‌جز مدیریت نقش‌ها', 'is_super' => 0, 'perms' => $exceptRoles],

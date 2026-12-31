@@ -16,6 +16,14 @@ foreach (['en', 'es'] as $l) {
     $pageTitles[$l] = $isHome ? '' : ($seo !== '' ? $seo : $name . ' — ' . \App\Core\Lang::pick($sd->s('site', 'company'), $l));
 }
 $description = $isHome ? $sd->tx('site', 'description') : ($seoDesc !== '' ? $seoDesc : (string) ($page['excerpt_fa'] ?? ''));
+// the same description per language (the language switcher rewrites <meta name="description"> like it rewrites <title>)
+$pageDescriptions = ['fa' => Sanitize::text((string) $description)];
+if (!$isHome) {
+    foreach (['en', 'es'] as $l) {
+        $m = trim((string) ($page['meta_' . $l] ?? '')) ?: trim((string) ($page['excerpt_' . $l] ?? ''));
+        $pageDescriptions[$l] = $m !== '' ? Sanitize::text($m) : $pageDescriptions['fa'];
+    }
+}
 $favicon = media_url($sd->s('site', 'favicon'));
 $homeAttr = $isHome ? ' id="home"' : ' id="page"';
 $ogImage = !$isHome && !empty($page['image']) ? media_url((string) $page['image']) : (string) ($sd->s('site', 'social_image') ?? '');
@@ -96,7 +104,7 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 <?php if ($isHome): ?>
 <?= App\Core\View::partial('partials/chapters', get_defined_vars()) ?>
 <?php endif; ?>
-<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>);<?php if (!$isHome): ?>window.BARANG.pageTitles=<?= json_encode($pageTitles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;<?php endif ?></script>
+<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>);<?php if (!$isHome): ?>window.BARANG.pageTitles=<?= json_encode($pageTitles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.BARANG.pageDescriptions=<?= json_encode($pageDescriptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;<?php endif ?></script>
 <script src="<?= h(asset('/assets/js/site/base.js')) ?>"></script>
 <?php if ($isHome): ?>
 <script src="<?= h(asset('/assets/js/site/knowledge.js')) ?>"></script>

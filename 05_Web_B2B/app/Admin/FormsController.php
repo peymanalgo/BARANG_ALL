@@ -83,11 +83,20 @@ final class FormsController extends Controller
         if ($typed > count($recipients) || ($data['notify'] && !$recipients)) {
             $this->back($typed > count($recipients) ? 'نشانی ایمیل گیرنده(ها) معتبر نیست؛ نشانی‌ها را با کاما جدا کنید.' : 'برای ارسال اعلان ایمیل، یک نشانی ایمیل معتبر وارد کنید.', [], $body);
         }
-        $data['email_to'] = $recipients ? mb_substr(implode(', ', $recipients), 0, 200) : null;
+        if ($recipients && mb_strlen(implode(', ', $recipients)) > 200) {
+            $this->back('طول فهرست ایمیل‌های گیرنده از حد مجاز (۲۰۰ کاراکتر) بیشتر است؛ نشانی‌های کمتری وارد کنید.', [], $body);
+        }
+        $data['email_to'] = $recipients ? implode(', ', $recipients) : null;
         // field rows are replaced as a whole
         $fields = [];
+        $fieldErrors = [];
+        $seenNames = [];
         foreach ((array) ($body['fields'] ?? []) as $fd) {
-            $name = strtolower(preg_replace('/[^a-z0-9_]/', '_', (string) ($fd['name'] ?? '')));
+            if (!is_array($fd)) {
+                continue;
+            }
+            // lower-case first: upper-case letters would otherwise be replaced as "unknown" characters (FirstName → _irst_ame)
+            $name = (string) preg_replace('/[^a-z0-9_]/', '_', strtolower(trim((string) ($fd['name'] ?? ''))));
             $label = is_array($fd['label'] ?? null) ? $fd['label'] : $fd; // label[fa|en|es] from the form
             $labelFa = trim((string) ($label['fa'] ?? $label['label_fa'] ?? ''));
             if ($name === '' || $labelFa === '') {
@@ -98,16 +107,26 @@ final class FormsController extends Controller
             $options = null;
             if (in_array($type, self::OPTION_TYPES, true)) {
                 $list = [];
-                // one option per line: value|Persian label|English label|Spanish label
+                // one option per line: value|Persian label|English label|Spanish label (a "|" inside the Spanish label stays part of it)
                 foreach (preg_split('/\r\n|\n|\r/', (string) ($fd['options'] ?? '')) as $line) {
-                    $parts = array_map('trim', explode('|', $line));
+                    $parts = array_map('trim', explode('|', $line, 4));
+                    foreach ($parts as $pi => $pv) {
+                        if ($pi < 3) { $parts[$pi] = str_replace('|', ' / ', $pv); }
+                    }
                     if (($parts[0] ?? '') === '') {
                         continue;
                     }
                     $list[] = ['value' => mb_substr($parts[0], 0, 100), 'label_fa' => mb_substr($parts[1] ?? $parts[0], 0, 200), 'label_en' => mb_substr($parts[2] ?? '', 0, 200) ?: null, 'label_es' => mb_substr($parts[3] ?? '', 0, 200) ?: null];
                 }
+                if (!$list) {
+                    $fieldErrors[] = 'فیلد «' . $labelFa . '» از نوع فهرست انتخاب است ولی گزینه‌ای ندارد؛ حداقل یک گزینه بنویسید.';
+                }
                 $options = json_encode($list, JSON_UNESCAPED_UNICODE);
             }
+            if (isset($seenNames[$name])) {
+                $fieldErrors[] = 'نام فیلد «' . $name . '» دو بار استفاده شده؛ هر فیلد باید نام یکتایی داشته باشد (در غیر این صورت مقدار یکی از آن‌ها از بین می‌رود).';
+            }
+            $seenNames[$name] = true;
             $ac = (string) ($fd['autocomplete'] ?? '');
             $ph = is_array($fd['placeholder'] ?? null) ? $fd['placeholder'] : $fd;
             $fields[] = [
@@ -117,6 +136,9 @@ final class FormsController extends Controller
                 'required' => !empty($fd['required']) ? 1 : 0, 'wide' => !empty($fd['wide']) ? 1 : 0,
                 'autocomplete' => array_key_exists($ac, self::AUTOCOMPLETE) ? ($ac ?: null) : null, 'options' => $options,
             ];
+        }
+        if ($fieldErrors) {
+            $this->back('لطفاً خطاهای فرم را برطرف کنید.', ['fields' => implode(' ', array_unique($fieldErrors))] + $errors, $body);
         }
         $fid = $id;
         Database::transaction(static function () use ($isNew, $key, &$fid, $data, $fields): void {

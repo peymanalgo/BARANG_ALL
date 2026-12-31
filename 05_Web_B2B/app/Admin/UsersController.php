@@ -133,6 +133,10 @@ final class UsersController extends Controller
         if ($id === Auth::id() && $status !== 'active') {
             $this->back('شما نمی‌توانید حساب کاربری خودتان را غیرفعال کنید.');
         }
+        // the installation must always keep at least one active super administrator: nobody can demote or deactivate the last one
+        if ($row && !empty($row['is_super']) && (empty($role['is_super']) || $status !== 'active') && (int) Database::value("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.is_super = 1 AND u.status = 'active'") <= 1) {
+            $this->back('این کاربر تنها مدیر کل سامانه‌ی فعال است؛ اول یک مدیر کل دیگر بسازید، بعد نقش یا وضعیت این کاربر را تغییر دهید.');
+        }
         $data = [
             'name' => $d['name'], 'username' => $username, 'email' => $email ?: null, 'role_id' => $roleId, 'status' => $status, 'updated_at' => now(),
         ];
@@ -140,17 +144,14 @@ final class UsersController extends Controller
             $data['password'] = password_hash($password, PASSWORD_DEFAULT);
             \App\Core\PasswordReset::purge($id ?? 0); // any recovery link sent earlier stops working
         }
-        try {
-            $avatar = $this->upload('avatar_file', 'image');
-        } catch (HttpException $e) {
-            $this->back('تصویر پروفایل: ' . $e->getMessage(), [], $body);
-        }
-        if ($avatar === '' && array_key_exists('avatar', $body)) {
-            $avatar = mb_substr(trim((string) $body['avatar']), 0, 500);
-        }
+        // the profile picture is uploaded through the media library (admin.js) and posted as a path
+        $avatar = array_key_exists('avatar', $body) ? mb_substr(trim((string) $body['avatar']), 0, 500) : (string) ($row['avatar'] ?? '');
         $data['avatar'] = $avatar !== '' ? $avatar : null;
         if ($id) {
             Database::update('users', $data, 'id = ?', [$id]);
+            if ($password !== '' && $id === Auth::id()) {
+                \App\Core\Session::set('auth_pw', Auth::fingerprint($data['password'])); // the administrator's own session stays open
+            }
             $action = 'update';
         } else {
             $data['created_at'] = now();
@@ -173,6 +174,9 @@ final class UsersController extends Controller
         }
         if (!self::mayManage($row)) {
             $this->require('role.edit');
+        }
+        if (!empty($row['is_super']) && $row['status'] === 'active' && (int) Database::value("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.is_super = 1 AND u.status = 'active'") <= 1) {
+            $this->back('این کاربر تنها مدیر کل سامانه‌ی فعال است و قابل حذف نیست؛ اول یک مدیر کل دیگر بسازید.');
         }
         Database::delete('users', 'id = ?', [$id]);
         $this->audit('delete', 'user', (string) $id, ['username' => $row['username']]);

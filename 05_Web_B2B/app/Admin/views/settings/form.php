@@ -7,13 +7,18 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
     $bi = !empty($spec['bi']);
     // short single inputs sit two per row; trilingual fields (three inputs) take the whole row
     $short = in_array($type, ['text', 'select', 'checkbox', 'url', 'email', 'image', 'video', 'color'], true) && !$bi;
+    $val = $valueOf($name);
+    if (!$bi && $type !== 'repeater' && is_array($val)) {
+        $val = (string) ($val['fa'] ?? $val['en'] ?? reset($val)); // a field that used to be trilingual: its Persian part is the value now
+    }
     $field = [
-        'name' => $name, 'label' => $spec[0], 'type' => $type, 'bi' => $bi, 'value' => $valueOf($name),
+        'name' => $name, 'label' => $spec[0], 'type' => $type, 'bi' => $bi, 'value' => $val,
         'hint' => $spec['hint'] ?? '', 'options' => $spec['options'] ?? [], 'rows' => $spec['rows'] ?? 4,
         'required' => !empty($spec['required']), 'readonly' => !$canEdit,
-        'half' => $short, 'plain' => !empty($spec['plain']), 'dir' => (!empty($spec['ltr']) ? 'ltr' : 'auto'),
+        // addresses and e-mail addresses are always typed left-to-right
+        'half' => $short, 'plain' => !empty($spec['plain']), 'dir' => (!empty($spec['ltr']) || ($spec['dir'] ?? '') === 'ltr' || in_array($type, ['url', 'email'], true) ? 'ltr' : 'auto'),
     ];
-    if (!empty($spec['ltr'])) {
+    if (!empty($spec['ltr']) || ($spec['dir'] ?? '') === 'ltr' || in_array($type, ['url', 'email'], true)) {
         $field['dir_en'] = 'ltr';
         $field['dir_es'] = 'ltr';
         $field['dir'] = 'ltr';
@@ -30,9 +35,9 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
             <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
               <legend>ردیف <span data-rep-num></span></legend>
               <div class="rep-actions">
-                <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا"><?= admin_icon('arrow-up', 14) ?></button>
-                <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین"><?= admin_icon('arrow-down', 14) ?></button>
-                <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف"><?= admin_icon('trash', 14) ?></button>
+                <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+                <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+                <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف ردیف"><?= admin_icon('trash', 14) ?></button>
               </div>
               <div class="grid grid-2">
               <?php foreach ($subs as $sub => $ss): $sv = $r[$sub] ?? null; $sv = $i === '__i__' ? '' : $sv; ?>
@@ -42,7 +47,7 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
             </fieldset>
             <?php
         };
-        echo '<div class="field"><div class="field-label"><label>' . h($spec[0]) . '</label></div>';
+        echo '<div class="field"><div class="field-label"><span>' . h($spec[0]) . '</span></div>';
         if ($spec['hint'] ?? '') {
             echo '<p class="hint">' . $spec['hint'] . '</p>';
         }
@@ -68,7 +73,7 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
     <p class="desc"><?= e($g['desc']) ?></p>
   </div>
   <div class="actions">
-    <?php if (!empty($parent)): ?><a class="btn btn-light" href="<?= h($parent['url']) ?>"><?= admin_icon('layers', 15) ?> <?= e($parent['label']) ?></a><?php endif; ?>
+    <?php if (!empty($parent) && $parent['url'] !== admin_url('settings/' . $group)): ?><a class="btn btn-light" href="<?= h($parent['url']) ?>"><?= admin_icon('layers', 15) ?> <?= e($parent['label']) ?></a><?php endif; ?>
     <a class="btn btn-light" href="<?= admin_url() ?>"><?= admin_icon('home', 15) ?> داشبورد</a>
   </div>
 </div>
@@ -85,7 +90,7 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
       foreach ($g['fields'] as $name => $spec) {
           if (!empty($spec['section'])) {
               if ($open) { echo '</div>'; }
-              echo '<div class="form-section"><h3>' . admin_icon('edit', 16) . ' ' . h($spec['section']) . '</h3><div class="form">';
+              echo '<div class="form-section"><h2>' . admin_icon('edit', 16) . ' ' . h($spec['section']) . '</h2><div class="form">';
               $open = true;
           }
           $render((string) $name, $spec);

@@ -62,6 +62,12 @@ final class RedirectsController extends Controller
                 $errors['from_path'] = 'در این نشانی یک صفحه منتشرشده وجود دارد؛ ریدایرکت هرگز اجرا نمی‌شود. اول نشانی صفحه را تغییر دهید.';
             }
         }
+        // two enabled rows pointing at each other (A → B, B → A) would send the browser round in circles
+        if ($enabled && $to !== '' && str_starts_with($to, '/') && !isset($errors['from_path'], $errors['to_url'])
+            && ($other = Database::fetch('SELECT from_path, to_url, enabled FROM redirects WHERE from_path = ? AND id <> ?', [$this->normalize($to), (int) ($row['id'] ?? 0)]))
+            && (int) $other['enabled'] && $this->normalize((string) $other['to_url']) === $from) {
+            $errors['to_url'] = 'ریدایرکت «' . $other['from_path'] . '» به این نشانی برمی‌گردد و مرورگر در حلقه می‌ماند؛ یکی از دو مقصد را تغییر دهید یا یکی از دو ریدایرکت را غیرفعال کنید.';
+        }
         if ($errors) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }

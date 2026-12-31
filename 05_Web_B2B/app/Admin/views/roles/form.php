@@ -14,6 +14,7 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
   <div class="actions"><a class="btn btn-light" href="<?= admin_url('roles') ?>"><?= admin_icon('chevron-right', 14) ?> همه نقش‌ها</a></div>
 </div>
 <?= admin_alerts() ?>
+<?php if (!$canEdit): ?><div class="alert alert-info"><?= admin_icon('eye') ?><div>شما فقط می‌توانید این نقش را مشاهده کنید؛ تغییر دسترسی‌ها فقط برای مدیر کل سامانه ممکن است.</div></div><?php endif; ?>
 <div class="split">
   <div style="display:flex;flex-direction:column;gap:16px">
     <div class="card">
@@ -23,7 +24,7 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
       <div class="card-body">
         <?= admin_form_open($isNew ? admin_url('roles') : admin_url('roles/' . $row['id']), ['id' => 'role-form']) ?>
         <table class="matrix" data-perms>
-          <thead><tr><th>بخش</th><th style="width:120px">مشاهده</th><th style="width:120px">ویرایش</th></tr></thead>
+          <tr><th scope="col">بخش</th><th scope="col" style="width:120px">مشاهده</th><th scope="col" style="width:120px">ویرایش</th></tr>
           <?php foreach ($groups as $g => $info): ?>
             <tr class="grp"><td colspan="3"><?= e($g) ?></td></tr>
             <?php
@@ -49,7 +50,7 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
             <?php endforeach; ?>
           <?php endforeach; ?>
         </table>
-        <?php if ($canEdit && !$isSuperRole): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره مجوزها</button></div><?php endif; ?>
+        <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> <?= $isSuperRole ? 'ذخیره مشخصات نقش' : 'ذخیره مجوزها' ?></button></div><?php endif; ?>
         </form>
       </div>
     </div>
@@ -60,9 +61,9 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
       <div class="card-body">
         <div class="form">
           <?php $f = ['readonly' => !$canEdit, 'form' => 'role-form']; ?>
-          <?= admin_field($f + ['name' => 'name', 'label' => 'نام نقش', 'value' => $v('name'), 'required' => true]) ?>
-          <?= admin_field($f + ['name' => 'slug', 'label' => 'شناسه نقش', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'hint' => 'حروف کوچک انگلیسی و خط تیره؛ بعد از ساخت تغییر نمی‌کند.']) ?>
-          <?= admin_field($f + ['name' => 'description', 'label' => 'توضیح', 'type' => 'textarea', 'rows' => 3, 'value' => $v('description')]) ?>
+          <?= admin_field($f + ['name' => 'name', 'label' => 'نام نقش', 'value' => $v('name'), 'required' => true, 'maxlength' => 120]) ?>
+          <?= admin_field($f + ['name' => 'slug', 'label' => 'شناسه نقش', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 60, 'readonly' => !$canEdit || $isSuperRole, 'hint' => 'حروف کوچک انگلیسی و خط تیره. شناسه‌ی نقش «مدیر کل سامانه» ثابت است.']) ?>
+          <?= admin_field($f + ['name' => 'description', 'label' => 'توضیح', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 255, 'value' => $v('description')]) ?>
           <?php if ($isSuperRole): ?><p class="note-box">مدیر کل سامانه همیشه به همه بخش‌ها دسترسی کامل دارد و مجوزهایش قابل تغییر نیست.</p><?php endif; ?>
         </div>
       </div>

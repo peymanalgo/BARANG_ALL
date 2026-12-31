@@ -17,18 +17,19 @@ $canEdit = $can('story.edit');
   <?= admin_form_open(admin_url('story/reorder'), ['id' => 'order-form']) ?>
   <input type="hidden" name="order" data-order-input value="<?= e(implode(',', array_column($rows, 'id'))) ?>">
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th style="width:52px"></th><th>تصویر بشقاب</th><th>صحنه</th><th>زبانه</th><th>پیوند فیلم</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر بشقاب</th><th scope="col">صحنه</th><th scope="col">زبانه</th><th scope="col">پیوند فیلم</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody data-sortable>
       <?php foreach ($rows as $i => $r): ?>
         <tr data-id="<?= $r['id'] ?>">
           <td class="nowrap">
             <span class="sortable-handle"><?= admin_icon('menu', 16) ?></span>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا" aria-label="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
           </td>
           <td><?= admin_thumb((string) $r['plate_image'], 'thumb thumb-lg') ?></td>
-          <td><span class="cell-main"><?= e($r['title_fa'] ?: $r['title_en']) ?></span><div class="cell-sub ltr"><?= e((string) ($r['en_line'] ?: $r['title_en'])) ?></div></td>
+          <td><span class="cell-main"><?= e(strip_tags((string) ($r['title_fa'] ?: $r['title_en']))) ?></span><div class="cell-sub ltr"><?= e((string) ($r['en_line'] ?: $r['title_en'])) ?></div></td>
           <td><?= e($r['tab_fa'] ?: $r['tab_en'] ?: '—') ?></td>
           <td><?= $r['has_film_link'] ? admin_badge('دارد', 'info') : '<span class="muted">—</span>' ?></td>
           <td><?= $r['enabled'] ? admin_badge('فعال', 'ok') : admin_badge('غیرفعال', 'light') ?></td>
@@ -38,6 +39,7 @@ $canEdit = $can('story.edit');
       <?php if (!$rows): ?><tr><td colspan="7" class="empty">صحنه‌ای تعریف نشده است.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <div class="pager">
     <span class="pager-info"><?= fa_num(count($rows)) ?> صحنه</span>

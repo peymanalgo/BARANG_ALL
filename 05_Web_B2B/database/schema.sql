@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS `collage_scenes` (
   `arrangement_fa` VARCHAR(200) NULL,
   `heritage` TINYINT(1) NOT NULL DEFAULT 0,
   `bg` VARCHAR(40) NULL,
-  `scene_image` VARCHAR(200) NULL,
+  `scene_image` VARCHAR(500) NULL,
   `color` VARCHAR(20) NULL,
   `has_edge` TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),

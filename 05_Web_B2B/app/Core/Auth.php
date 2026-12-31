@@ -26,7 +26,23 @@ final class Auth
             Session::forget('auth_id');
             return self::$user = null;
         }
+        // the session remembers the password it was opened with: changing the password closes every other session of the account
+        $fp = self::fingerprint((string) $user['password']);
+        $known = (string) Session::get('auth_pw', '');
+        if ($known === '') {
+            Session::set('auth_pw', $fp);
+        } elseif (!hash_equals($known, $fp)) {
+            Session::forget('auth_id');
+            Session::forget('auth_pw');
+            return self::$user = null;
+        }
         return self::$user = $user;
+    }
+
+    /** Short fingerprint of a password hash, kept in the session (never the hash itself). */
+    public static function fingerprint(string $passwordHash): string
+    {
+        return hash('sha256', $passwordHash);
     }
 
     public static function check(): bool
@@ -107,6 +123,7 @@ final class Auth
         Session::regenerate();
         Session::set('auth_id', (int) $user['id']);
         Session::set('auth_time', time());
+        Session::set('auth_pw', self::fingerprint((string) $user['password']));
         Session::forget('_csrf');
         Database::exec('DELETE FROM login_attempts WHERE username = ? OR (ip = ? AND success = 1)', [$login, $ip]);
         Database::insert('login_attempts', ['username' => $user['username'], 'ip' => $ip, 'success' => 1, 'created_at' => now()]);
@@ -121,6 +138,7 @@ final class Auth
             Audit::log('logout', 'user', (string) self::id());
         }
         Session::forget('auth_id');
+        Session::forget('auth_pw');
         Session::regenerate();
         self::$user = null;
         self::$permissions = null;

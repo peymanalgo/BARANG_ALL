@@ -93,7 +93,8 @@ final class SystemController extends Controller
         $this->audit('testmail', 'system', null, ['to' => $to, 'ok' => $r['ok']]);
         if (!$r['ok']) {
             Log::error('test mail failed: ' . $r['error']);
-            $this->redirect(admin_url('system'), null, 'ارسال ناموفق بود: ' . $r['error'] . ' — مقدار MAIL_FROM در .env و پشتیبانی تابع mail روی هاست را بررسی کنید.');
+            // the exact reason is in the log; the flash shows it without the server paths an exception message may carry
+            $this->redirect(admin_url('system'), null, 'ارسال ناموفق بود: ' . str_replace(dirname(__DIR__, 2), '…', (string) $r['error']) . ' — مقدار MAIL_FROM در .env و پشتیبانی تابع mail روی هاست را بررسی کنید.');
         }
         $this->redirect(admin_url('system'), 'ایمیل آزمایشی به ' . $to . ' ارسال شد؛ صندوق ورودی و پوشه هرزنامه را بررسی کنید.');
     }

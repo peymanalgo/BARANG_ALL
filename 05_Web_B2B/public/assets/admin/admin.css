@@ -81,6 +81,8 @@ button,.btn{font-family:inherit}
 .dropdown{position:absolute;inset-inline-start:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);min-width:200px;padding:6px;display:none;z-index:50}
 .dropdown.open{display:block}
 .dropdown a,.dropdown button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:8px;color:var(--ink);background:none;border:0;text-align:start;font-size:13px;cursor:pointer}
+.dropdown form{margin:0}
+.dropdown button:hover{background:var(--bg)}
 .dropdown a:hover,.dropdown button:hover{background:var(--bg);text-decoration:none}
 .dropdown .danger{color:var(--err)}
 .dropdown hr{border:0;border-top:1px solid var(--line);margin:4px 0}
@@ -119,6 +121,7 @@ button,.btn{font-family:inherit}
 .badge-info{background:var(--info-soft);color:var(--info)}
 .badge-gold{background:var(--gold-soft);color:#7a5a00}
 .badge-navy{background:var(--navy-soft);color:var(--navy)}
+.badge-danger{background:var(--err-soft);color:var(--err)}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 16px;border-radius:9px;border:1px solid transparent;font-size:13.5px;font-weight:600;cursor:pointer;line-height:1.6;transition:background .15s,border-color .15s,box-shadow .15s;text-decoration:none;white-space:nowrap}
@@ -137,7 +140,6 @@ button,.btn{font-family:inherit}
 .btn-xs{padding:1px 7px;font-size:11.5px;border-radius:6px;line-height:1.7}
 .btn[aria-disabled=true]{opacity:.5;cursor:default}
 .btn.is-sending{opacity:.7;pointer-events:none}
-.btn-icon{width:34px;height:34px;padding:0}
 .link-danger{color:var(--err)}
 
 /* ---------- tables ---------- */
@@ -152,7 +154,7 @@ button,.btn{font-family:inherit}
 .table tr.drag-over td{border-top:2px solid var(--gold)}
 .table tr[draggable=true]{cursor:grab}
 .table tr[draggable=true] td:first-child{padding-inline-start:6px}
-.grip{color:#9AA6BA;display:inline-flex;cursor:grab;padding:2px}
+.table tbody tr.sel td{background:var(--gold-soft)}
 .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#EEF2F8;border:1px solid var(--line);display:block}
 .thumb-lg{width:84px;height:84px}
 .thumb-empty{display:block;background:#EEF2F8;border:1px dashed var(--line)}
@@ -204,7 +206,7 @@ input[type=file].input{padding:7px}
 .bi-tag-es{background:#B45309;letter-spacing:.03em}
 .form-actions{grid-column:span 6;display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--line);margin-top:4px;position:sticky;bottom:0;background:var(--card);z-index:5}
 .form-section{grid-column:span 6;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
-.form-section h3{font-size:14px;color:var(--navy);margin-bottom:12px}
+.form-section h2{font-size:14px;color:var(--navy);margin-bottom:12px}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}
 legend{padding:0 6px;font-size:12.5px;font-weight:700;color:var(--navy)}
 .filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -279,7 +281,7 @@ legend{padding:0 6px;font-size:12.5px;font-weight:700;color:var(--navy)}
 
 /* modal */
 .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
-.modal.open{display:flex}
+.modal.open{display:flex;z-index:1400} /* above the TinyMCE dialogs (1300) when the editor opens the library */
 .modal-bg{position:absolute;inset:0;background:rgba(12,20,40,.55);backdrop-filter:blur(2px)}
 .modal-box{position:relative;background:#fff;border-radius:14px;width:min(1040px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);direction:rtl}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -301,10 +303,9 @@ legend{padding:0 6px;font-size:12.5px;font-weight:700;color:var(--navy)}
 .dropzone input{display:none}
 .check-cell{width:34px;text-align:center}
 .check-cell input{accent-color:var(--navy);width:16px;height:16px;cursor:pointer}
-.list-tree{list-style:none;margin:0;padding:0}
-.list-tree ul{list-style:none;padding-inline-start:22px;margin:0}
-.tree-actions{display:flex;gap:4px}
-.tree-actions .btn{width:30px;height:30px;padding:0}
+/* file input behind an "upload" button: out of sight but reachable with the keyboard (Enter/Space opens the file dialog) */
+.file-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 
 /* permission matrix */
 .matrix{width:100%;border-collapse:collapse;font-size:13px}
@@ -339,9 +340,6 @@ legend{padding:0 6px;font-size:12.5px;font-weight:700;color:var(--navy)}
 .login-tiles .t2{top:22%;left:10%;animation-delay:-2s}
 .login-tiles .t3{bottom:18%;left:20%;rotate:10deg;animation-delay:-4s}
 .login-tiles .t4{bottom:12%;right:12%;animation-delay:-5.5s}
-.login-art-foot{position:absolute;bottom:26px;inset-inline-start:72px}
-.login-art-foot a{color:#C7D3F0;font-size:13px;display:inline-flex;align-items:center;gap:6px;opacity:.85}
-.login-art-foot a:hover{opacity:1;color:#fff}
 .login-card{background:#fff;display:flex;flex-direction:column;justify-content:center;padding:40px clamp(28px,5vw,72px);animation:rise .5s ease-out both}
 .login-shell.solo .login-card{width:min(480px,100%);border-radius:18px;padding:34px 30px;box-shadow:var(--shadow-lg)}
 .login-card-head{margin-bottom:22px}
@@ -387,23 +385,20 @@ details.box pre{white-space:pre-wrap;word-break:break-all;font-size:12px;directi
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .toolbar .input{width:260px;max-width:100%}
 .toolbar .spacer{flex:1}
-.detail-list{display:flex;flex-direction:column;gap:10px}
-.detail-list .row{display:flex;gap:10px;align-items:flex-start}
-.detail-list .row .ic{width:38px;height:38px;border-radius:10px;background:var(--navy-soft);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .muted{color:var(--muted)}
 .small{font-size:12.5px}
 .ltr{direction:ltr;text-align:left}
 .center{text-align:center}
 .mt{margin-top:16px}.mb{margin-bottom:16px}
 .nowrap{white-space:nowrap}
-.divider{height:1px;background:var(--line);margin:14px 0}
-.toast{position:fixed;bottom:18px;inset-inline-start:50%;transform:translateX(50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:var(--shadow-lg);z-index:120;display:none}
+.toast{position:fixed;bottom:18px;inset-inline-start:50%;transform:translateX(50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:var(--shadow-lg);z-index:1500;display:none;max-width:min(720px,92vw);text-align:center}
 .toast.show{display:block}
 
 /* media library cards */
 .media-library{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:0 18px 8px}
 .media-card{position:relative}
 .media-card .media-item{cursor:default}
+.media-card.sel .media-item{border-color:var(--gold)}
 .media-card .media-item>a{display:block}
 .media-check{position:absolute;top:8px;inset-inline-end:8px;z-index:2;width:20px;height:20px;accent-color:var(--navy);cursor:pointer;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .media-item .meta{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 6px 5px 8px;font-size:11px;color:var(--muted);direction:ltr}
@@ -478,7 +473,7 @@ details.box pre{white-space:pre-wrap;word-break:break-all;font-size:12px;directi
 .log-block summary{cursor:pointer;font-size:13px}
 .log-block pre{max-height:280px;overflow:auto;font-size:12px;line-height:1.6;margin:10px 0 0;padding:10px;background:#F3EEE4;border-radius:8px;white-space:pre-wrap;word-break:break-all}
 .reply-body{background:#F7F8FA;font-size:13px;line-height:1.9}
-.stat .spark{display:block;width:100%;height:28px;margin-top:6px}
+.spark{display:block;width:100%;height:28px;margin-top:6px}
 .stats-5{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:1100px){.stats-5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .alert-warn form{margin:0}

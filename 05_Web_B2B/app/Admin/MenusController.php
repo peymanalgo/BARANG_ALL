@@ -27,7 +27,7 @@ final class MenusController extends Controller
     {
         $this->protect();
         $menus = Database::fetchAll('SELECT m.*, (SELECT COUNT(*) FROM menu_items i WHERE i.menu_id = m.id) AS n FROM menus m ORDER BY m.id');
-        $this->render('menus/index', ['menus' => $menus, 'used' => Database::fetchAll("SELECT `key`, title_fa FROM forms")]);
+        $this->render('menus/index', ['menus' => $menus]);
     }
 
     private function show(int $id): void

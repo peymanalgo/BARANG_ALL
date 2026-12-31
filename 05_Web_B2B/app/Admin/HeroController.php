@@ -205,7 +205,7 @@ final class HeroController extends Controller
             'arrangement_en' => mb_substr($this->str('arrangement_en'), 0, 200) ?: null, 'arrangement_fa' => mb_substr($this->str('arrangement_fa'), 0, 200) ?: null,
             'arrangement_es' => mb_substr($this->str('arrangement_es'), 0, 200) ?: null,
             'heritage' => $this->bool('heritage'), 'bg' => array_key_exists($this->str('bg'), self::BG) ? ($this->str('bg') ?: null) : null,
-            'scene_image' => mb_substr(preg_replace('/\s*,\s*/', ',', trim((string) $this->req->input('scene_image', ''))), 0, 200) ?: null,
+            'scene_image' => mb_substr(preg_replace('/\s*,\s*/', ',', trim((string) $this->req->input('scene_image', ''))), 0, 500) ?: null,
             'color' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('color', '')) ? (string) $this->req->input('color') : null,
             'has_edge' => $this->bool('has_edge'), 'enabled' => $this->bool('enabled'),
         ];
@@ -287,8 +287,12 @@ final class HeroController extends Controller
                 continue;
             }
             Upload::register($saved['path'], $saved['mime'], (int) $saved['size'], $saved['width'], $saved['height'], $saved['name']);
-            $id = (int) Database::value('SELECT COALESCE(MAX(id), 0) + 1 FROM collage_art');
-            Database::insert('collage_art', ['id' => $id, 'file' => $saved['path'], 'ratio' => self::ratio($saved['width'], $saved['height']), 'created_at' => now()]);
+            // collage_art has no AUTO_INCREMENT: the id is MAX(id)+1, taken under a row lock so two simultaneous uploads cannot take the same id
+            $id = 0;
+            Database::transaction(static function () use (&$id, $saved): void {
+                $id = (int) Database::value('SELECT COALESCE(MAX(id), 0) + 1 FROM collage_art FOR UPDATE');
+                Database::insert('collage_art', ['id' => $id, 'file' => $saved['path'], 'ratio' => self::ratio($saved['width'], $saved['height']), 'created_at' => now()]);
+            });
             $this->audit('create', 'collage_art', (string) $id, ['file' => $saved['path']]);
             $n++;
         }

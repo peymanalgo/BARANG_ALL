@@ -17,7 +17,7 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $d)
         <?= admin_form_open(admin_url('profile')) ?>
         <div class="form">
           <?= admin_field(['name' => 'name', 'label' => 'نام و نام خانوادگی', 'value' => $v('name', $u['name']), 'required' => true, 'half' => true]) ?>
-          <?= admin_field(['name' => 'username', 'label' => 'نام کاربری', 'value' => $u['username'], 'readonly' => true, 'half' => true, 'hint' => 'نام کاربری را فقط مدیر سامانه در بخش «کاربران» تغییر می‌دهد.']) ?>
+          <?= admin_field(['name' => 'username', 'label' => 'نام کاربری', 'value' => $u['username'], 'dir' => 'ltr', 'readonly' => true, 'half' => true, 'hint' => 'نام کاربری را فقط مدیر سامانه در بخش «کاربران» تغییر می‌دهد.']) ?>
           <?= admin_field(['name' => 'email', 'label' => 'ایمیل', 'value' => $v('email', (string) $u['email']), 'type' => 'email', 'half' => true]) ?>
           <div class="form-section">
             <h3><?= admin_icon('lock') ?> تغییر رمز عبور</h3>
@@ -52,8 +52,9 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $d)
     <div class="card">
       <div class="card-head"><h2>آخرین ورودها</h2></div>
       <div class="card-body tight">
+        <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>زمان</th><th>نشانی IP</th><th>وضعیت</th></tr></thead>
+          <tr><th scope="col">زمان</th><th scope="col">نشانی IP</th><th scope="col">وضعیت</th></tr>
           <tbody>
           <?php foreach ($logins as $l): ?>
             <tr><td><?= e(jalali($l['created_at'])) ?></td><td class="cell-ltr"><?= e($l['ip']) ?></td><td><?= $l['success'] ? admin_badge('موفق', 'ok') : admin_badge('ناموفق', 'error') ?></td></tr>
@@ -61,6 +62,7 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $d)
           <?php if (!$logins): ?><tr><td colspan="3" class="center muted">موردی ثبت نشده است.</td></tr><?php endif; ?>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   </div>

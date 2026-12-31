@@ -23,19 +23,21 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>فیلد <span data-rep-num></span> <span class="muted small ltr" data-field-name><?= h($g('name')) ?></span></legend>
+      <?php if ($canEdit): // read-only users get no buttons that could not be saved anyway ?>
       <div class="rep-actions">
-        <button type="button" class="btn btn-light btn-xs" data-rep-up><?= admin_icon('arrow-up', 14) ?></button>
-        <button type="button" class="btn btn-light btn-xs" data-rep-down><?= admin_icon('arrow-down', 14) ?></button>
-        <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+        <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف فیلد" aria-label="حذف فیلد"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid grid-4">
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][label]', 'label' => 'برچسب', 'bi' => true, 'value' => $lang('label'), 'two' => true]) ?>
-        <?= admin_field($fld + ['name' => 'fields[' . $i . '][name]', 'label' => 'نام فیلد', 'value' => $g('name'), 'dir' => 'ltr', 'required' => true, 'hint' => 'حروف انگلیسی؛ در پیام‌های دریافتی با همین نام نمایش داده می‌شود.', 'attrs' => 'data-name-src']) ?>
+        <?= admin_field($fld + ['name' => 'fields[' . $i . '][name]', 'label' => 'نام فیلد', 'value' => $g('name'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 60, 'hint' => 'حروف انگلیسی؛ در پیام‌های دریافتی با همین نام نمایش داده می‌شود.', 'attrs' => 'data-name-src']) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][type]', 'label' => 'نوع فیلد', 'type' => 'select', 'options' => $types, 'value' => $g('type') ?: 'text']) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][placeholder]', 'label' => 'متن راهنما', 'bi' => true, 'value' => $lang('placeholder'), 'two' => true]) ?>
         <?= admin_field($fld + ['name' => 'fields[' . $i . '][autocomplete]', 'label' => 'پرکردن خودکار', 'type' => 'select', 'options' => $autocomplete, 'value' => $g('autocomplete')]) ?>
         <div class="field">
-          <div class="field-label"><label>ویژگی‌ها</label></div>
+          <div class="field-label"><span>ویژگی‌ها</span></div>
           <div class="checks">
             <label><input type="checkbox" name="fields[<?= h((string) $i) ?>][required]" value="1"<?= $g('required') === '1' ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> الزامی</label>
             <label><input type="checkbox" name="fields[<?= h((string) $i) ?>][wide]" value="1"<?= $g('wide') === '1' ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> تمام‌عرض (دو ستون)</label>
@@ -58,7 +60,7 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
 <div class="split">
   <div style="display:flex;flex-direction:column;gap:16px">
     <div class="card">
-      <div class="card-head"><h2>فیلدهای فرم</h2><span class="sub">با پیکان‌ها یا کشیدن ترتیب را عوض کنید</span></div>
+      <div class="card-head"><h2>فیلدهای فرم</h2><span class="sub">با پیکان‌ها ترتیب را عوض کنید</span></div>
       <div class="card-body">
         <?= admin_form_open($isNew ? admin_url('forms') : admin_url('forms/' . $row['id']), ['id' => 'form-form']) ?>
         <div class="repeater" data-repeater data-fields>
@@ -79,9 +81,9 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
       <div class="card-body">
         <div class="form">
           <?php if ($isNew): ?>
-            <?= admin_field(['name' => 'key', 'label' => 'کلید فرم', 'value' => $v('key'), 'dir' => 'ltr', 'required' => true, 'readonly' => !$canEdit, 'form' => 'form-form', 'hint' => 'حروف کوچک انگلیسی و خط تیره؛ مثال support']) ?>
+            <?= admin_field(['name' => 'key', 'label' => 'کلید فرم', 'value' => $v('key'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 40, 'readonly' => !$canEdit, 'form' => 'form-form', 'hint' => 'حروف کوچک انگلیسی و خط تیره؛ مثال support']) ?>
           <?php else: ?>
-            <div class="field"><div class="field-label"><label>کلید فرم</label><span class="badge badge-light ltr"><?= h($row['key']) ?></span></div><p class="hint">کلید فرم‌های موجود تغییر نمی‌کند.</p></div>
+            <div class="field"><div class="field-label"><span>کلید فرم</span><span class="badge badge-light ltr"><?= h($row['key']) ?></span></div><p class="hint">کلید فرم‌های موجود تغییر نمی‌کند.</p></div>
           <?php endif; ?>
           <?= admin_field($f + ['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')]]) ?>
           <?= admin_field($f + ['name' => 'button', 'label' => 'متن دکمه ارسال', 'tri' => true, 'value' => ['fa' => $v('button_fa'), 'en' => $v('button_en'), 'es' => $v('button_es')]]) ?>
@@ -97,7 +99,7 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
       <div class="card-body">
         <div class="form">
           <?= admin_field($f + ['name' => 'notify', 'label' => 'با هر ارسال، یک نسخه به ایمیل بفرست', 'type' => 'checkbox', 'value' => $row ? (string) $row['notify'] : '0', 'hint' => 'برای ارسال ایمیل، هاست باید تابع mail یا SMTP را پشتیبانی کند؛ ارسال را از «نگهداشت سامانه ← ایمیل آزمایشی» بررسی کنید.']) ?>
-          <?= admin_field($f + ['name' => 'email_to', 'label' => 'ایمیل گیرنده(ها)', 'type' => 'text', 'value' => $v('email_to'), 'dir' => 'ltr', 'placeholder' => 'info@example.com, sales@example.com', 'hint' => 'چند نشانی را با کاما جدا کنید.']) ?>
+          <?= admin_field($f + ['name' => 'email_to', 'label' => 'ایمیل گیرنده(ها)', 'type' => 'text', 'value' => $v('email_to'), 'dir' => 'ltr', 'maxlength' => 200, 'placeholder' => 'info@example.com, sales@example.com', 'hint' => 'چند نشانی را با کاما جدا کنید (حداکثر ۲۰۰ کاراکتر).']) ?>
         </div>
       </div>
     </div>
@@ -109,7 +111,7 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
             <p class="hint">این فرم بخشی از ساختار صفحه اصلی است و به‌صورت خودکار در «<?= e($row['key'] === 'partner' ? 'دیالوگ درخواست همکاری' : 'بخش همکاری و تماس') ?>» نمایش داده می‌شود.</p>
           <?php endif; ?>
           <div class="field">
-            <div class="field-label"><label>کد کوتاه برای قرار دادن در متن صفحه</label></div>
+            <div class="field-label"><span>کد کوتاه برای قرار دادن در متن صفحه</span></div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <code class="mono" style="font-size:15px;background:#F3EEE4;padding:6px 12px;border-radius:8px">[form:<?= h($row['key']) ?>]</code>
               <button type="button" class="btn btn-light btn-sm" data-copy="[form:<?= h($row['key']) ?>]"><?= admin_icon('copy', 14) ?> کپی</button>

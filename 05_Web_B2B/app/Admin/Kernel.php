@@ -17,7 +17,7 @@ final class Kernel
         Auth::touch();
         $router = new Router();
         $classes = ['AuthController', 'DashboardController', 'SettingsController', 'SectionsController', 'MenusController', 'PagesController', 'HeroController', 'StoryController',
-            'FilmController', 'ProcessController', 'ServicesController', 'KnowledgeController', 'PartnershipController', 'FormsController', 'SubmissionsController', 'MediaController',
+            'ProcessController', 'ServicesController', 'KnowledgeController', 'PartnershipController', 'FormsController', 'SubmissionsController', 'MediaController',
             'TranslationsController', 'UsersController', 'RolesController', 'AuditController', 'RedirectsController', 'VisitsController', 'SystemController', 'UpdateController'];
         foreach ($classes as $class) {
             $fq = __NAMESPACE__ . '\\' . $class;

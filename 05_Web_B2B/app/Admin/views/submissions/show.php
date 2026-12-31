@@ -24,8 +24,7 @@ $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . 
           <?php foreach ($values as $k => $v): if (str_starts_with((string) $k, '_')) { continue; } ?>
             <dt><?= e($labels[$k] ?? (string) $k) ?></dt>
             <dd class="<?= $ltr((string) $k) ? 'ltr' : '' ?>"><?php
-              if (is_array($v)) { echo e(implode('، ', array_map('strval', $v))); }
-              elseif (filter_var((string) $v, FILTER_VALIDATE_EMAIL)) { echo '<a href="mailto:' . h((string) $v) . '" dir="ltr">' . h((string) $v) . '</a>'; }
+              if (filter_var((string) $v, FILTER_VALIDATE_EMAIL)) { echo '<a href="mailto:' . h((string) $v) . '" dir="ltr">' . h((string) $v) . '</a>'; }
               elseif (preg_match('#^https?://#', (string) $v)) { echo '<a href="' . h((string) $v) . '" target="_blank" rel="noopener" dir="ltr">' . h((string) $v) . '</a>'; }
               else { echo nl2br(h((string) $v)); } ?></dd>
           <?php endforeach; ?>
@@ -41,8 +40,9 @@ $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . 
       <div class="card">
         <div class="card-head"><h2>پاسخ‌های ارسال‌شده</h2><span class="sub"><?= fa_num(count($replies)) ?> پاسخ</span></div>
         <div class="card-body tight">
+          <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>تاریخ</th><th>گیرنده</th><th>موضوع</th><th>ارسال</th><th>کاربر</th></tr></thead>
+            <tr><th scope="col">تاریخ</th><th scope="col">گیرنده</th><th scope="col">موضوع</th><th scope="col">ارسال</th><th scope="col">کاربر</th></tr>
             <tbody>
               <?php foreach ($replies as $r): ?>
                 <tr>
@@ -56,6 +56,7 @@ $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . 
               <?php endforeach; ?>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     <?php endif; ?>
@@ -82,7 +83,7 @@ $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . 
             <?= admin_field(['name' => 'subject', 'label' => 'موضوع', 'value' => (string) admin_old('subject', $replySubject), 'required' => true]) ?>
             <?= admin_field(['name' => 'body', 'label' => 'متن پاسخ', 'type' => 'textarea', 'rows' => 10, 'value' => (string) admin_old('body', $replyBody), 'required' => true, 'hint' => 'متن ساده ارسال می‌شود؛ پس از ارسال، وضعیت پیام «پاسخ داده‌شده» می‌شود و پاسخ در پرونده پیام می‌ماند.']) ?>
             <div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('mail', 15) ?> ارسال پاسخ</button>
-              <a class="btn btn-light" href="mailto:<?= h($email) ?>" title="باز کردن در برنامه ایمیل شما">mailto</a></div>
+              <a class="btn btn-light" href="mailto:<?= h($email) ?>?<?= h(http_build_query(['subject' => (string) admin_old('subject', $replySubject), 'body' => (string) admin_old('body', $replyBody)], '', '&', PHP_QUERY_RFC3986)) ?>" title="باز شدن در برنامه‌ی ایمیل شما با همین موضوع و متن"><?= admin_icon('external', 14) ?> برنامه ایمیل</a></div>
           </div>
           </form>
           <?php else: ?>

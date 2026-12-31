@@ -16,6 +16,8 @@ final class SubmissionsController extends Controller
     protected string $nav = 'submissions';
 
     public const STATUS = ['new' => 'جدید', 'read' => 'خوانده‌شده', 'answered' => 'پاسخ داده‌شده', 'spam' => 'هرزنامه'];
+    /** Badge colour per status, the same on the dashboard and in the inbox. */
+    public const BADGE = ['new' => 'gold', 'read' => 'info', 'answered' => 'ok', 'spam' => 'light'];
     private const PER_PAGE = 30;
 
     public function routes(Router $router): void
@@ -120,8 +122,8 @@ final class SubmissionsController extends Controller
                 $labels[(string) $k] = (string) $v['label'];
             }
         }
-        // opening a message marks it as read
-        if ($row['status'] === 'new' && $this->can('submission.edit')) {
+        // opening a message marks it as read (for every reader, as the inbox says)
+        if ($row['status'] === 'new') {
             Database::update('form_submissions', ['status' => 'read'], 'id = ?', [$id]);
             $row['status'] = 'read';
         }
@@ -167,7 +169,8 @@ final class SubmissionsController extends Controller
         $this->audit('reply', 'submission', (string) $id, ['to' => $recipients[0], 'sent' => $sent['ok']]);
         if (!$sent['ok']) {
             \App\Core\Log::error('reply mail failed: ' . $sent['error']);
-            $this->redirect(admin_url('submissions/' . $id), null, 'پاسخ ذخیره شد ولی ارسال ایمیل ناموفق بود (' . $sent['error'] . '). تنظیمات MAIL_FROM و ارسال ایمیل روی هاست را بررسی کنید.');
+            // the exact reason is in the log; the flash shows it without the server paths an exception message may carry
+            $this->redirect(admin_url('submissions/' . $id), null, 'پاسخ ذخیره شد ولی ارسال ایمیل ناموفق بود (' . str_replace(dirname(__DIR__, 2), '…', (string) $sent['error']) . '). تنظیمات MAIL_FROM و ارسال ایمیل روی هاست را بررسی کنید.');
         }
         $this->redirect(admin_url('submissions/' . $id), 'پاسخ برای ' . $recipients[0] . ' ارسال شد.');
     }
@@ -197,19 +200,25 @@ final class SubmissionsController extends Controller
                 if (is_array($v) && !empty($v['file'])) {
                     $value = (string) $v['file']['name'] . ' — ' . media_url((string) ($v['value'] ?? ''));
                 }
-                $rec[$label] = str_replace(["\r", "\n"], ' ', $value);
-                $columns[$label] = true;
+                $rec[self::csvCell($label)] = self::csvCell(str_replace(["\r", "\n"], ' ', $value));
+                $columns[self::csvCell($label)] = true;
             }
             $records[] = $rec;
         }
         $head = array_merge(array_slice($columns, 0, 8), array_keys(array_slice($columns, 8, null, true)));
         fputcsv($out, $head, ',', '"', '');
         foreach ($rows as $i => $r) {
-            fputcsv($out, array_merge([(int) $r['id'], (string) ($r['form_title'] ?: $r['form_key']), self::STATUS[(string) $r['status']] ?? (string) $r['status'], (string) $r['lang'], (string) $r['ip'],
-                (string) $r['created_at'], jalali($r['created_at']), (string) ($r['note'] ?? '')], array_map(static fn (string $c): string => (string) ($records[$i][$c] ?? ''), array_slice($head, 8))), ',', '"', '');
+            fputcsv($out, array_merge([(int) $r['id'], self::csvCell((string) ($r['form_title'] ?: $r['form_key'])), self::STATUS[(string) $r['status']] ?? (string) $r['status'], (string) $r['lang'], (string) $r['ip'],
+                (string) $r['created_at'], jalali($r['created_at']), self::csvCell((string) ($r['note'] ?? ''))], array_map(static fn (string $c): string => self::csvCell((string) ($records[$i][$c] ?? '')), array_slice($head, 8))), ',', '"', '');
         }
         $this->audit('export', 'submission', null, ['rows' => count($rows)]);
         exit;
+    }
+
+    /** Text for one CSV cell: a leading = + - @ or tab would be run as a formula by Excel, so an apostrophe goes in front of it. */
+    private static function csvCell(string $v): string
+    {
+        return $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false ? "'" . $v : $v;
     }
 
     private function update(int $id): void

@@ -26,6 +26,8 @@
   ['متن کپی شد.','Text copied.','Texto copiado.'],['متن انتخاب شد؛ برای کپی از Ctrl+C استفاده کنید.','Text selected; press Ctrl+C to copy.','Texto seleccionado; pulsa Ctrl+C para copiar.'],
   ['اطلاعات فرم بررسی شد. این پیش‌نمایش به سرور متصل نیست و درخواست ارسال نشده است.','Form data checked. This preview is not connected to a server and nothing was sent.','Datos del formulario revisados. Esta vista previa no está conectada a un servidor y no se envió nada.'],
  ];
+ // texts that come from the panel are translatable the same way as the built-in ones
+ for(const t of Object.values(window.BARANG.texts||{})){if(t&&typeof t==='object'&&t.fa){STATIC.push([t.fa,t.en||t.fa,t.es||t.en||t.fa])}}
  for(const [fa,en,es] of STATIC){const t=[fa,en,es];put(fa,t);put(en,t);put(es,t)}
  const normalize=v=>v.trim().replace(/\s+/gu,' ');
  const isFa=v=>/[\u0600-\u06ff]/u.test(v);
@@ -117,6 +119,8 @@
   // browser tab: inner pages carry their own title per language (window.BARANG.pageTitles), the home page uses the brand title
   const pt=window.BARANG.pageTitles;
   d.title=pt&&pt[lang]?pt[lang]:'BARANG — '+TITLES[lang];
+  // search-engine description of an inner page in the current language (window.BARANG.pageDescriptions)
+  const pd=window.BARANG.pageDescriptions,md=d.querySelector('meta[name="description"]');if(pd&&pd[lang]&&md){md.setAttribute('content',pd[lang])}
   all('.locale-switch button',b=>b.setAttribute('aria-pressed',String(b.dataset.locale===lang)));
   observer.disconnect();localizeTree(d.body);
   observer.observe(d.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});

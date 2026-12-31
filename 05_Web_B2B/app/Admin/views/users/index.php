@@ -17,22 +17,24 @@ $isSuper = !empty($user['is_super']);
 <div class="card">
   <div class="card-body">
     <form method="get" action="<?= admin_url('users') ?>" class="media-bar">
-      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام، نام کاربری یا ایمیل…" dir="auto">
-      <select class="input" name="role" data-autosubmit aria-label="نقش">
+      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام، نام کاربری یا ایمیل…" dir="auto" aria-label="جستجو در کاربران">
+      <?php $roleLabel = ''; foreach ($roles as $r) { if ($role === (int) $r['id']) { $roleLabel = (string) $r['name']; } } ?>
+      <span class="sel"><select class="input" name="role" data-autosubmit aria-label="نقش">
         <option value="">همه نقش‌ها</option>
         <?php foreach ($roles as $r): ?><option value="<?= $r['id'] ?>"<?= $role === (int) $r['id'] ? ' selected' : '' ?>><?= e($r['name']) ?></option><?php endforeach; ?>
-      </select>
-      <select class="input" name="status" data-autosubmit aria-label="وضعیت">
+      </select><span class="sel-text" aria-hidden="true"><?= e($roleLabel !== '' ? $roleLabel : 'همه نقش‌ها') ?></span></span>
+      <span class="sel"><select class="input" name="status" data-autosubmit aria-label="وضعیت">
         <option value="">همه وضعیت‌ها</option>
         <?php foreach ($statuses as $k => $l): ?><option value="<?= h($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
-      </select>
+      </select><span class="sel-text" aria-hidden="true"><?= e($statuses[$status] ?? 'همه وضعیت‌ها') ?></span></span>
       <button class="btn btn-light" type="submit"><?= admin_icon('search', 15) ?> جستجو</button>
       <?php if ($q !== '' || $role || $status !== ''): ?><a class="btn btn-ghost" href="<?= admin_url('users') ?>">حذف فیلتر</a><?php endif; ?>
     </form>
   </div>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>کاربر</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>ایجاد</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col">کاربر</th><th scope="col">نقش</th><th scope="col">وضعیت</th><th scope="col">آخرین ورود</th><th scope="col">ایجاد</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
@@ -50,6 +52,7 @@ $isSuper = !empty($user['is_super']);
       <?php if (!$rows): ?><tr><td colspan="6" class="empty">کاربری پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?= $total > $perPage ? admin_pager($total, $perPage, $page, admin_url('users'), array_filter(['q' => $q, 'role' => $role ? (string) $role : '', 'status' => $status])) : '<div class="pager"><span class="pager-info">' . fa_num($total) . ' کاربر</span></div>' ?>
 </div>

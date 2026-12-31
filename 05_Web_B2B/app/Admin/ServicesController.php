@@ -6,7 +6,6 @@ namespace App\Admin;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Router;
-use App\Core\Sanitize;
 
 final class ServicesController extends Controller
 {
@@ -89,13 +88,9 @@ final class ServicesController extends Controller
             'accent' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('accent', '')) ? (string) $this->req->input('accent') : null,
             'enabled' => $this->bool('enabled'), 'updated_at' => now(),
         ];
-        $img = $this->upload('image_file', 'image');
-        if ($img !== '') {
-            $data['image'] = $img;
-        } else {
-            $cur = trim((string) $this->req->input('image', ''));
-            $data['image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
-        }
+        // the picture is uploaded through the media library (admin.js) and posted as a path
+        $cur = trim((string) $this->req->input('image', ''));
+        $data['image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
         $tags = [];
         foreach ((array) ($this->req->input('tags', []) ?: []) as $t) {
             // the form posts label[fa|en|es]
@@ -107,6 +102,8 @@ final class ServicesController extends Controller
                 $tags[] = ['label_fa' => mb_substr($fa, 0, 200) ?: null, 'label_en' => mb_substr($en, 0, 200) ?: null, 'label_es' => mb_substr($es, 0, 200) ?: null];
             }
         }
+        // the service and its tags (replaced as a whole) are saved together or not at all
+        Database::transaction(function () use (&$sid, &$action, $id, $data, $tags): void {
         if ($id) {
             Database::update('services', $data, 'id = ?', [$id]);
             $sid = $id;
@@ -120,6 +117,7 @@ final class ServicesController extends Controller
         foreach ($tags as $i => $t) {
             Database::insert('service_tags', ['service_id' => $sid, 'label_fa' => $t['label_fa'], 'label_en' => $t['label_en'], 'label_es' => $t['label_es'], 'sort' => $i]);
         }
+        });
         $this->audit($action, 'service', (string) $sid, ['title' => $data['title_en']]);
         $this->bump();
         $this->redirect(admin_url('services/' . $sid), $action === 'create' ? 'خدمت جدید ساخته شد.' : 'خدمت ذخیره شد.');

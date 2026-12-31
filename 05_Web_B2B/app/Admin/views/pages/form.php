@@ -26,18 +26,19 @@ $isDraft = $row && $row['status'] !== 'published';
     <div class="card-body">
       <?= admin_form_open($row ? admin_url('pages/' . $row['id']) : admin_url('pages'), ['id' => 'page-form']) ?>
       <div class="form">
-        <?= admin_field(['name' => 'title', 'label' => 'عنوان صفحه', 'tri' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'required' => true, 'readonly' => !$canEdit, 'hint' => 'عنوان صفحه به سه زبان؛ فارسی الزامی است. اگر انگلیسی یا اسپانیایی خالی باشد، در آن زبان متن فارسی نمایش داده می‌شود.']) ?>
-        <?= admin_field(['name' => 'slug', 'label' => 'نشانی صفحه (نامک)', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'hint' => 'حروف کوچک انگلیسی، عدد و خط تیره. نشانی صفحه: /نامک', 'badge' => '/' . ($v('slug') ?: '…')]) ?>
-        <?= admin_field(['name' => 'excerpt', 'label' => 'خلاصه صفحه', 'type' => 'textarea', 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('excerpt_fa'), 'en' => $v('excerpt_en'), 'es' => $v('excerpt_es')], 'readonly' => !$canEdit, 'hint' => 'در بالای متن صفحه و به‌عنوان توضیح موتورهای جستجو نمایش داده می‌شود.']) ?>
+        <?= admin_field(['name' => 'title', 'label' => 'عنوان صفحه', 'tri' => true, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'required' => true, 'maxlength' => 255, 'readonly' => !$canEdit, 'hint' => 'عنوان صفحه به سه زبان؛ فارسی الزامی است. اگر انگلیسی یا اسپانیایی خالی باشد، در آن زبان متن فارسی نمایش داده می‌شود.']) ?>
+        <?= admin_field(['name' => 'slug', 'label' => 'نشانی صفحه (نامک)', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 120, 'hint' => 'حروف کوچک انگلیسی، عدد و خط تیره. نشانی صفحه: /نامک', 'badge' => '/' . ($v('slug') ?: '…')]) ?>
+        <?= admin_field(['name' => 'excerpt', 'label' => 'خلاصه صفحه', 'type' => 'textarea', 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('excerpt_fa'), 'en' => $v('excerpt_en'), 'es' => $v('excerpt_es')], 'readonly' => !$canEdit, 'maxlength' => 1000, 'hint' => 'خلاصه‌ی کوتاه صفحه. اگر «توضیح متا» خالی باشد، این خلاصه به موتورهای جستجو معرفی می‌شود.']) ?>
         <?= admin_field(['name' => 'body', 'label' => 'متن صفحه', 'type' => 'html', 'tri' => true, 'rows' => 12, 'value' => ['fa' => $v('body_fa'), 'en' => $v('body_en'), 'es' => $v('body_es')], 'readonly' => !$canEdit, 'hint' => 'ویرایشگر حرفه‌ای متن: فونت، اندازه، رنگ، جدول، تصویر از رسانه‌ها، پیوند و … . اگر متن انگلیسی یا اسپانیایی خالی باشد، در آن زبان متن فارسی نمایش داده می‌شود.']) ?>
         <?php if ($forms): ?>
         <div class="field">
-          <div class="field-label"><label>فرم داخل صفحه</label></div>
+          <div class="field-label"><span>فرم داخل صفحه</span></div>
           <div class="checks" style="flex-wrap:wrap;gap:8px">
             <?php foreach ($forms as $fm): ?><button type="button" class="btn btn-light btn-xs" data-copy="[form:<?= h($fm['key']) ?>]" title="کد کوتاه را کپی کن"><?= admin_icon('copy', 13) ?> <?= e($fm['title_fa'] ?: $fm['key']) ?> <code class="mono">[form:<?= h($fm['key']) ?>]</code></button><?php endforeach; ?>
           </div>
           <p class="hint">برای قرار دادن یک فرم در متن صفحه، از دکمه «درج فرم» در نوار ویرایشگر استفاده کنید (یا کد کوتاه را کپی کنید و در یک خط جدا قرار دهید).</p>
-          <script type="application/json" id="editor-forms"><?= h(json_encode(array_map(static fn (array $f): array => ['key' => (string) $f['key'], 'title' => (string) ($f['title_fa'] ?: $f['key'])], $forms), JSON_UNESCAPED_UNICODE)) ?></script>
+          <?php /* a <script> element is raw text: entity-escaped quotes would never be decoded, so unsafe characters become \u escapes instead */ ?>
+          <script type="application/json" id="editor-forms"><?= json_encode(array_map(static fn (array $f): array => ['key' => (string) $f['key'], 'title' => (string) ($f['title_fa'] ?: $f['key'])], $forms), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
         </div>
         <?php endif; ?>
         <?php if ($canEdit): ?>
@@ -67,8 +68,8 @@ $isDraft = $row && $row['status'] !== 'published';
         <div class="form">
           <?= admin_field(['name' => 'template', 'label' => 'چیدمان صفحه', 'type' => 'select', 'options' => ['default' => 'متن در ستون خوانا (۸۲۰px)', 'full' => 'متن تمام‌عرض'], 'value' => $v('template', 'default') ?: 'default', 'readonly' => !$canEdit, 'form' => 'page-form', 'hint' => '«تمام‌عرض» برای جدول‌ها و صفحه‌هایی با فرم مناسب است.']) ?>
           <?= admin_field(['name' => 'image', 'label' => 'تصویر صفحه', 'type' => 'image', 'value' => $v('image'), 'readonly' => !$canEdit, 'form' => 'page-form', 'hint' => 'در بالای متن صفحه و در اشتراک‌گذاری شبکه‌های اجتماعی نمایش داده می‌شود.']) ?>
-          <?= admin_field(['name' => 'seo_title', 'label' => 'عنوان سئو', 'tri' => true, 'value' => ['fa' => $v('seo_title_fa'), 'en' => $v('seo_title_en'), 'es' => $v('seo_title_es')], 'readonly' => !$canEdit, 'form' => 'page-form', 'hint' => 'اختیاری؛ اگر خالی باشد عنوان صفحه استفاده می‌شود.']) ?>
-          <?= admin_field(['name' => 'meta', 'label' => 'توضیح متا', 'type' => 'textarea', 'tri' => true, 'plain' => true, 'rows' => 2, 'value' => ['fa' => $v('meta_fa'), 'en' => $v('meta_en'), 'es' => $v('meta_es')], 'readonly' => !$canEdit, 'form' => 'page-form']) ?>
+          <?= admin_field(['name' => 'seo_title', 'label' => 'عنوان سئو', 'tri' => true, 'value' => ['fa' => $v('seo_title_fa'), 'en' => $v('seo_title_en'), 'es' => $v('seo_title_es')], 'maxlength' => 255, 'readonly' => !$canEdit, 'form' => 'page-form', 'hint' => 'اختیاری؛ اگر خالی باشد عنوان صفحه استفاده می‌شود.']) ?>
+          <?= admin_field(['name' => 'meta', 'label' => 'توضیح متا', 'type' => 'textarea', 'tri' => true, 'plain' => true, 'rows' => 2, 'maxlength' => 500, 'hint' => 'توضیح کوتاه برای موتورهای جستجو (حدود ۱۵۰ کاراکتر)؛ در هر زبان.', 'value' => ['fa' => $v('meta_fa'), 'en' => $v('meta_en'), 'es' => $v('meta_es')], 'readonly' => !$canEdit, 'form' => 'page-form']) ?>
           <?= admin_field(['name' => 'sort', 'label' => 'ترتیب نمایش', 'type' => 'number', 'value' => $v('sort', '0'), 'readonly' => !$canEdit, 'form' => 'page-form']) ?>
         </div>
         <p class="hint mt">فیلدهای این کارت همراه با دکمه «ذخیره» در فرم اصلی ذخیره می‌شوند.</p>

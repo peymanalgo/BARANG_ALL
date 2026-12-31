@@ -5,18 +5,21 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
 $values = array_key_exists('values', $old) ? (array) $old['values'] : ($values ?: [[]]);
 $valRow = function (string|int $i, array $t) use ($canEdit): void {
     $f = ['readonly' => !$canEdit, 'form' => 'story-form'];
+    // rows loaded from the database carry name_fa/…; rows re-filled after a failed save carry name[fa]/…
+    $name = is_array($t['name'] ?? null) ? $t['name'] : $t;
+    $desc = is_array($t['desc'] ?? null) ? $t['desc'] : $t;
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>مقدار <span data-rep-num></span></legend>
       <div class="rep-actions">
-        <button type="button" class="btn btn-light btn-xs" data-rep-up><?= admin_icon('arrow-up', 14) ?></button>
-        <button type="button" class="btn btn-light btn-xs" data-rep-down><?= admin_icon('arrow-down', 14) ?></button>
-        <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+        <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف مقدار"><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-3">
-        <?= admin_field($f + ['name' => 'values[' . $i . '][name]', 'label' => 'عنوان', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['name_fa'] ?? ''), 'en' => (string) ($t['name_en'] ?? ''), 'es' => (string) ($t['name_es'] ?? '')]]) ?>
+        <?= admin_field($f + ['name' => 'values[' . $i . '][name]', 'label' => 'عنوان', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($name['fa'] ?? $name['name_fa'] ?? ''), 'en' => (string) ($name['en'] ?? $name['name_en'] ?? ''), 'es' => (string) ($name['es'] ?? $name['name_es'] ?? '')], 'maxlength' => 100]) ?>
         <?= admin_field($f + ['name' => 'values[' . $i . '][color]', 'label' => 'رنگ', 'type' => 'color', 'value' => $i === '__i__' ? '#447E32' : (string) (($t['color'] ?? '') ?: '#447E32')]) ?>
-        <?= admin_field($f + ['name' => 'values[' . $i . '][desc]', 'label' => 'توضیح', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['desc_fa'] ?? ''), 'en' => (string) ($t['desc_en'] ?? ''), 'es' => (string) ($t['desc_es'] ?? '')]]) ?>
+        <?= admin_field($f + ['name' => 'values[' . $i . '][desc]', 'label' => 'توضیح', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($desc['fa'] ?? $desc['desc_fa'] ?? ''), 'en' => (string) ($desc['en'] ?? $desc['desc_en'] ?? ''), 'es' => (string) ($desc['es'] ?? $desc['desc_es'] ?? '')], 'maxlength' => 300]) ?>
       </div>
     </fieldset>
     <?php
@@ -38,7 +41,8 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
         <?= admin_form_open($row ? admin_url('story/' . $row['id']) : admin_url('story'), ['id' => 'story-form']) ?>
         <div class="form">
           <?= admin_field(['name' => 'index_fa', 'label' => 'شماره صحنه', 'value' => $v('index_fa'), 'required' => true, 'readonly' => !$canEdit, 'half' => true, 'hint' => 'مثال ۰۱']) ?>
-          <?= admin_field(['name' => 'index_en', 'label' => 'شماره صحنه (انگلیسی)', 'value' => $v('index_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true]) ?>
+          <?= admin_field(['name' => 'index_en', 'label' => 'شماره صحنه (انگلیسی)', 'value' => $v('index_en'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true, 'maxlength' => 60]) ?>
+          <?= admin_field(['name' => 'index_es', 'label' => 'شماره صحنه (اسپانیایی)', 'value' => $v('index_es'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'half' => true, 'maxlength' => 60]) ?>
           <?= admin_field(['name' => 'index_label', 'label' => 'برچسب شماره', 'tri' => true, 'value' => ['fa' => $v('index_label_fa'), 'en' => $v('index_label_en'), 'es' => $v('index_label_es')], 'readonly' => !$canEdit, 'hint' => 'مثال: باور']) ?>
           <?= admin_field(['name' => 'title', 'label' => 'عنوان صحنه', 'type' => 'html', 'tri' => true, 'rows' => 2, 'value' => ['fa' => $v('title_fa'), 'en' => $v('title_en'), 'es' => $v('title_es')], 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'en_line', 'label' => 'سطر انگلیسی زیر عنوان', 'value' => $v('en_line'), 'dir' => 'ltr', 'readonly' => !$canEdit]) ?>
@@ -74,7 +78,7 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
           <?= admin_field(['name' => 'plate_alt', 'label' => 'متن جایگزین تصویر', 'value' => $v('plate_alt'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'plate_label', 'label' => 'برچسب بشقاب', 'tri' => true, 'value' => ['fa' => $v('plate_label_fa'), 'en' => $v('plate_label_en'), 'es' => $v('plate_label_es')], 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
           <?= admin_field(['name' => 'plate_caption', 'label' => 'زیرنویس بشقاب', 'value' => $v('plate_caption'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
-          <?= admin_field(['name' => 'caption', 'label' => 'کپشن (متن پنهان تصویر)', 'type' => 'textarea', 'value' => $v('caption'), 'readonly' => !$canEdit, 'form' => 'story-form']) ?>
+          <?= admin_field(['name' => 'caption', 'label' => 'توضیح پنهان تصویر (برای صفحه‌خوان‌ها)', 'type' => 'textarea', 'plain' => true, 'value' => $v('caption'), 'readonly' => !$canEdit, 'form' => 'story-form', 'maxlength' => 1000, 'hint' => 'دیده نمی‌شود؛ صفحه‌خوان‌ها آن را بعد از متن جایگزین تصویر می‌خوانند.']) ?>
         </div>
       </div>
     </div>

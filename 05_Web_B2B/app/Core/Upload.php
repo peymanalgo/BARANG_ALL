@@ -113,6 +113,18 @@ final class Upload
         };
     }
 
+    /** Value for the accept attribute of a file input: the configured types, so the file picker only offers what save() keeps. */
+    public static function accept(array $kinds = ['image', 'video', 'file']): string
+    {
+        $list = [];
+        foreach ($kinds as $kind) {
+            foreach (array_merge((array) config('upload.' . $kind . '_mime', []), array_map(static fn (string $e): string => '.' . $e, (array) config('upload.' . $kind . '_ext', []))) as $type) {
+                $list[$type] = true;
+            }
+        }
+        return implode(',', array_keys($list));
+    }
+
     public static function delete(string $path): void
     {
         $path = '/' . ltrim($path, '/');

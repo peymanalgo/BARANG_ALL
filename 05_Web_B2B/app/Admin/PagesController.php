@@ -60,8 +60,9 @@ final class PagesController extends Controller
         $menuLinks = $row ? self::menuLinks('/' . $row['slug']) : [];
         $this->render('pages/form', [
             'row' => $row, 'id' => $id, 'menuLinks' => $menuLinks,
-            'forms' => Database::fetchAll('SELECT `key`, title_fa, enabled FROM forms ORDER BY id'),
-            'visits' => $row ? (int) Database::value('SELECT COALESCE(SUM(hits), 0) FROM visit_pages WHERE path = ? AND day >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)', ['/' . $row['slug']]) : 0,
+            // only forms the site actually renders can be placed in a page
+            'forms' => Database::fetchAll('SELECT `key`, title_fa, enabled FROM forms WHERE enabled = 1 ORDER BY id'),
+            'visits' => $row ? (int) Database::value('SELECT COALESCE(SUM(hits), 0) FROM visit_pages WHERE path = ? AND day >= ?', ['/' . $row['slug'], date('Y-m-d', strtotime('-30 day'))]) : 0,
         ]);
     }
 
@@ -82,7 +83,9 @@ final class PagesController extends Controller
         $b = $this->req->body;
         $titleFa = mb_substr(trim((string) ($b['title_fa'] ?? '')), 0, 255);
         $titleEn = mb_substr(trim((string) ($b['title_en'] ?? '')), 0, 255);
-        $slug = mb_strtolower(preg_replace('/[^a-z0-9-]+/', '-', trim((string) ($b['slug'] ?? ''))) ?? '');
+        $titleEs = mb_substr(trim((string) ($b['title_es'] ?? '')), 0, 255);
+        // lower-case first: upper-case letters would otherwise be dropped as "unknown" characters (About-Us → bout--s)
+        $slug = (string) preg_replace('/[^a-z0-9-]+/', '-', mb_strtolower(trim((string) ($b['slug'] ?? ''))));
         if ($slug === '' || $slug === '-') {
             $slug = str_slug($titleEn !== '' ? $titleEn : 'page-' . ($row['id'] ?? time()));
         }
@@ -100,11 +103,15 @@ final class PagesController extends Controller
         if (Database::value('SELECT id FROM pages WHERE slug = ? AND id <> ?', [$slug, (int) ($row['id'] ?? 0)])) {
             $errors['slug'] = 'صفحه دیگری با همین نشانی وجود دارد.';
         }
+        $img = trim((string) ($b['image'] ?? ''));
+        if ($img !== '' && !preg_match('#^(/media/|media/|https?://)#', $img)) {
+            $errors['image'] = 'تصویر صفحه باید نشانی یک فایل در رسانه‌ها باشد (با /media/ شروع می‌شود).';
+        }
         if ($errors) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $b);
         }
         $data = [
-            'title_fa' => $titleFa, 'title_en' => $titleEn !== '' ? $titleEn : null, 'slug' => $slug,
+            'title_fa' => $titleFa, 'title_en' => $titleEn !== '' ? $titleEn : null, 'title_es' => $titleEs !== '' ? $titleEs : null, 'slug' => $slug,
             'excerpt_fa' => mb_substr(trim((string) ($b['excerpt_fa'] ?? '')), 0, 1000) ?: null,
             'excerpt_en' => mb_substr(trim((string) ($b['excerpt_en'] ?? '')), 0, 1000) ?: null,
             'excerpt_es' => mb_substr(trim((string) ($b['excerpt_es'] ?? '')), 0, 1000) ?: null,
@@ -117,16 +124,13 @@ final class PagesController extends Controller
             'meta_fa' => mb_substr(trim((string) ($b['meta_fa'] ?? '')), 0, 500) ?: null,
             'meta_en' => mb_substr(trim((string) ($b['meta_en'] ?? '')), 0, 500) ?: null,
             'meta_es' => mb_substr(trim((string) ($b['meta_es'] ?? '')), 0, 500) ?: null,
-            'template' => in_array($b['template'] ?? 'default', ['default', 'full'], true) ? $b['template'] : 'default',
+            'template' => in_array($b['template'] ?? 'default', ['default', 'full'], true) ? ($b['template'] ?? 'default') : 'default',
             'status' => ($b['status'] ?? '') === 'draft' ? 'draft' : 'published',
             'sort' => max(0, (int) ($b['sort'] ?? 0)),
             'updated_at' => now(),
         ];
         $img = trim((string) ($b['image'] ?? ''));
-        $uploaded = $this->upload('image_file', 'image');
-        if ($uploaded !== '') {
-            $data['image'] = $uploaded;
-        } elseif ($img === '') {
+        if ($img === '') {
             $data['image'] = null;
         } elseif (preg_match('#^(/media/|media/|https?://)#', $img)) {
             $data['image'] = mb_substr($img, 0, 500);

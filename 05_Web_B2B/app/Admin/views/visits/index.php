@@ -15,7 +15,7 @@ $topMax = $top ? max(1, (int) $top[0]['hits']) : 1;
   </div>
 </div>
 <?= admin_alerts() ?>
-<div class="stats" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+<div class="stats stats-5">
   <div class="stat gold"><span class="ic"><?= admin_icon('chart', 22) ?></span><span><b><?= fa_num($summary['today']) ?></b><span>بازدید امروز</span></span></div>
   <div class="stat"><span class="ic"><?= admin_icon('chart', 22) ?></span><span><b><?= fa_num($summary['yesterday']) ?></b><span>دیروز</span></span></div>
   <div class="stat green"><span class="ic"><?= admin_icon('chart', 22) ?></span><span><b><?= fa_num($summary['month']) ?></b><span>این ماه</span></span></div>
@@ -39,8 +39,9 @@ $topMax = $top ? max(1, (int) $top[0]['hits']) : 1;
   <div class="card">
     <div class="card-head"><h2>صفحات پربازدید</h2><span class="sub"><?= fa_num($range) ?> روز</span></div>
     <div class="card-body tight">
+      <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>صفحه</th><th>بازدید</th><th>سهم</th></tr></thead>
+        <tr><th scope="col">صفحه</th><th scope="col">بازدید</th><th scope="col">سهم</th></tr>
         <tbody>
         <?php foreach ($top as $t): $pct = $t['hits'] / $topMax * 100; $path = $t['path'] === '' || $t['path'] === '/' ? '/' : '/' . ltrim($t['path'], '/'); ?>
           <tr>
@@ -52,6 +53,7 @@ $topMax = $top ? max(1, (int) $top[0]['hits']) : 1;
         <?php if (!$top): ?><tr><td colspan="3" class="empty">هنوز بازدیدی ثبت نشده است.</td></tr><?php endif; ?>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 </div>

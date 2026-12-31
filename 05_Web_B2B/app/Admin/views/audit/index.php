@@ -1,6 +1,8 @@
 <?php
 /** @var array $rows @var int $total @var int $page @var int $perPage @var string $q @var string $action @var string $subject @var int $user @var array $actions @var array $subjects @var array $users @var callable $can */
 $query = array_filter(['q' => $q, 'action' => $action, 'subject' => $subject, 'user' => $user ? (string) $user : '']);
+$userOptions = [];
+foreach ($users as $u) { $userOptions[(string) $u['id']] = $u['name'] . ' (@' . $u['username'] . ')'; }
 ?>
 <div class="page-head">
   <div>
@@ -13,34 +15,35 @@ $query = array_filter(['q' => $q, 'action' => $action, 'subject' => $subject, 'u
 <div class="card">
   <div class="card-body">
     <form method="get" action="<?= admin_url('audit') ?>" class="media-bar">
-      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام کاربری، شناسه مورد یا IP…" dir="auto">
-      <select class="input" name="action" data-autosubmit aria-label="عملیات">
-        <option value="">همه عملیات‌ها</option>
-        <?php foreach ($actions as $k => $l): ?><option value="<?= h($k) ?>"<?= $action === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
-      </select>
-      <select class="input" name="subject" data-autosubmit aria-label="بخش">
-        <option value="">همه بخش‌ها</option>
-        <?php foreach ($subjects as $k => $l): ?><option value="<?= h($k) ?>"<?= $subject === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
-      </select>
-      <select class="input" name="user" data-autosubmit aria-label="کاربر">
-        <option value="">همه کاربران</option>
-        <?php foreach ($users as $u): ?><option value="<?= $u['id'] ?>"<?= $user === (int) $u['id'] ? ' selected' : '' ?>><?= e($u['name']) ?> (@<?= e($u['username']) ?>)</option><?php endforeach; ?>
-      </select>
+      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام کاربری، شناسه مورد یا IP…" dir="auto" aria-label="جستجو">
+      <?= admin_input('select', 'action', $action, ['options' => $actions, 'placeholder' => 'همه عملیات‌ها', 'attrs' => 'data-autosubmit aria-label="عملیات"']) ?>
+      <?= admin_input('select', 'subject', $subject, ['options' => $subjects, 'placeholder' => 'همه بخش‌ها', 'attrs' => 'data-autosubmit aria-label="بخش"']) ?>
+      <?= admin_input('select', 'user', $user ? (string) $user : '', ['options' => $userOptions, 'placeholder' => 'همه کاربران', 'attrs' => 'data-autosubmit aria-label="کاربر"']) ?>
       <button class="btn btn-light" type="submit"><?= admin_icon('search', 15) ?> جستجو</button>
       <?php if ($query): ?><a class="btn btn-ghost" href="<?= admin_url('audit') ?>">حذف فیلتر</a><?php endif; ?>
     </form>
   </div>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>زمان</th><th>کاربر</th><th>عملیات</th><th>IP</th><th>جزئیات</th></tr></thead>
+      <tr><th scope="col">زمان</th><th scope="col">کاربر</th><th scope="col">عملیات</th><th scope="col">IP</th><th scope="col">جزئیات</th></tr>
       <tbody>
-      <?php foreach ($rows as $r): $data = json_decode((string) $r['data'], true); ?>
+      <?php foreach ($rows as $r): $data = json_decode((string) $r['data'], true);
+        // what the row is about: sign-in/out concerns the actor himself; a settings save is named by its page
+        $isAuth = in_array((string) $r['action'], ['login', 'logout'], true);
+        $about = '';
+        if (!$isAuth && $r['subject_id']) {
+            $about = $r['subject'] === 'settings' && \App\Admin\SettingsSchema::has((string) $r['subject_id'])
+                ? ' — ' . \App\Admin\SettingsSchema::get((string) $r['subject_id'])['title']
+                : ' <span class="muted small">#' . e((string) $r['subject_id']) . '</span>';
+        }
+      ?>
         <tr>
           <td class="small nowrap"><?= jalali((string) $r['created_at']) ?></td>
           <td><span class="cell-main"><?= e((string) ($r['username'] ?: '—')) ?></span></td>
           <td>
             <?= admin_badge($actions[$r['action']] ?? (string) $r['action'], match ((string) $r['action']) { 'delete' => 'error', 'create' => 'ok', 'update' => 'info', 'login' => 'light', 'logout' => 'light', default => 'warn' }) ?>
-            <?= e($subjects[$r['subject']] ?? (string) $r['subject']) ?><?php if ($r['subject_id']): ?> <span class="muted small">#<?= e((string) $r['subject_id']) ?></span><?php endif; ?>
+            <?= $isAuth ? '' : e($subjects[$r['subject']] ?? (string) $r['subject']) . $about ?>
           </td>
           <td class="small ltr muted"><?= e((string) ($r['ip'] ?: '—')) ?></td>
           <td class="small">
@@ -53,6 +56,7 @@ $query = array_filter(['q' => $q, 'action' => $action, 'subject' => $subject, 'u
       <?php if (!$rows): ?><tr><td colspan="5" class="empty">فعالیتی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?= $total > $perPage ? admin_pager($total, $perPage, $page, admin_url('audit'), $query) : '<div class="pager"><span class="pager-info">' . fa_num($total) . ' مورد</span></div>' ?>
 </div>

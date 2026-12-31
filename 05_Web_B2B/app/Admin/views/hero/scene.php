@@ -16,19 +16,20 @@ foreach ($art as $a) {
 }
 $pieceRow = function (string|int $i, array $p) use ($canEdit, $options, $dataImg): void {
     $g = static fn (string $k): string => $i === '__i__' ? '' : (string) ($p[$k] ?? '');
-    $f = ['readonly' => !$canEdit];
+    // the repeater sits outside the <form id="scene-form"> element: every piece control is bound to it explicitly
+    $f = ['readonly' => !$canEdit, 'form' => 'scene-form'];
     ?>
     <fieldset class="rep-row piece-row" data-rep-row data-piece-row data-rep-index="<?= h((string) $i) ?>">
       <legend>قطعه <span data-rep-num></span> <img class="piece-thumb" data-piece-thumb alt="" hidden></legend>
       <div class="rep-actions">
-        <button type="button" class="btn btn-light btn-xs" data-rep-up><?= admin_icon('arrow-up', 14) ?></button>
-        <button type="button" class="btn btn-light btn-xs" data-rep-down><?= admin_icon('arrow-down', 14) ?></button>
-        <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+        <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف قطعه" aria-label="حذف قطعه"><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid piece-grid">
         <div class="field field-two">
-          <div class="field-label"><label>هنر (تصویر قطعه)</label></div>
-          <span class="sel"><select class="input" name="pieces[<?= h((string) $i) ?>][art_id]" data-k="art_id"<?= $canEdit ? '' : ' disabled' ?> required>
+          <div class="field-label"><span>هنر (تصویر قطعه)</span></div>
+          <span class="sel"><select class="input" name="pieces[<?= h((string) $i) ?>][art_id]" data-k="art_id" aria-label="هنر (تصویر قطعه)" form="scene-form"<?= $canEdit ? '' : ' disabled' ?> required>
             <option value="">— انتخاب کنید —</option>
             <?php foreach ($options as $oid => $ol): $oid = (string) $oid; ?><option value="<?= h($oid) ?>" data-img="<?= h($dataImg[$oid]) ?>"<?= $g('art_id') === $oid ? ' selected' : '' ?>><?= h($ol) ?></option><?php endforeach; ?>
           </select><span class="sel-text" aria-hidden="true"><?= h($g('art_id') !== '' ? ($options[$g('art_id')] ?? '') : '— انتخاب کنید —') ?></span></span>
@@ -102,8 +103,8 @@ $pieceRow = function (string|int $i, array $p) use ($canEdit, $options, $dataImg
         <div class="form">
           <?= admin_field(['name' => 'heritage', 'label' => 'این صحنه پس‌زمینه میراث دارد', 'type' => 'checkbox', 'value' => $row ? (string) $row['heritage'] : '0', 'readonly' => !$canEdit, 'form' => 'scene-form']) ?>
           <?= admin_field(['name' => 'bg', 'label' => 'تصویر پس‌زمینه میراث', 'type' => 'select', 'options' => $bg, 'value' => $row ? (string) $row['bg'] : '', 'readonly' => !$canEdit, 'form' => 'scene-form', 'hint' => 'تصاویر میراث در «متن‌های بخش» قابل تعویض هستند.']) ?>
-          <?= admin_field(['name' => 'scene_image', 'label' => 'تصویر پس‌زمینه اختصاصی صحنه', 'value' => $v('scene_image'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'scene-form', 'attrs' => 'data-media-input', 'placeholder' => '/media/…', 'hint' => 'اختیاری. اگر خالی باشد از «تصویر پیش‌فرض صحنه» دنیا استفاده می‌شود. چند مسیر را با کاما جدا کنید.']) ?>
-          <?php if ($canEdit): ?><div class="field"><div class="field-label"><label>&nbsp;</label></div><?= admin_media_buttons() ?></div><?php endif; ?>
+          <?= admin_field(['name' => 'scene_image', 'id' => 'scene-image', 'label' => 'تصویر پس‌زمینه اختصاصی صحنه', 'value' => $v('scene_image'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'scene-form', 'attrs' => 'data-media-input', 'placeholder' => '/media/…', 'hint' => 'اختیاری. اگر خالی باشد از «تصویر پیش‌فرض صحنه» دنیا استفاده می‌شود. چند مسیر را با کاما جدا کنید.']) ?>
+          <?php if ($canEdit): ?><div class="field"><div class="field-label"><span class="hint">برای فیلد بالا: انتخاب از کتابخانه یا آپلود فایل جدید</span></div><?= admin_media_buttons('#scene-image') ?></div><?php endif; ?>
         </div>
       </div>
     </div>

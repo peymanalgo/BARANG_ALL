@@ -7,16 +7,18 @@ if (!$tags) {
     $tags = [['label_fa' => '', 'label_en' => '']];
 }
 $tagRow = function (string|int $i, array $t) use ($canEdit): void {
+    // rows loaded from the database carry label_fa/…; rows re-filled after a failed save carry label[fa]/…
+    $label = is_array($t['label'] ?? null) ? $t['label'] : $t;
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>برچسب <span data-rep-num></span></legend>
       <div class="rep-actions">
-        <button type="button" class="btn btn-light btn-xs" data-rep-up><?= admin_icon('arrow-up', 14) ?></button>
-        <button type="button" class="btn btn-light btn-xs" data-rep-down><?= admin_icon('arrow-down', 14) ?></button>
-        <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+        <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف برچسب"><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-2">
-        <?= admin_field(['name' => 'tags[' . $i . ']', 'label' => 'برچسب', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($t['label_fa'] ?? ''), 'en' => (string) ($t['label_en'] ?? ''), 'es' => (string) ($t['label_es'] ?? '')], 'readonly' => !$canEdit]) ?>
+        <?= admin_field(['name' => 'tags[' . $i . ']', 'label' => 'برچسب', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($label['fa'] ?? $label['label_fa'] ?? ''), 'en' => (string) ($label['en'] ?? $label['label_en'] ?? ''), 'es' => (string) ($label['es'] ?? $label['label_es'] ?? '')], 'readonly' => !$canEdit, 'maxlength' => 200]) ?>
       </div>
     </fieldset>
     <?php

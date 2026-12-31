@@ -18,15 +18,16 @@ $canEdit = $can('partnership.edit');
   <?= admin_form_open(admin_url('partnership/reorder'), ['id' => 'order-form']) ?>
   <input type="hidden" name="order" data-order-input value="<?= e(implode(',', array_column($rows, 'id'))) ?>">
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th style="width:52px"></th><th>برچسب</th><th>مسیر</th><th>دکمه‌ها</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col" style="width:52px"></th><th scope="col">برچسب</th><th scope="col">مسیر</th><th scope="col">دکمه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody data-sortable>
       <?php foreach ($rows as $r): ?>
         <tr data-id="<?= $r['id'] ?>">
           <td class="nowrap">
             <span class="sortable-handle"><?= admin_icon('menu', 16) ?></span>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا" aria-label="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
           </td>
           <td class="ltr small muted"><?= e($r['label_en'] ?: $r['label_fa']) ?></td>
           <td><span class="cell-main"><?= e($r['title_fa'] ?: $r['title_en']) ?></span><div class="cell-sub ltr"><?= e((string) $r['title_en']) ?></div></td>
@@ -38,6 +39,7 @@ $canEdit = $can('partnership.edit');
       <?php if (!$rows): ?><tr><td colspan="6" class="empty">مسیری تعریف نشده است.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <div class="pager">
     <span class="pager-info"><?= fa_num(count($rows)) ?> مسیر</span>

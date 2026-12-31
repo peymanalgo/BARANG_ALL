@@ -1,6 +1,7 @@
 <?php
 /** @var array $rows @var int $total @var int $page @var int $perPage @var string $q @var string $status @var callable $can */
 $canEdit = $can('page.edit');
+$siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
 ?>
 <div class="page-head">
   <div>
@@ -15,8 +16,8 @@ $canEdit = $can('page.edit');
 <div class="card">
   <div class="card-body">
     <form class="toolbar" method="get" action="<?= admin_url('pages') ?>">
-      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="جستجو در عنوان یا نشانی…">
-      <span class="sel"><select class="input" name="status" data-autosubmit>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="جستجو در عنوان یا نشانی…" aria-label="جستجو در صفحات">
+      <span class="sel"><select class="input" name="status" data-autosubmit aria-label="وضعیت">
         <option value="">همه وضعیت‌ها</option>
         <option value="published"<?= $status === 'published' ? ' selected' : '' ?>>منتشرشده</option>
         <option value="draft"<?= $status === 'draft' ? ' selected' : '' ?>>پیش‌نویس</option>
@@ -25,8 +26,9 @@ $canEdit = $can('page.edit');
     </form>
   </div>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>عنوان</th><th>نشانی</th><th>وضعیت</th><th>آخرین ویرایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col">عنوان</th><th scope="col">نشانی</th><th scope="col">وضعیت</th><th scope="col">آخرین ویرایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
@@ -35,11 +37,11 @@ $canEdit = $can('page.edit');
           <td><?= $r['status'] === 'published' ? admin_badge('منتشرشده', 'ok') : admin_badge('پیش‌نویس', 'warn') ?></td>
           <td class="cell-sub"><?= e(jalali($r['updated_at'])) ?></td>
           <td class="row-actions">
-            <?php if ($r['status'] === 'published'): ?><a class="btn btn-light btn-xs" href="/<?= e($r['slug']) ?>" target="_blank" rel="noopener" title="مشاهده در سایت"><?= admin_icon('external', 13) ?></a><?php else: ?><a class="btn btn-light btn-xs" href="/<?= e($r['slug']) ?>?preview=1" target="_blank" rel="noopener" title="پیش‌نمایش پیش‌نویس"><?= admin_icon('eye', 13) ?></a><?php endif; ?>
+            <?php if ($r['status'] === 'published'): ?><a class="btn btn-light btn-xs" href="<?= h($siteUrl) ?>/<?= e($r['slug']) ?>" target="_blank" rel="noopener" title="مشاهده در سایت"><?= admin_icon('external', 13) ?></a><?php else: ?><a class="btn btn-light btn-xs" href="<?= h($siteUrl) ?>/<?= e($r['slug']) ?>?preview=1" target="_blank" rel="noopener" title="پیش‌نمایش پیش‌نویس"><?= admin_icon('eye', 13) ?></a><?php endif; ?>
             <a class="btn btn-light btn-xs" href="<?= admin_url('pages/' . $r['id']) ?>"><?= admin_icon('edit', 13) ?> <?= $canEdit ? 'ویرایش' : 'مشاهده' ?></a>
             <?php if ($canEdit): ?>
               <form method="post" action="<?= admin_url('pages/' . $r['id'] . '/delete') ?>" style="display:inline" data-confirm="صفحه «<?= e(strip_tags((string) $r['title_fa'])) ?>» حذف شود؟">
-                <?= \App\Core\Csrf::field() ?><button class="btn btn-danger btn-xs" type="submit"><?= admin_icon('trash', 13) ?></button>
+                <?= \App\Core\Csrf::field() ?><button class="btn btn-danger btn-xs" type="submit" title="حذف صفحه" aria-label="حذف صفحه"><?= admin_icon('trash', 13) ?></button>
               </form>
             <?php endif; ?>
           </td>
@@ -48,6 +50,7 @@ $canEdit = $can('page.edit');
       <?php if (!$rows): ?><tr><td colspan="5" class="empty">صفحه‌ای پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?= admin_pager($total, $perPage, $page, admin_url('pages'), array_filter(['q' => $q, 'status' => $status])) ?>
 </div>

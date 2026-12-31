@@ -32,8 +32,9 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
       <div class="card">
         <div class="card-head"><h2>صحنه‌های این دنیا</h2><?php if ($canEdit): ?><a class="btn btn-light btn-sm" href="<?= admin_url('hero/worlds/' . $row['id'] . '/scenes/new') ?>"><?= admin_icon('plus', 14) ?> صحنه جدید</a><?php endif; ?></div>
         <div class="card-body tight">
+          <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>چیدمان</th><th>دسته</th><th>قطعه‌ها</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+            <tr><th scope="col">چیدمان</th><th scope="col">دسته</th><th scope="col">قطعه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
             <tbody>
             <?php foreach (App\Core\Database::fetchAll('SELECT s.*, (SELECT COUNT(*) FROM collage_pieces p WHERE p.scene_id = s.id) AS pieces FROM collage_scenes s WHERE s.world_id = ? ORDER BY s.sort, s.id', [$row['id']]) as $s): ?>
               <tr>
@@ -46,6 +47,7 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
             <?php endforeach; ?>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     <?php endif; ?>

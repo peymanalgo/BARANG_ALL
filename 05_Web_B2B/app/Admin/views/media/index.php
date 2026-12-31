@@ -20,7 +20,7 @@ $query = array_filter(['type' => $type, 'q' => $q]);
       <?= admin_icon('upload', 30) ?>
       <p style="margin:8px 0 4px"><strong>فایل‌ها را اینجا رها کنید</strong> یا برای انتخاب کلیک کنید</p>
       <p class="hint">JPG، PNG، WEBP، SVG، GIF، MP4، WEBM، PDF و ZIP — هر فایل تا <?= fa_num((int) config('upload.max_mb', 120)) ?> مگابایت. چند فایل را می‌توانید هم‌زمان انتخاب کنید.</p>
-      <input type="file" name="files[]" multiple accept="image/*,video/*,.pdf,.zip">
+      <input type="file" name="files[]" multiple accept="<?= h(\App\Core\Upload::accept()) ?>">
     </div>
   </div>
 </div>
@@ -28,11 +28,8 @@ $query = array_filter(['type' => $type, 'q' => $q]);
 <div class="card">
   <div class="card-body">
     <form method="get" action="<?= admin_url('media') ?>" class="media-bar">
-      <select class="input" name="type" data-autosubmit aria-label="نوع فایل">
-        <option value="">همه انواع</option>
-        <?php foreach ($types as $t => $l): ?><option value="<?= h($t) ?>"<?= $type === $t ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
-      </select>
-      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام فایل یا عنوان…" dir="auto">
+      <?= admin_input('select', 'type', $type, ['options' => $types, 'placeholder' => 'همه انواع', 'attrs' => 'data-autosubmit aria-label="نوع فایل"']) ?>
+      <input type="search" class="input" name="q" value="<?= h($q) ?>" placeholder="جستجو در نام فایل یا عنوان…" dir="auto" aria-label="جستجو">
       <button class="btn btn-light" type="submit"><?= admin_icon('search', 15) ?> جستجو</button>
       <?php if ($query): ?><a class="btn btn-ghost" href="<?= admin_url('media') ?>">حذف فیلتر</a><?php endif; ?>
     </form>
@@ -58,7 +55,7 @@ $query = array_filter(['type' => $type, 'q' => $q]);
           </a>
           <div class="cap" title="<?= h((string) $m['path']) ?>"><?= e($name) ?></div>
           <div class="meta">
-            <span class="dim"><?= $m['size'] ? bytes_format((int) $m['size']) : '—' ?><?php if ($m['width']): ?> · <?= fa_num((int) $m['width']) ?>×<?= fa_num((int) $m['height']) ?><?php endif; ?></span>
+            <span class="muted"><?= $m['size'] ? bytes_format((int) $m['size']) : '—' ?><?php if ($m['width']): ?> · <?= fa_num((int) $m['width']) ?>×<?= fa_num((int) $m['height']) ?><?php endif; ?></span>
             <span class="acts">
               <a href="<?= admin_url('media/' . $m['id']) ?>" title="ویرایش" class="btn btn-ghost btn-xs"><?= admin_icon('edit', 13) ?></a>
               <a href="<?= h($url) ?>" target="_blank" rel="noopener" title="بازکردن فایل" class="btn btn-ghost btn-xs"><?= admin_icon('external', 13) ?></a>

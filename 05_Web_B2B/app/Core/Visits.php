@@ -36,18 +36,19 @@ final class Visits
     {
         $d = static fn (string $where, array $args = []): int => (int) Database::value('SELECT COALESCE(SUM(hits), 0) FROM visit_days WHERE ' . $where, $args);
         return [
-            'today' => $d('day = CURDATE()'),
-            'yesterday' => $d('day = CURDATE() - INTERVAL 1 DAY'),
-            'month' => $d('day >= DATE_FORMAT(CURDATE(), "%Y-%m-01")'),
+            // days are stored with the PHP (Tehran) date while the MySQL session runs in UTC: CURDATE() would be yesterday until 03:30
+            'today' => $d('day = ?', [date('Y-m-d')]),
+            'yesterday' => $d('day = ?', [date('Y-m-d', strtotime('-1 day'))]),
+            'month' => $d('day >= ?', [date('Y-m-01')]),
             'total' => $d('1 = 1'),
-            'bots_today' => (int) Database::value('SELECT COALESCE(SUM(bots), 0) FROM visit_days WHERE day = CURDATE()'),
+            'bots_today' => (int) Database::value('SELECT COALESCE(SUM(bots), 0) FROM visit_days WHERE day = ?', [date('Y-m-d')]),
         ];
     }
 
     /** @return array<string, array{day:string, label:string, hits:int, bots:int}> keyed by Y-m-d for the last $days days (today last), zero-filled */
     public static function days(int $days): array
     {
-        $rows = Database::fetchAll('SELECT day, hits, bots FROM visit_days WHERE day >= DATE_SUB(CURDATE(), INTERVAL ? DAY) ORDER BY day', [max(0, $days - 1)]);
+        $rows = Database::fetchAll('SELECT day, hits, bots FROM visit_days WHERE day >= ? ORDER BY day', [date('Y-m-d', strtotime('-' . max(0, $days - 1) . ' day'))]);
         $byDay = [];
         foreach ($rows as $r) {
             $byDay[(string) $r['day']] = ['day' => (string) $r['day'], 'label' => jalali((string) $r['day'] . ' 12:00:00', false), 'hits' => (int) $r['hits'], 'bots' => (int) $r['bots']];
@@ -64,7 +65,7 @@ final class Visits
     public static function topPages(int $days = 7, int $limit = 10): array
     {
         return array_map(static fn (array $r): array => ['path' => (string) $r['path'], 'hits' => (int) $r['hits']],
-            Database::fetchAll('SELECT path, SUM(hits) AS hits FROM visit_pages WHERE day >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY path ORDER BY hits DESC LIMIT ' . max(1, $limit), [max(0, $days - 1)]));
+            Database::fetchAll('SELECT path, SUM(hits) AS hits FROM visit_pages WHERE day >= ? GROUP BY path ORDER BY hits DESC LIMIT ' . max(1, $limit), [date('Y-m-d', strtotime('-' . max(0, $days - 1) . ' day'))]));
     }
 
     public static function reset(): void

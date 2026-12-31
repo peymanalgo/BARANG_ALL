@@ -21,9 +21,9 @@ $btnRow = function (string|int $i, array $b) use ($f, $styles, $serviceOptions):
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>دکمه <span data-rep-num></span></legend>
       <div class="rep-actions">
-        <button type="button" class="btn btn-light btn-xs" data-rep-up><?= admin_icon('arrow-up', 14) ?></button>
-        <button type="button" class="btn btn-light btn-xs" data-rep-down><?= admin_icon('arrow-down', 14) ?></button>
-        <button type="button" class="btn btn-danger btn-xs" data-rep-del><?= admin_icon('trash', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
+        <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
+        <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف دکمه"><?= admin_icon('trash', 14) ?></button>
       </div>
       <div class="grid grid-4">
         <?= admin_field($f + ['name' => 'buttons[' . $i . ']', 'label' => 'متن دکمه', 'bi' => true, 'value' => ['fa' => $gLang('fa'), 'en' => $gLang('en'), 'es' => $gLang('es')], 'two' => true]) ?>

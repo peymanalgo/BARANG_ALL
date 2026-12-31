@@ -56,7 +56,7 @@ final class SettingsController extends Controller
         $old = SettingsSchema::values($group);
         $body = $this->req->body;
         $errors = [];
-        $changed = [];
+        $writes = []; // [name, value] — nothing is stored before every field has passed validation
         foreach ($g['fields'] as $name => $spec) {
             $type = $spec['type'] ?? 'text';
             $label = $spec[0];
@@ -104,6 +104,12 @@ final class SettingsController extends Controller
                 }
             } elseif (!empty($spec['bi'])) {
                 $new = self::langSet($raw, 100000, $type === 'html');
+                // a light editor (textarea) also writes inline markup: sanitised the same way as the single-language fields
+                if ($type === 'textarea' && empty($spec['plain'])) {
+                    foreach (\App\Core\Lang::ALL as $l) {
+                        $new[$l] = Sanitize::html((string) ($new[$l] ?? ''), 'inline');
+                    }
+                }
                 if (!empty($spec['required']) && $new['fa'] === '') {
                     $errors[$name] = '«' . $label . '» الزامی است.';
                     continue;
@@ -132,15 +138,21 @@ final class SettingsController extends Controller
             if ($this->same($prev, $new)) {
                 continue;
             }
-            Database::exec('INSERT INTO settings (grp, name, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$group, (string) $name, (string) json_encode($new, self::JSON)]);
-            $changed[] = (string) $name;
+            $writes[] = [(string) $name, $new];
         }
         if ($errors) {
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $body);
         }
-        if ($changed) {
+        if ($writes) {
+            $changed = [];
+            Database::transaction(static function () use ($writes, $group, &$changed): void {
+                foreach ($writes as [$name, $new]) {
+                    Database::exec('INSERT INTO settings (grp, name, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$group, $name, (string) json_encode($new, self::JSON)]);
+                    $changed[] = $name;
+                }
+            });
             $this->bump();
-            $this->audit('update', 'settings', $group, ['fields' => $changed]);
+            $this->audit('update', 'settings', $group, ['fields' => $changed, 'title' => $g['title']]);
             $this->redirect(admin_url('settings/' . $group), 'تغییرات ذخیره شد و در سایت اعمال گردید.');
         }
         $this->redirect(admin_url('settings/' . $group), 'تغییری برای ذخیره وجود نداشت.');

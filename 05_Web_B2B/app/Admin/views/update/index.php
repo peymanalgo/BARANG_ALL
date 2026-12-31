@@ -32,13 +32,13 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
     <?php else: ?>
     <div class="upd-status is-<?= h($st) ?>" data-update-status>
       <span class="upd-icon"><?= admin_icon($icons[$st] ?? 'info', 34) ?></span>
-      <h2 data-update-message><?= e($status['message']) ?></h2>
+      <h2><?= e($status['message']) ?></h2>
       <?php if ($st === 'uptodate'): ?>
       <p class="muted">آخرین بررسی: <?= e(jalali(date('Y-m-d H:i', (int) $status['checked']))) ?><?php if (!empty($status['remote'])): ?> — نسخه‌ی نصب‌شده با <?= e(Updater::BRANCH) ?> یکی است (<?= e($status['remote']['short']) ?>)<?php endif; ?>.
         <?php if (!empty($status['cached']) && (int) ($status['age'] ?? 0) >= 60): ?><br><span style="color:var(--warn)">این نتیجه از بررسیِ <?= fa_num((int) ceil($status['age'] / 60)) ?> دقیقه پیش است؛ اگر همین الان چیزی به GitHub پوش شده، بالای صفحه «بررسی دوباره» را بزنید.</span><?php endif; ?>
       </p>
       <?php elseif ($st === 'available'): ?>
-      <p class="muted" data-update-counts="<?= h($status['changed'] + $status['missing']) ?>">
+      <p class="muted">
         <?= fa_num($status['changed']) ?> فایل تغییر کرده، <?= fa_num($status['missing']) ?> فایل جدید<?= $status['removed'] ? '، ' . fa_num($status['removed']) . ' فایل حذف‌شده' : '' ?> — <?= e(bytes_format($status['bytes'])) ?> دانلود.
         <?php if (!empty($status['remote'])): ?><br>آخرین تغییر در GitHub: <?= e(jalali($status['remote']['date'], false)) ?> — «<?= e($status['remote']['short']) ?>»<?php endif; ?>
       </p>
@@ -74,14 +74,16 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
         <?php if ($updatesError !== ''): ?><div class="alert alert-error"><?= admin_icon('alert') ?><div><?= e($updatesError) ?></div></div>
         <?php elseif (!$updates): ?><p class="muted">هنوز فایل SQL وجود ندارد.</p>
         <?php else: ?>
+        <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>فایل</th><th>وضعیت</th><th>زمان اجرا</th></tr></thead>
+          <tr><th scope="col">فایل</th><th scope="col">وضعیت</th><th scope="col">زمان اجرا</th></tr>
           <tbody>
             <?php foreach ($updates as $u): $label = $statusLabels[$u['status']] ?? ['نامشخص', 'badge-light']; ?>
             <tr><td class="cell-ltr"><?= e($u['file']) ?></td><td><span class="badge <?= e($label[1]) ?>"><?= e($label[0]) ?></span></td><td class="nowrap"><?= $u['applied_at'] !== '' ? e(jalali($u['applied_at'])) : '—' ?></td></tr>
             <?php endforeach; ?>
           </tbody>
         </table>
+        </div>
         <p class="hint">هر فایل فقط یک‌بار اجرا می‌شود؛ فایل‌های «در انتظار اجرا» با بروزرسانی بعدی (یا در اولین بازدید بعد از آپلود دستی) اجرا می‌شوند.</p>
         <?php endif; ?>
       </div>
@@ -92,7 +94,7 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
         <?php if (!$backups): ?><p class="muted">هنوز از این صفحه بروزرسانی انجام نشده است.</p><?php else: ?>
         <?php foreach ($backups as $b): ?>
         <div class="upd-backup">
-          <div><b><?= e(jalali($b['date'])) ?></b><span class="muted"> — <?= fa_num($b['files']) ?> فایل — نسخه‌ی <?= e($b['sha']) ?></span></div>
+          <div><b><?= e(jalali($b['date'])) ?></b><span class="muted"> — <?= fa_num($b['files']) ?> فایل — نسخه‌ی <span class="mono"><?= e($b['sha']) ?></span></span></div>
           <?php if ($canRun): ?><button type="button" class="btn btn-light btn-sm" data-update-rollback="<?= h($b['dir']) ?>" data-confirm="فایل‌ها به وضعیت قبل از این بروزرسانی برگردند؟ تغییرات پایگاه داده برگشت داده نمی‌شود.">بازگشت به این نسخه</button><?php endif; ?>
         </div>
         <?php endforeach; ?>

@@ -974,3 +974,5 @@ html[dir] #glossary .kb-top .kb-lead{width:100%;max-width:1050px;min-width:0;tex
 #glossary .kb-top #kb-title{max-width:none;text-align:center;margin-inline:auto;text-wrap:balance}
 #glossary .kb-top .kb-intro{max-width:78ch;text-align:center;margin:14px auto 0;text-wrap:pretty}
 @media(max-width:600px){#glossary .kb-top .kb-lead{width:100%}#glossary .kb-top .kb-intro{max-width:100%}}
+/* Screen-reader-only text: the hidden picture description of a story plate. */
+.s14-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}

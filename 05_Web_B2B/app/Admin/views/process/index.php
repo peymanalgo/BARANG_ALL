@@ -17,15 +17,16 @@ $canEdit = $can('process.edit');
   <?= admin_form_open(admin_url('process/reorder'), ['id' => 'order-form']) ?>
   <input type="hidden" name="order" data-order-input value="<?= e(implode(',', array_column($rows, 'id'))) ?>">
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th style="width:52px"></th><th>تصویر</th><th>مرحله</th><th>کد / هسته</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر</th><th scope="col">مرحله</th><th scope="col">کد / هسته</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody data-sortable>
       <?php foreach ($rows as $i => $r): ?>
         <tr data-id="<?= $r['id'] ?>">
           <td class="nowrap">
             <span class="sortable-handle"><?= admin_icon('menu', 16) ?></span>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا" aria-label="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
           </td>
           <td><?= admin_thumb((string) $r['image']) ?></td>
           <td><span class="cell-main"><?= fa_num($i + 1) ?>. <?= e($r['name_fa']) ?></span><div class="cell-sub ltr"><?= e((string) $r['name_en']) ?></div></td>
@@ -39,6 +40,7 @@ $canEdit = $can('process.edit');
       <?php if (!$rows): ?><tr><td colspan="6" class="empty">مرحله‌ای تعریف نشده است.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <div class="pager">
     <span class="pager-info">کد مرحله در برچسب بالای هر مرحله (مثل 01 / ERP) و «هسته» در شمارنده پیمایش استفاده می‌شود.</span>

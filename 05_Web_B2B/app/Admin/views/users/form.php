@@ -29,12 +29,12 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
       <div class="card-body">
         <?= admin_form_open($isNew ? admin_url('users') : admin_url('users/' . $row['id']), ['id' => 'user-form', 'autocomplete' => 'off']) ?>
         <div class="form">
-          <?= admin_field(['name' => 'name', 'label' => 'نام و نام خانوادگی', 'value' => $v('name'), 'required' => true, 'readonly' => !$editable, 'autocomplete' => 'off']) ?>
-          <?= admin_field(['name' => 'username', 'label' => 'نام کاربری', 'value' => $v('username'), 'dir' => 'ltr', 'required' => true, 'readonly' => !$editable, 'half' => true, 'hint' => 'حروف کوچک انگلیسی، عدد، نقطه، خط تیره و زیرخط.']) ?>
-          <?= admin_field(['name' => 'email', 'label' => 'ایمیل', 'type' => 'email', 'value' => $v('email'), 'dir' => 'ltr', 'readonly' => !$editable, 'half' => true, 'hint' => 'اختیاری؛ برای بازیابی رمز و اعلان‌ها.']) ?>
-          <?= admin_field(['name' => 'role_id', 'label' => 'نقش', 'type' => 'select', 'options' => $roleOptions, 'value' => $row ? (string) $row['role_id'] : '', 'readonly' => !$editable, 'required' => true, 'half' => true, 'placeholder' => '— انتخاب کنید —', 'hint' => 'نقش تعیین می‌کند این کاربر به کدام بخش‌ها دسترسی دارد.']) ?>
-          <?= admin_field(['name' => 'status', 'label' => 'وضعیت', 'type' => 'select', 'options' => $statuses, 'value' => $row ? (string) $row['status'] : 'active', 'readonly' => !$editable || ($row && (int) $row['id'] === (int) $user['id']), 'half' => true]) ?>
-          <?= admin_field(['name' => 'password', 'label' => $isNew ? 'رمز عبور' : 'رمز عبور جدید', 'type' => 'password', 'value' => '', 'dir' => 'ltr', 'readonly' => !$editable, 'required' => $isNew, 'autocomplete' => 'new-password', 'hint' => $isNew ? 'حداقل ۸ نویسه.' : 'برای تغییر رمز، رمز جدید را وارد کنید؛ برای حفظ رمز فعلی خالی بگذارید.']) ?>
+          <?= admin_field(['name' => 'name', 'label' => 'نام و نام خانوادگی', 'value' => $v('name'), 'required' => true, 'maxlength' => 120, 'readonly' => !$editable, 'autocomplete' => 'off']) ?>
+          <?= admin_field(['name' => 'username', 'label' => 'نام کاربری', 'value' => $v('username'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 60, 'autocomplete' => 'off', 'readonly' => !$editable, 'half' => true, 'hint' => 'حروف کوچک انگلیسی، عدد، نقطه، خط تیره و زیرخط.']) ?>
+          <?= admin_field(['name' => 'email', 'label' => 'ایمیل', 'type' => 'email', 'value' => $v('email'), 'dir' => 'ltr', 'maxlength' => 190, 'readonly' => !$editable, 'half' => true, 'hint' => 'اختیاری؛ برای بازیابی رمز و اعلان‌ها.']) ?>
+          <?= admin_field(['name' => 'role_id', 'label' => 'نقش', 'type' => 'select', 'options' => $roleOptions, 'value' => $v('role_id'), 'readonly' => !$editable, 'required' => true, 'half' => true, 'placeholder' => '— انتخاب کنید —', 'hint' => 'نقش تعیین می‌کند این کاربر به کدام بخش‌ها دسترسی دارد.']) ?>
+          <?= admin_field(['name' => 'status', 'label' => 'وضعیت', 'type' => 'select', 'options' => $statuses, 'value' => $v('status', 'active'), 'readonly' => !$editable || ($row && (int) $row['id'] === (int) $user['id']), 'half' => true]) ?>
+          <?= admin_field(['name' => 'password', 'label' => $isNew ? 'رمز عبور' : 'رمز عبور جدید', 'type' => 'password', 'value' => '', 'dir' => 'ltr', 'maxlength' => 100, 'readonly' => !$editable, 'required' => $isNew, 'autocomplete' => 'new-password', 'hint' => $isNew ? 'حداقل ۸ نویسه.' : 'برای تغییر رمز، رمز جدید را وارد کنید؛ برای حفظ رمز فعلی خالی بگذارید.']) ?>
           <?= admin_field(['name' => 'avatar', 'label' => 'تصویر پروفایل', 'type' => 'image', 'value' => $v('avatar'), 'readonly' => !$editable]) ?>
           <?php if ($editable): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>
         </div>
@@ -58,14 +58,17 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
       <div class="card">
         <div class="card-head"><h2>آخرین فعالیت‌ها</h2></div>
         <div class="card-body tight">
+          <div class="table-wrap">
           <table class="table">
+            <tr><th scope="col">عملیات</th><th scope="col">زمان</th></tr>
             <tbody>
             <?php foreach ($activity as $a): ?>
-              <tr><td class="small"><?= e(\App\Admin\AuditController::ACTIONS[$a['action']] ?? (string) $a['action']) ?> <?= e(\App\Admin\AuditController::subjects()[$a['subject']] ?? (string) $a['subject']) ?><?php if ($a['subject_id']): ?> <span class="muted">#<?= e((string) $a['subject_id']) ?></span><?php endif; ?></td><td class="small muted nowrap"><?= jalali((string) $a['created_at']) ?></td></tr>
+              <tr><td class="small"><?= e(\App\Admin\AuditController::ACTIONS[$a['action']] ?? (string) $a['action']) ?><?php if (!in_array($a['action'], ['login', 'logout'], true)): ?> <?= e(\App\Admin\AuditController::subjects()[$a['subject']] ?? (string) $a['subject']) ?><?php if ($a['subject_id']): ?> <span class="muted">#<?= e((string) $a['subject_id']) ?></span><?php endif; ?><?php endif; ?></td><td class="small muted nowrap"><?= jalali((string) $a['created_at']) ?></td></tr>
             <?php endforeach; ?>
-            <?php if (!$activity): ?><tr><td class="empty">فعالیتی ثبت نشده است.</td></tr><?php endif; ?>
+            <?php if (!$activity): ?><tr><td colspan="2" class="empty">فعالیتی ثبت نشده است.</td></tr><?php endif; ?>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
       <div class="card">
@@ -74,7 +77,7 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
           <?php if ($targetIsSuper): ?><p>مدیر کل سامانه به همه بخش‌ها دسترسی کامل دارد.</p><?php else:
             $perms = \App\Core\Database::fetchAll('SELECT p.`key`, p.label, p.grp FROM permissions p JOIN role_permissions rp ON rp.permission_id = p.id WHERE rp.role_id = ? ORDER BY p.sort, p.id', [$row['role_id']]);
             $last = null;
-            foreach ($perms as $p) { if ($p['grp'] !== $last) { $last = $p['grp']; echo '<div class="field-label" style="margin-top:10px"><label>' . h($last) . '</label></div>'; } echo '<span class="badge badge-light" style="margin:0 0 6px 6px">' . h($p['label']) . '</span>'; }
+            foreach ($perms as $p) { if ($p['grp'] !== $last) { $last = $p['grp']; echo '<div class="field-label" style="margin-top:10px"><span>' . h($last) . '</span></div>'; } echo '<span class="badge badge-light" style="margin:0 0 6px 6px">' . h($p['label']) . '</span>'; }
             if (!$perms) { echo '<p class="muted">بدون دسترسی.</p>'; }
           endif; ?>
           <?php if ($can('role.view') && !$targetIsSuper): ?><p class="hint mt">برای تغییر، <a href="<?= admin_url('roles/' . $row['role_id']) ?>">نقش «<?= e((string) $row['role_name']) ?>»</a> را ویرایش کنید.</p><?php endif; ?>

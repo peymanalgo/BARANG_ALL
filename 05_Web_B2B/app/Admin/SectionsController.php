@@ -42,7 +42,7 @@ final class SectionsController extends Controller
                     'chapter_en' => mb_substr(trim((string) ($in['chapter_en'] ?? '')), 0, 120),
                     'chapter_es' => mb_substr(trim((string) ($in['chapter_es'] ?? '')), 0, 120),
                     'accent' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) ($in['accent'] ?? '')) ? (string) $in['accent'] : null,
-                    'anchor' => mb_substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($in['anchor'] ?? '')), 0, 60),
+                    // the anchor is fixed (shown read-only; menus and buttons of the site link to it) and is never written here
                     'enabled' => !empty($in['enabled']) ? 1 : 0,
                     'sort' => isset($pos[$id]) ? $pos[$id] + 1 : 999,
                 ];

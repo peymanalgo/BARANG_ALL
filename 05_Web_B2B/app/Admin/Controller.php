@@ -72,9 +72,12 @@ abstract class Controller
         if ($input !== null) {
             \App\Core\Session::flashInput($input);
         }
-        $ref = (string) ($_SERVER['HTTP_REFERER'] ?? '');
-        $path = $ref !== '' ? (string) parse_url($ref, PHP_URL_PATH) : '';
-        redirect($path !== '' && preg_match('#^/admin#i', $path) ? $path : admin_url());
+        $ref = $_SERVER['HTTP_REFERER'] ?? '';
+        $parts = is_string($ref) && $ref !== '' ? parse_url($ref) : [];
+        $path = (string) ($parts['path'] ?? '');
+        // the referer's query string is kept, so a failed inline edit lands back on the same filtered page of the list
+        $url = $path . (isset($parts['query']) ? '?' . $parts['query'] : '');
+        redirect($path !== '' && preg_match('#^/admin#i', $path) ? $url : admin_url());
     }
 
     protected function can(string $permission): bool

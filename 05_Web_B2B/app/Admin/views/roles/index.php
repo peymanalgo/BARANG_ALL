@@ -15,8 +15,9 @@ $canEdit = $can('role.edit') && !empty($user['is_super']);
 <?= admin_alerts() ?>
 <div class="card">
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>نقش</th><th>شناسه</th><th>توضیح</th><th>مجوزها</th><th>کاربران</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col">نقش</th><th scope="col">شناسه</th><th scope="col">توضیح</th><th scope="col">مجوزها</th><th scope="col">کاربران</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
@@ -30,5 +31,6 @@ $canEdit = $can('role.edit') && !empty($user['is_super']);
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>

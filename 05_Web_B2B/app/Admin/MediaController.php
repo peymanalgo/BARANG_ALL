@@ -85,10 +85,11 @@ final class MediaController extends Controller
         $page = max(1, $this->int('page', 1));
         $per = 24;
         $total = (int) Database::value('SELECT COUNT(*) FROM media WHERE ' . $where, $params);
-        $rows = Database::fetchAll('SELECT id, path, mime FROM media WHERE ' . $where . ' ORDER BY id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
+        $rows = Database::fetchAll('SELECT id, path, mime, title, alt_fa, alt_en, alt_es FROM media WHERE ' . $where . ' ORDER BY id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
         $items = [];
         foreach ($rows as $r) {
-            $items[] = ['id' => (int) $r['id'], 'path' => (string) $r['path'], 'url' => media_url((string) $r['path']), 'kind' => self::kind((string) $r['mime'])];
+            // alt/title: offered as the default alternative text when the editor inserts this file
+            $items[] = ['id' => (int) $r['id'], 'path' => (string) $r['path'], 'url' => media_url((string) $r['path']), 'kind' => self::kind((string) $r['mime']), 'alt' => (string) ($r['alt_fa'] ?? ''), 'title' => (string) ($r['title'] ?? '')];
         }
         Request::json(['ok' => true, 'items' => $items, 'page' => $page, 'pages' => max(1, (int) ceil($total / $per)), 'total' => $total]);
     }
@@ -144,6 +145,8 @@ final class MediaController extends Controller
             'صحنه‌های داستان' => ['SELECT COUNT(*) FROM story_scenes WHERE plate_image = ?', [$path]],
             'خدمات' => ['SELECT COUNT(*) FROM services WHERE image = ?', [$path]],
             'کلاژ هیرو' => ['SELECT (SELECT COUNT(*) FROM collage_art WHERE file = ?) + (SELECT COUNT(*) FROM collage_worlds WHERE thumb = ? OR scene_image = ?) + (SELECT COUNT(*) FROM collage_scenes WHERE scene_image = ?)', [$path, $path, $path, $path]],
+            'پیوست پیام‌های دریافتی' => ['SELECT COUNT(*) FROM form_submissions WHERE data LIKE ?', ['%' . $path . '%']],
+            'تصویر کاربران کنترل پنل' => ['SELECT COUNT(*) FROM users WHERE avatar = ?', [$path]],
         ] as $label => [$sql, $params]) {
             if (($count = (int) Database::value($sql, $params)) > 0) {
                 $uses[] = $label . ' (' . fa_num($count) . ')';

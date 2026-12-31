@@ -61,18 +61,22 @@ final class ProcessController extends Controller
             'name_fa' => $d['name_fa'], 'name_en' => $d['name_en'] ?: null, 'code' => $d['code'] ?: null, 'core' => $d['core'] ?: null,
             'desc_fa' => $d['desc_fa'] ?: null, 'desc_en' => $d['desc_en'] ?: null, 'desc_es' => $d['desc_es'] ?: null, 'name_es' => $d['name_es'] ?: null, 'enabled' => $this->bool('enabled'),
         ];
-        if (($data['core'] ?? '') === '') {
-            $data['core'] = $this->slugify($d['name_en'] ?: $d['name_fa']);
+        // the «core» identifies the step for the site scripts: unique, and never the same generic slug for every Persian-named step
+        $core = (string) ($data['core'] ?? '');
+        if ($core === '') {
+            $core = $this->slugify($d['name_en'] ?: $d['name_fa']);
+            if ($core === 'step') {
+                $core = 'step-' . ((int) Database::value('SELECT COALESCE(MAX(id), 0) FROM process_steps') + 1);
+            }
         }
-        $img = $this->upload('image_file', 'image');
-        if ($img !== '') {
-            $data['image'] = $img;
-        } elseif ($id === null) {
-            $data['image'] = null;
-        } else {
-            $cur = trim((string) $this->req->input('image', ''));
-            $data['image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
+        if (Database::value('SELECT id FROM process_steps WHERE core = ? AND id <> ?', [$core, (int) ($id ?? 0)])) {
+            $errors['core'] = 'این «هسته مرحله» قبلاً برای مرحله دیگری استفاده شده است؛ هر مرحله باید هسته یکتا داشته باشد.';
+            $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
+        $data['core'] = $core;
+        // the picture is uploaded through the media library (admin.js) and posted as a path
+        $cur = trim((string) $this->req->input('image', ''));
+        $data['image'] = $cur === '' ? null : mb_substr($cur, 0, 500);
         if ($id) {
             Database::update('process_steps', $data, 'id = ?', [$id]);
             $this->audit('update', 'process_step', (string) $id, ['name' => $data['name_fa']]);

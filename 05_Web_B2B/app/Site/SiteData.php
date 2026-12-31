@@ -135,6 +135,32 @@ final class SiteData
         return (string) $html;
     }
 
+    /** Trilingual rich-text setting (edited with the panel's light editor): registers its text nodes for the language switch and returns the Persian markup. */
+    public function txh(string $group, string $name): string
+    {
+        $t = $this->s($group, $name);
+        $t = is_array($t) ? $t : ['fa' => (string) $t, 'en' => (string) $t];
+        return $this->html(trim((string) ($t['fa'] ?? '')), (string) ($t['en'] ?? $t['fa'] ?? ''), $t['es'] ?? null);
+    }
+
+    /**
+     * The three languages of a setting, for the site scripts that write it at run time.
+     * An empty setting means "use the built-in texts"; a missing language falls back en → fa.
+     * @param array{0:string,1:string,2:string} $default [fa, en, es]
+     * @return array{fa:string, en:string, es:string}
+     */
+    public function text3(string $group, string $name, array $default): array
+    {
+        $v = $this->s($group, $name);
+        $fa = trim((string) (is_array($v) ? ($v['fa'] ?? '') : ($v ?? '')));
+        if ($fa === '') {
+            return ['fa' => $default[0], 'en' => $default[1], 'es' => $default[2]];
+        }
+        $en = trim((string) (is_array($v) ? Lang::pick($v, 'en') : '')) ?: $fa;
+        $es = trim((string) (is_array($v) ? Lang::pick($v, 'es') : '')) ?: $en;
+        return ['fa' => $fa, 'en' => $en, 'es' => $es];
+    }
+
     public function url(string $value): string
     {
         $value = trim($value);
@@ -383,6 +409,28 @@ final class SiteData
             'formErrorEs' => $this->pickLang('site', 'form_error', 'es'),
             'pairs' => array_merge($this->pairs, $tr['static']),
             'overrides' => $tr['overrides'],
+            // texts the scripts write at run time (film player, chapter rail, services dialog, collage view switch); editable in the panel
+            'texts' => [
+                'film' => [
+                    'preparing' => $this->text3('film', 'status_preparing', ['در حال آماده‌سازی فیلم…', 'Preparing the film…', 'Preparando la película…']),
+                    'ready' => $this->text3('film', 'status_ready', ['فیلم رسمی برنگ آماده پخش است.', 'The official BARANG film is ready to play.', 'La película oficial de BARANG está lista para reproducirse.']),
+                    'fill' => $this->text3('film', 'fit_fill_label', ['پر کردن صفحه', 'Fill the screen', 'Llenar la pantalla']),
+                    'fillTitle' => $this->text3('film', 'fit_fill_title', ['پر کردن قاب (ممکن است تصویر برش بخورد)', 'Fill the frame (the picture may be cropped)', 'Llenar el marco (la imagen puede recortarse)']),
+                    'orig' => $this->text3('film', 'fit_label', ['اندازه اصلی', 'Original size', 'Tamaño original']),
+                    'origTitle' => $this->text3('film', 'fit_title', ['نمایش بدون برش', 'Show without cropping', 'Mostrar sin recortes']),
+                ],
+                'chapters' => [
+                    'motionOn' => $this->text3('chapters', 'motion_on', ['حرکت: روشن', 'Motion: on', 'Movimiento: activado']),
+                    'motionOff' => $this->text3('chapters', 'motion_off', ['حرکت: خاموش', 'Motion: off', 'Movimiento: desactivado']),
+                    'dialogCode' => $this->text3('chapters', 'dialog_code', ['BARANG / EXHIBITION INDEX', 'BARANG / EXHIBITION INDEX', 'BARANG / ÍNDICE DE EXPOSICIÓN']),
+                    'dialogTitle' => $this->text3('chapters', 'dialog_title', ['فصل‌های برنگ', 'BARANG chapters', 'Capítulos de BARANG']),
+                    'dialogClose' => $this->text3('chapters', 'dialog_close_aria', ['بستن', 'Close', 'Cerrar']),
+                ],
+                'copied' => $this->text3('services', 'dialog_copied', ['متن کپی شد.', 'Text copied.', 'Texto copiado.']),
+                'showText' => $this->text3('hero', 'show_text_label', ['نمایش متن / Show text', 'نمایش متن / Show text', 'Solo collage']),
+                'artOnly' => $this->text3('hero', 'art_only_label', ['فقط کلاژ / Art only', 'فقط کلاژ / Art only', 'Solo collage']),
+                'kbDefaultTopic' => trim((string) ($this->s('knowledge', 'default_topic', '') ?? '')),
+            ],
         ];
     }
 

@@ -123,11 +123,11 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
     <div class="actions">
       <a class="btn btn-light btn-sm" href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external', 15) ?> <span class="hide-sm">مشاهده سایت</span></a>
       <div class="usermenu">
-        <button type="button" aria-haspopup="true"><span class="avatar"><?= $user && !empty($user['avatar']) ? '<img src="' . h(media_url($user['avatar'])) . '" alt="">' : e($initial) ?></span><span class="hide-sm"><?= e($user['name'] ?? '') ?><small class="muted" style="display:block;font-size:11px"><?= e($user['role_name'] ?? '') ?></small></span> <?= admin_icon('chevron-down', 14) ?></button>
-        <div class="dropdown">
+        <button type="button" aria-haspopup="true" aria-expanded="false" aria-controls="usermenu-dropdown"><span class="avatar"><?= $user && !empty($user['avatar']) ? '<img src="' . h(media_url($user['avatar'])) . '" alt="">' : e($initial) ?></span><span class="hide-sm"><?= e($user['name'] ?? '') ?><small class="muted" style="display:block;font-size:11px"><?= e($user['role_name'] ?? '') ?></small></span> <?= admin_icon('chevron-down', 14) ?></button>
+        <div class="dropdown" id="usermenu-dropdown">
           <a href="<?= admin_url('profile') ?>"><?= admin_icon('user', 15) ?> پروفایل من</a>
           <hr>
-          <a class="danger" href="<?= admin_url('logout') ?>">خروج از حساب <?= admin_icon('logout', 15) ?></a>
+          <form method="post" action="<?= admin_url('logout') ?>"><?= \App\Core\Csrf::field() ?><button type="submit" class="danger">خروج از حساب <?= admin_icon('logout', 15) ?></button></form>
         </div>
       </div>
     </div>
@@ -144,8 +144,8 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
     <div class="modal-head">
       <h3 id="media-picker-title" data-picker-title>انتخاب تصویر</h3>
       <div class="media-bar" style="margin:0">
-        <input class="input" type="search" placeholder="جستجو در نام فایل…" data-picker-q>
-        <?php if ($can('media.edit')): ?><label class="btn btn-light btn-sm" style="margin:0"><?= admin_icon('upload', 15) ?> آپلود فایل جدید<input type="file" multiple accept="image/*,video/*,.pdf,.zip" data-picker-upload hidden></label><?php endif; ?>
+        <input class="input" type="search" placeholder="جستجو در نام فایل…" aria-label="جستجو در رسانه‌ها" data-picker-q>
+        <?php if ($can('media.edit')): ?><label class="btn btn-light btn-sm" style="margin:0"><?= admin_icon('upload', 15) ?> آپلود فایل جدید<input type="file" multiple accept="<?= h(\App\Core\Upload::accept()) ?>" data-picker-upload class="file-hidden"></label><?php endif; ?>
         <button type="button" class="btn btn-ghost btn-sm" data-picker-close aria-label="بستن"><?= admin_icon('x') ?></button>
       </div>
     </div>

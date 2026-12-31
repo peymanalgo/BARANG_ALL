@@ -29,7 +29,7 @@ final class DashboardController extends Controller
             ['key' => 'terms', 'label' => 'اصطلاح دانشنامه', 'value' => $c("SELECT COUNT(*) FROM kb_terms WHERE enabled = 1"), 'icon' => 'book', 'class' => 'green', 'url' => admin_url('knowledge'), 'perm' => 'knowledge.view'],
             ['key' => 'media', 'label' => 'فایل‌های رسانه', 'value' => $c("SELECT COUNT(*) FROM media"), 'icon' => 'folder', 'class' => '', 'url' => admin_url('media'), 'perm' => 'media.view'],
             ['key' => 'users', 'label' => 'کاربران کنترل پنل', 'value' => $c("SELECT COUNT(*) FROM users WHERE status = 'active'"), 'icon' => 'users', 'class' => 'gold', 'url' => admin_url('users'), 'perm' => 'user.view'],
-            ['key' => 'visits', 'label' => 'بازدید امروز', 'value' => $c('SELECT COALESCE(SUM(hits), 0) FROM visit_days WHERE day = CURDATE()'), 'icon' => 'chart', 'class' => 'green', 'url' => admin_url('visits'), 'perm' => 'stats.view'],
+            ['key' => 'visits', 'label' => 'بازدید امروز', 'value' => (int) Database::value('SELECT COALESCE(SUM(hits), 0) FROM visit_days WHERE day = ?', [date('Y-m-d')]), 'icon' => 'chart', 'class' => 'green', 'url' => admin_url('visits'), 'perm' => 'stats.view'],
         ];
         $visits = null;
         if (Auth::can('stats.view')) {
@@ -43,7 +43,8 @@ final class DashboardController extends Controller
         }
         $data = [
             'stats' => array_values(array_filter($stats, static fn ($s) => Auth::can($s['perm']))),
-            'recentSubs' => Auth::can('submission.view') ? Database::fetchAll('SELECT id, form_key, lang, status, created_at, LEFT(data, 400) AS data FROM form_submissions ORDER BY id DESC LIMIT 6') : [],
+            // the whole payload: a cut JSON would not decode and the summary would be empty for long messages
+            'recentSubs' => Auth::can('submission.view') ? Database::fetchAll('SELECT s.id, s.form_key, s.lang, s.status, s.created_at, s.data, f.title_fa AS form_title FROM form_submissions s LEFT JOIN forms f ON f.id = s.form_id ORDER BY s.id DESC LIMIT 6') : [],
             'recentAudit' => Auth::can('audit.view') ? Database::fetchAll('SELECT a.*, u.avatar FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 10') : [],
             'version' => \App\Core\Content::version(),
             'php' => PHP_VERSION,

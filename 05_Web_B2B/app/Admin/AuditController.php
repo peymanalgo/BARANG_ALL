@@ -31,7 +31,7 @@ final class AuditController extends Controller
     public static function subjects(): array
     {
         return [
-            'user' => 'کاربر', 'role' => 'نقش', 'setting' => 'تنظیمات', 'section' => 'فصل', 'menu' => 'منو', 'menu_item' => 'آیتم منو', 'page' => 'صفحه', 'process_step' => 'مرحله تولید', 'service' => 'خدمت',
+            'user' => 'کاربر', 'role' => 'نقش', 'setting' => 'تنظیمات', 'settings' => 'تنظیمات سایت', 'section' => 'فصل', 'menu' => 'منو', 'menu_item' => 'آیتم منو', 'page' => 'صفحه', 'process_step' => 'مرحله تولید', 'service' => 'خدمت',
             'story_scene' => 'صحنه داستان', 'collage_world' => 'دنیای کلاژ', 'collage_scene' => 'صحنه کلاژ', 'collage_art' => 'هنر کلاژ', 'route' => 'مسیر همکاری', 'kb_topic' => 'موضوع دانشنامه',
             'kb_term' => 'اصطلاح', 'form' => 'فرم', 'submission' => 'پیام دریافتی', 'media' => 'رسانه', 'translation' => 'ترجمه', 'content' => 'محتوا', 'cache' => 'کش',
             'system' => 'سامانه', 'redirect' => 'ریدایرکت', 'stats' => 'آمار بازدید',

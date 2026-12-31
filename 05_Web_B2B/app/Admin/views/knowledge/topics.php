@@ -18,17 +18,18 @@ $canEdit = $can('knowledge.edit');
   <?= admin_form_open(admin_url('knowledge/reorder'), ['id' => 'order-form']) ?>
   <input type="hidden" name="order" data-order-input value="<?= e(implode(',', array_column($rows, 'id'))) ?>">
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th style="width:52px"></th><th>موضوع</th><th>شناسه</th><th>اصطلاحات</th><th>مطالعه مرتبط</th><th>منابع</th><th>نمایش</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col" style="width:52px"></th><th scope="col">موضوع</th><th scope="col">شناسه</th><th scope="col">اصطلاحات</th><th scope="col">مطالعه مرتبط</th><th scope="col">منابع</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody data-sortable>
       <?php foreach ($rows as $r): ?>
         <tr data-id="<?= e($r['id']) ?>">
           <td class="nowrap">
             <span class="sortable-handle"><?= admin_icon('menu', 16) ?></span>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
-            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="up" title="بالا" aria-label="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 14) ?></button>
+            <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
           </td>
-          <td><span class="cell-main"><?= $r['title_fa'] ?></span><div class="cell-sub ltr"><?= $r['title_en'] ?></div></td>
+          <td><span class="cell-main"><?= \App\Core\Sanitize::html((string) $r['title_fa'], 'inline') ?></span><div class="cell-sub ltr"><?= \App\Core\Sanitize::html((string) $r['title_en'], 'inline') ?></div></td>
           <td class="small ltr muted"><?= e($r['id']) ?></td>
           <td><?= fa_num((int) $r['terms']) ?><?php if ((int) $r['terms'] !== (int) $r['terms_on']): ?><span class="muted"> (<?= fa_num((int) $r['terms_on']) ?> فعال)</span><?php endif; ?></td>
           <td><?= fa_num((int) ($r['reading'] ?? 0)) ?></td>
@@ -43,6 +44,7 @@ $canEdit = $can('knowledge.edit');
       <?php if (!$rows): ?><tr><td colspan="8" class="empty">موضوعی تعریف نشده است.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <div class="pager">
     <span class="pager-info"><?= fa_num(count($rows)) ?> موضوع</span>

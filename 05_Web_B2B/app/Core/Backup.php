@@ -14,7 +14,7 @@ final class Backup
     public static function download(?string $filename = null): never
     {
         $filename ??= 'b2b-' . date('Ymd-Hi') . '.sql';
-        $gzip = function_exists('gzencode');
+        $gzip = function_exists('deflate_init');
         if ($gzip) {
             $filename .= '.gz';
         }
@@ -22,23 +22,44 @@ final class Backup
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
-        $sql = self::export();
-        echo $gzip ? gzencode($sql, 6) : $sql;
+        @set_time_limit(0);
+        while (ob_get_level() > 0) { // the dump goes straight to the browser, in chunks: a big database never has to fit in memory
+            ob_end_flush();
+        }
+        if ($gzip) {
+            $ctx = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 6]);
+            foreach (self::chunks() as $chunk) {
+                echo deflate_add($ctx, $chunk, ZLIB_NO_FLUSH);
+                flush();
+            }
+            echo deflate_add($ctx, '', ZLIB_FINISH);
+        } else {
+            foreach (self::chunks() as $chunk) {
+                echo $chunk;
+                flush();
+            }
+        }
         exit;
     }
 
     /** @return string complete SQL dump with SET FOREIGN_KEY_CHECKS so tables can be restored in any order */
     public static function export(): string
     {
+        return implode('', iterator_to_array(self::chunks()));
+    }
+
+    /** The dump in chunks (header, then one piece per table and per batch of rows), with SET FOREIGN_KEY_CHECKS so tables can be restored in any order. @return \Generator<int, string> */
+    public static function chunks(): \Generator
+    {
         $pdo = Database::pdo();
         $db = (string) config('db.name');
-        $out = "-- BARANG B2B backup " . date('Y-m-d H:i:s') . " — database `{$db}`\n";
-        $out .= "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\nSET SQL_MODE = \"NO_AUTO_VALUE_ON_ZERO\";\n\n";
+        yield "-- BARANG B2B backup " . date('Y-m-d H:i:s') . " — database `{$db}`\n" .
+            "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\nSET SQL_MODE = \"NO_AUTO_VALUE_ON_ZERO\";\n\n";
         $tables = array_column($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_NUM), 0);
         foreach ($tables as $table) {
             $create = (string) ($pdo->query('SHOW CREATE TABLE `' . $table . '`')->fetch(PDO::FETCH_ASSOC)['Create Table'] ?? '');
             $create = (string) preg_replace('/ AUTO_INCREMENT=\d+/', '', $create);
-            $out .= "DROP TABLE IF EXISTS `{$table}`;\n" . $create . ";\n";
+            yield "DROP TABLE IF EXISTS `{$table}`;\n" . $create . ";\n";
             $columns = $pdo->query('SHOW COLUMNS FROM `' . $table . '`')->fetchAll(PDO::FETCH_ASSOC);
             $names = array_column($columns, 'Field');
             $idType = '';
@@ -68,11 +89,12 @@ final class Backup
                     $count++;
                 }
                 if ($values) {
-                    $out .= "INSERT INTO `{$table}` (`" . implode('`,`', $names) . "`) VALUES\n" . implode(",\n", $values) . ";\n";
+                    yield "INSERT INTO `{$table}` (`" . implode('`,`', $names) . "`) VALUES\n" . implode(",\n", $values) . ";\n";
                 }
             } while ($paged && count($rows) === self::BATCH);
-            $out .= "-- {$count} row(s)\n\n";
+            yield "-- {$count} row(s)\n\n";
+            unset($rows, $values);
         }
-        return $out . "SET FOREIGN_KEY_CHECKS = 1;\n";
+        yield "SET FOREIGN_KEY_CHECKS = 1;\n";
     }
 }

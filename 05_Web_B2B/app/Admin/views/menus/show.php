@@ -5,18 +5,7 @@ $byParent = [];
 foreach ($items as $it) {
     $byParent[(int) ($it['parent_id'] ?? 0)][] = $it;
 }
-$depth = static function (array $it) use ($items): int {
-    $map = array_column($items, null, 'id');
-    $d = 0;
-    $p = (int) ($it['parent_id'] ?? 0);
-    while ($p > 0 && $d < 10) {
-        $d++;
-        $p = (int) ($map[$p]['parent_id'] ?? 0);
-    }
-    return $d;
-};
-$row = null;
-$row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $canEdit, $old): void {
+$row = function (array $it, int $level) use (&$row, $byParent, $items, $canEdit, $old): void {
     $id = (int) $it['id'];
     $o = $old['item_' . $id] ?? [];
     $kids = $byParent[$id] ?? [];
@@ -30,19 +19,19 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
       <td><code class="cell-ltr"><?= e($o['url'] ?? $it['url']) ?></code></td>
       <td class="center"><?= $it['enabled'] ? admin_badge('فعال', 'ok') : admin_badge('غیرفعال', 'light') ?> <?php if ($it['target']): ?><?= admin_badge('پنجره جدید', 'info') ?><?php endif; ?></td>
       <td class="row-actions">
-        <button class="btn btn-light btn-xs" type="button" data-toggle-row="<?= $id ?>"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('edit', 13) ?> ویرایش</button>
-        <button class="btn btn-light btn-xs" type="submit" name="move" value="up" form="mi<?= $id ?>" title="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 13) ?></button>
-        <button class="btn btn-light btn-xs" type="submit" name="move" value="down" form="mi<?= $id ?>" title="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 13) ?></button>
-        <button class="btn btn-danger btn-xs" type="submit" name="delete" value="1" form="mi<?= $id ?>" data-confirm="این آیتم (و زیرمنوهای آن) حذف شود؟"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('trash', 13) ?></button>
+        <button class="btn btn-light btn-xs" type="button" data-toggle-row="<?= $id ?>" aria-controls="mi<?= $id ?>-row" aria-expanded="false"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('edit', 13) ?> ویرایش</button>
+        <button class="btn btn-light btn-xs" type="submit" name="move" value="up" form="mi<?= $id ?>" title="بالا" aria-label="بالا"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-up', 13) ?></button>
+        <button class="btn btn-light btn-xs" type="submit" name="move" value="down" form="mi<?= $id ?>" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 13) ?></button>
+        <button class="btn btn-danger btn-xs" type="submit" name="delete" value="1" form="mi<?= $id ?>" data-confirm="این آیتم (و زیرمنوهای آن) حذف شود؟" title="حذف" aria-label="حذف آیتم"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('trash', 13) ?></button>
       </td>
     </tr>
-    <tr class="edit-row" data-edit-row="<?= $id ?>" hidden>
+    <tr class="edit-row" id="mi<?= $id ?>-row" data-edit-row="<?= $id ?>" hidden>
       <td colspan="4" style="background:#F8FAFD">
         <form id="mi<?= $id ?>" method="post" action="<?= admin_url('menus/items/' . $id) ?>" enctype="multipart/form-data" class="form" style="padding:8px 0">
           <?= \App\Core\Csrf::field() ?>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));width:100%">
             <?= admin_field(['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $o['title_fa'] ?? $it['title_fa'], 'en' => $o['title_en'] ?? (string) $it['title_en'], 'es' => $o['title_es'] ?? (string) ($it['title_es'] ?? '')], 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
-            <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $o['url'] ?? $it['url'], 'type' => 'url', 'required' => true, 'placeholder' => '/about یا #services', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"', 'hint' => 'نشانی نسبی (مثل /about یا #services) یا نشانی کامل.']) ?>
+            <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $o['url'] ?? $it['url'], 'type' => 'text', 'dir' => 'ltr', 'required' => true, 'maxlength' => 500, 'placeholder' => '/about یا #services', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"', 'hint' => 'نشانی نسبی (مثل /about یا #services) یا نشانی کامل.']) ?>
             <?= admin_field(['name' => 'parent_id', 'label' => 'زیرمنوی', 'type' => 'select', 'value' => (string) ($o['parent_id'] ?? (string) $it['parent_id']), 'options' => ['' => '— سطح اصلی —'] + array_column(array_filter($items, static fn ($x) => (int) $x['id'] !== $id), 'title_fa', 'id'), 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
             <?= admin_field(['name' => 'target', 'label' => 'باز شدن در پنجره جدید', 'type' => 'checkbox', 'value' => $it['target'] === '_blank' ? '1' : '0', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
             <?= admin_field(['name' => 'enabled', 'label' => 'فعال', 'type' => 'checkbox', 'value' => $it['enabled'] ? '1' : '0', 'readonly' => !$canEdit, 'attrs' => 'form="mi' . $id . '"']) ?>
@@ -73,7 +62,7 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
       <?= \App\Core\Csrf::field() ?>
       <div class="form">
         <?= admin_field(['name' => 'title', 'label' => 'عنوان', 'tri' => true, 'value' => ['fa' => $old['title_fa'] ?? '', 'en' => $old['title_en'] ?? '', 'es' => $old['title_es'] ?? ''], 'readonly' => !$canEdit]) ?>
-        <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $old['url'] ?? '', 'type' => 'url', 'required' => true, 'placeholder' => '/about یا #services', 'half' => true, 'two' => false]) ?>
+        <?= admin_field(['name' => 'url', 'label' => 'نشانی', 'value' => $old['url'] ?? '', 'type' => 'text', 'dir' => 'ltr', 'required' => true, 'maxlength' => 500, 'placeholder' => '/about یا #services', 'half' => true]) ?>
         <?= admin_field(['name' => 'parent_id', 'label' => 'زیرمنوی', 'type' => 'select', 'value' => (string) ($old['parent_id'] ?? ''), 'options' => ['' => '— سطح اصلی —'] + array_column($items, 'title_fa', 'id'), 'half' => true]) ?>
         <?= admin_field(['name' => 'target', 'label' => 'باز شدن در پنجره جدید', 'type' => 'checkbox', 'value' => !empty($old['target']) ? '1' : '0', 'half' => true]) ?>
         <?= admin_field(['name' => 'enabled', 'label' => 'فعال', 'type' => 'checkbox', 'value' => '1', 'half' => true]) ?>
@@ -86,20 +75,14 @@ $row = function (array $it, int $level) use (&$row, $byParent, $items, $depth, $
 <div class="card">
   <div class="card-head"><h2>آیتم‌های منو</h2><span class="sub"><?= fa_num(count($items)) ?> آیتم</span></div>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>عنوان</th><th>نشانی</th><th>وضعیت</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><th scope="col">عنوان</th><th scope="col">نشانی</th><th scope="col">وضعیت</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($byParent[0] ?? [] as $it) { $row($it, 0); } ?>
       <?php if (!$items): ?><tr><td colspan="4" class="empty">آیتمی وجود ندارد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>
-<script>
-document.addEventListener('click', function (e) {
-  var b = e.target.closest('[data-toggle-row]');
-  if (!b) { return; }
-  var r = document.querySelector('[data-edit-row="' + b.getAttribute('data-toggle-row') + '"]');
-  if (r) { r.hidden = !r.hidden; }
-});
-</script>

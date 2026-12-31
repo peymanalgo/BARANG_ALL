@@ -64,6 +64,7 @@ function admin_icon(string $name, int $size = 18): string
         'chevron-up' => '<polyline points="18 15 12 9 6 15"/>',
         'chevron-down' => '<polyline points="6 9 12 15 18 9"/>',
         'chevron-left' => '<polyline points="15 18 9 12 15 6"/>',
+        'chevron-right' => '<polyline points="9 18 15 12 9 6"/>',
         'arrow-up' => '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
         'arrow-down' => '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
         'menu' => '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
@@ -222,6 +223,25 @@ function admin_old(string $key, mixed $default = ''): mixed
     return array_key_exists($key, $old) ? $old[$key] : $default;
 }
 
+/** Value posted for a field name ("a[0][b]" walks the nested arrays) in the old input, or null when it was not posted. */
+function admin_old_posted(string $name): mixed
+{
+    $cur = $GLOBALS['admin_old'] ?? [];
+    foreach (preg_split('/\]\[|\[|\]/', $name, -1, PREG_SPLIT_NO_EMPTY) as $k) {
+        if (!is_array($cur) || !array_key_exists($k, $cur)) {
+            return null;
+        }
+        $cur = $cur[$k];
+    }
+    return $cur;
+}
+
+/** Name of the hidden companion of a checkbox (see admin_field): "a[0][b]" → "_check[a][0][b]". */
+function admin_check_name(string $name): string
+{
+    return '_check[' . implode('][', preg_split('/\]\[|\[|\]/', $name, -1, PREG_SPLIT_NO_EMPTY)) . ']';
+}
+
 function admin_errors(): array
 {
     return (array) ($GLOBALS['admin_errors'] ?? []);
@@ -277,8 +297,14 @@ function admin_input(string $type, string $name, mixed $value, array $opt = []):
         if (!empty($opt['placeholder'])) {
             $html .= '<option value="">' . h($opt['placeholder']) . '</option>';
         }
+        $first = true;
         foreach ((array) ($opt['options'] ?? []) as $ov => $ol) {
             $isSel = (string) $ov === $v;
+            // no option matches the value and no placeholder: the browser shows the first option, so the overlay shows it too
+            if ($first && $selected === '' && !$isSel) {
+                $selected = (string) $ol;
+            }
+            $first = false;
             $html .= '<option value="' . h((string) $ov) . '"' . ($isSel ? ' selected' : '') . '>' . h((string) $ol) . '</option>';
             if ($isSel) {
                 $selected = (string) $ol;
@@ -287,17 +313,30 @@ function admin_input(string $type, string $name, mixed $value, array $opt = []):
         return $html . '</select><span class="sel-text" aria-hidden="true">' . h($selected) . '</span></span>';
     }
     if ($type === 'checkbox') {
-        return '<input type="checkbox" name="' . h($name) . '" value="1"' . ($v === '1' || $v === 1 || $v === true ? ' checked' : '') . $attrs . '>';
+        return '<input type="hidden" name="' . h(admin_check_name($name)) . '" value="0"' . $form . '>' . admin_check_box($name, $v === '1' || $v === 1 || $v === true, $attrs);
     }
     if (in_array($type, ['image', 'video', 'file'], true)) {
-        $accept = $type === 'image' ? 'image/*' : ($type === 'video' ? 'video/*' : '');
-        $html = '<div class="media-field"><input type="text" name="' . h($name) . '" value="' . h($v) . '" class="input" dir="ltr" placeholder="/media/…"' . $form . ' data-media-input' . (empty($opt['readonly']) ? '' : ' readonly') . '>' .
+        $accept = \App\Core\Upload::accept([$type]);
+        $id = isset($opt['id']) ? ' id="' . h((string) $opt['id']) . '"' : '';
+        $html = '<div class="media-field"><input type="text"' . $id . ' name="' . h($name) . '" value="' . h($v) . '" class="input" dir="ltr" placeholder="/media/…"' . $form . ' data-media-input' . (empty($opt['readonly']) ? '' : ' readonly') . '>' .
             (Auth::can('media.view') && empty($opt['readonly']) ? '<button type="button" class="btn btn-light" data-picker data-type="' . $type . '">' . admin_icon('folder') . ' رسانه‌ها</button>' : '') .
-            (Auth::can('media.edit') && empty($opt['readonly']) ? '<label class="btn btn-light" data-upload>' . admin_icon('upload') . ' آپلود<input type="file" accept="' . $accept . '" data-upload-file hidden></label>' : '') .
+            (Auth::can('media.edit') && empty($opt['readonly']) ? '<label class="btn btn-light" data-upload>' . admin_icon('upload') . ' آپلود<input type="file" accept="' . $accept . '" data-upload-file class="file-hidden"></label>' : '') .
             '</div><div class="media-preview" data-media-preview>' . admin_media_preview($v, $type) . '</div>';
         return $html;
     }
     return '<input type="text" name="' . h($name) . '" value="' . h($v) . '" class="input"' . $attrs . '>';
+}
+
+/**
+ * A check box. An unticked box posts nothing, which cannot be told from "no form was submitted"; the hidden companion
+ * admin_check_box() emits next to it (name _check[…]) says the box was on the submitted form, so after a failed save
+ * the page re-fills it as the user left it instead of falling back to the stored value.
+ */
+function admin_check_box(string $name, bool $stored, string $attrs = '', string $id = ''): string
+{
+    $posted = admin_old_posted(admin_check_name($name));
+    $checked = $posted !== null ? (bool) admin_old_posted($name) : $stored;
+    return '<input type="checkbox"' . ($id !== '' ? ' id="' . h($id) . '"' : '') . ' name="' . h($name) . '" value="1"' . ($checked ? ' checked' : '') . $attrs . '>';
 }
 
 function admin_media_preview(string $path, string $type = 'image'): string
@@ -331,7 +370,7 @@ function admin_field(array $f): string
     $bi = !empty($f['bi']);
     $tri = !empty($f['tri']);
     $value = $f['value'] ?? '';
-    $id = 'f_' . preg_replace('/[^A-Za-z0-9]/', '', $name) . '_' . (++$seq);
+    $id = (string) (isset($f['id']) && $f['id'] !== '' ? $f['id'] : 'f_' . preg_replace('/[^A-Za-z0-9]/', '', $name) . '_' . (++$seq));
     $req = !empty($f['required']);
     $opt = $f;
     $opt['id'] = $id;
@@ -339,21 +378,23 @@ function admin_field(array $f): string
         $opt['required'] = true;
     }
     $opt['class'] = $opt['class'] ?? '';
-    $cls = 'field' . (!empty($f['half']) ? ' field-half' : '') . (!empty($f['third']) ? ' field-third' : '') . (!empty($f['two']) ? ' field-two' : '') . (!empty($f['wide']) ? ' field-wide' : '') . ($type === 'checkbox' ? ' field-check' : '');
+    $cls = 'field' . (!empty($f['half']) ? ' field-half' : '') . (!empty($f['third']) ? ' field-third' : '') . (!empty($f['two']) ? ' field-two' : '') . ($type === 'checkbox' ? ' field-check' : '');
     $hint = !empty($f['hint']) ? '<p class="hint">' . $f['hint'] . '</p>' : '';
     $error = $GLOBALS['admin_errors'][$name] ?? null;
     $errorHtml = $error ? '<p class="field-error">' . admin_icon('alert', 14) . ' ' . h((string) $error) . '</p>' : '';
 
     if ($type === 'checkbox') {
-        $extra = (!empty($f['form']) ? ' form="' . h((string) $f['form']) . '"' : '') . (empty($f['readonly']) ? '' : ' disabled');
-        return '<div class="' . $cls . '"><label for="' . $id . '"><input type="checkbox" id="' . $id . '" name="' . h($name) . '" value="1"' . ($value == '1' || $value === true ? ' checked' : '') . $extra . '> <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
+        $formAttr = !empty($f['form']) ? ' form="' . h((string) $f['form']) . '"' : '';
+        return '<div class="' . $cls . '"><input type="hidden" name="' . h(admin_check_name($name)) . '" value="0"' . $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . '><label for="' . $id . '">'
+            . admin_check_box($name, $value == '1' || $value === true, $formAttr . (!empty($f['readonly']) ? ' disabled' : ''), $id) . ' <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
     }
     if ($type === 'hidden') {
         return admin_input('hidden', $name, $value, $opt);
     }
     $out = '<div class="' . $cls . '">';
     if ($label !== '') {
-        $out .= '<div class="field-label"><label for="' . $id . '">' . $label . ($req ? ' <span class="req">*</span>' : '') . '</label>' . (!empty($f['badge']) ? '<span class="badge badge-light">' . h((string) $f['badge']) . '</span>' : '') . '</div>';
+        // a trilingual control has no input with the base id: the label belongs to its Persian input
+        $out .= '<div class="field-label"><label for="' . ($tri || $bi ? $id . '_fa' : $id) . '">' . $label . ($req ? ' <span class="req">*</span>' : '') . '</label>' . (!empty($f['badge']) ? '<span class="badge badge-light">' . h((string) $f['badge']) . '</span>' : '') . '</div>';
     }
     if ($tri) {
         // flat names "<name>_fa|en|es"; a failed submission re-fills them through admin_old()
@@ -362,14 +403,16 @@ function admin_field(array $f): string
             $o = $opt;
             $o['id'] = $id . '_' . $l;
             $o['dir'] = $f['dir_' . $l] ?? $dir;
+            $mark = '';
             if ($l !== 'fa') {
                 unset($o['required']);
                 if (!empty($f['required_' . $l])) {
                     $o['required'] = true;
+                    $mark = ' <span style="color:var(--gold)" title="الزامی">*</span>';
                 }
             }
             $v = admin_old($name . '_' . $l, is_array($value) ? (string) ($value[$l] ?? '') : '');
-            $parts[] = '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . '</span>' . admin_input($type, $name . '_' . $l, $v, $o) . '</div>';
+            $parts[] = '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . $mark . '</span>' . admin_input($type, $name . '_' . $l, $v, $o) . '</div>';
         }
         $out .= '<div class="bi bi-3">' . implode('', $parts) . '</div>';
     } elseif ($bi) {
@@ -377,14 +420,16 @@ function admin_field(array $f): string
         foreach (['fa' => 'rtl', 'en' => 'ltr', 'es' => 'ltr'] as $l => $dir) {
             $o = $opt;
             $o['dir'] = $f['dir_' . $l] ?? ($l === 'fa' ? ($f['dir'] ?? 'rtl') : $dir);
+            $mark = '';
             if ($l !== 'fa') {
                 unset($o['required']);
                 if (!empty($f['required_' . $l])) {
                     $o['required'] = true;
+                    $mark = ' <span style="color:var(--gold)" title="الزامی">*</span>';
                 }
             }
             $o['id'] = $id . '_' . $l;
-            $out .= '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . '</span>' . admin_input($type, $name . '[' . $l . ']', is_array($value) ? (string) ($value[$l] ?? '') : ($l === 'fa' ? (string) $value : ''), $o) . '</div>';
+            $out .= '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . $mark . '</span>' . admin_input($type, $name . '[' . $l . ']', is_array($value) ? (string) ($value[$l] ?? '') : ($l === 'fa' ? (string) $value : ''), $o) . '</div>';
         }
         $out .= '</div>';
     } else {
@@ -393,11 +438,12 @@ function admin_field(array $f): string
     return $out . $hint . $errorHtml . '</div>';
 }
 
-/** Buttons that trigger the media picker / direct upload inside a custom field layout. */
-function admin_media_buttons(): string
+/** Buttons that trigger the media picker / direct upload inside a custom field layout; $target = CSS selector of the input they fill. */
+function admin_media_buttons(string $target = ''): string
 {
-    return (Auth::can('media.view') ? '<button type="button" class="btn btn-light" data-picker>' . admin_icon('folder') . ' رسانه‌ها</button>' : '') .
-        (Auth::can('media.edit') ? '<label class="btn btn-light" data-upload>' . admin_icon('upload') . ' آپلود<input type="file" accept="image/*,video/*" data-upload-file hidden></label>' : '');
+    $t = $target !== '' ? h($target) : '';
+    return (Auth::can('media.view') ? '<button type="button" class="btn btn-light" data-picker' . ($t !== '' ? ' data-picker-target="' . $t . '"' : '') . '>' . admin_icon('folder') . ' رسانه‌ها</button>' : '') .
+        (Auth::can('media.edit') ? '<label class="btn btn-light" data-upload>' . admin_icon('upload') . ' آپلود<input type="file" accept="' . \App\Core\Upload::accept(['image', 'video']) . '" data-upload-file class="file-hidden"' . ($t !== '' ? ' data-upload-target="' . $t . '"' : '') . '></label>' : '');
 }
 
 /* ------------------------------------------------------------------ listing helpers */
@@ -424,6 +470,7 @@ function admin_pager(int $total, int $perPage, int $page, string $base, array $q
 
 function admin_badge(string $text, string $kind = 'light'): string
 {
+    $kind = $kind === 'danger' ? 'error' : $kind; // the style sheet has no badge-danger
     return '<span class="badge badge-' . h($kind) . '">' . h($text) . '</span>';
 }
 
@@ -445,10 +492,10 @@ function admin_alerts(): string
     $error = $GLOBALS['admin_flash_error'] ?? null;
     $html = '';
     if ($ok) {
-        $html .= '<div class="alert alert-ok">' . admin_icon('check') . '<div>' . $ok . '</div></div>';
+        $html .= '<div class="alert alert-ok">' . admin_icon('check') . '<div>' . h((string) $ok) . '</div></div>';
     }
     if ($error) {
-        $html .= '<div class="alert alert-error">' . admin_icon('alert') . '<div>' . $error . '</div></div>';
+        $html .= '<div class="alert alert-error">' . admin_icon('alert') . '<div>' . h((string) $error) . '</div></div>';
     }
     $errors = admin_errors();
     if ($errors) {

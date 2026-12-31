@@ -41,8 +41,9 @@ $query = array_filter(['q' => $q, 'status' => $status, 'form' => $form ? (string
     </div>
   <?php endif; ?>
   <div class="card-body tight">
+    <div class="table-wrap">
     <table class="table">
-      <thead><tr><?php if ($canEdit): ?><th class="check-cell"></th><?php endif; ?><th>فرستنده</th><th>خلاصه</th><th>فرم</th><th>وضعیت</th><th>تاریخ</th><th>IP</th><th style="text-align:end">عملیات</th></tr></thead>
+      <tr><?php if ($canEdit): ?><th scope="col" class="check-cell"></th><?php endif; ?><th scope="col">فرستنده</th><th scope="col">خلاصه</th><th scope="col">فرم</th><th scope="col">وضعیت</th><th scope="col">تاریخ</th><th scope="col">IP</th><th scope="col" style="text-align:end">عملیات</th></tr>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
@@ -50,15 +51,16 @@ $query = array_filter(['q' => $q, 'status' => $status, 'form' => $form ? (string
           <td><span class="cell-main"><?= e($r['sender'] ?: '—') ?></span><div class="cell-sub ltr"><?= e((string) ($r['email'] ?? '')) ?></div></td>
           <td class="small"><?= e($r['summary'] ?: '—') ?></td>
           <td class="small"><?= e($r['form_title'] ?: (string) $r['form_key']) ?></td>
-          <td><?= admin_badge($statuses[$r['status']] ?? (string) $r['status'], match ($r['status']) { 'new' => 'gold', 'read' => 'info', 'answered' => 'ok', 'spam' => 'light', default => 'light' }) ?></td>
+          <td><?= admin_badge($statuses[$r['status']] ?? (string) $r['status'], \App\Admin\SubmissionsController::BADGE[$r['status']] ?? 'light') ?></td>
           <td class="small nowrap"><?= jalali((string) $r['created_at']) ?></td>
           <td class="small ltr muted"><?= e((string) $r['ip']) ?></td>
           <td class="row-actions"><a class="btn btn-light btn-xs" href="<?= admin_url('submissions/' . $r['id']) ?>"><?= admin_icon('eye', 13) ?> مشاهده</a></td>
         </tr>
       <?php endforeach; ?>
-      <?php if (!$rows): ?><tr><td colspan="8" class="empty">پیامی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+      <?php if (!$rows): ?><tr><td colspan="<?= $canEdit ? 8 : 7 ?>" class="empty">پیامی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?php if ($canEdit && $rows): ?></form><?php endif; ?>
   <?= $total > $perPage ? admin_pager($total, $perPage, $page, admin_url('submissions'), $query) : '<div class="pager"><span class="pager-info">' . fa_num($total) . ' پیام</span></div>' ?>
