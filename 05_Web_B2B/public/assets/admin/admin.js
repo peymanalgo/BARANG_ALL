@@ -615,7 +615,7 @@
         var sql = j.migrations && j.migrations.applied && j.migrations.applied.length ? '، ' + fa(j.migrations.applied.length) + ' فایل SQL اجرا شد' : '';
         result.className = 'upd-result alert alert-ok';
         result.innerHTML = '<div><strong>سایت به‌روزرسانی شد.</strong> ' + fa(j.files) + ' فایل جایگزین شد' + (j.removed ? '، ' + fa(j.removed) + ' فایل حذف شد' : '') + sql + ' — ' + fa(j.seconds) + ' ثانیه.<br><span class="small">فایل‌های نسخه‌ی قبل برای بازگشت نگه داشته شد.</span></div>' +
-          '<p class="center" style="margin-top:10px"><a class="btn btn-primary" href="' + ADMIN + '/update">بارگذاری دوباره‌ی صفحه</a></p>';
+          '<p class="center" style="margin-top:10px"><a class="btn btn-primary" href="' + ADMIN + '/update?refresh=1">بارگذاری دوباره‌ی صفحه</a></p>';
       } else {
         result.className = 'upd-result alert alert-error';
         result.innerHTML = '<div><strong>' + esc(j.message || 'بروزرسانی انجام نشد.') + '</strong>' + (j.error ? '<br>' + esc(j.error) : '') + '</div>';

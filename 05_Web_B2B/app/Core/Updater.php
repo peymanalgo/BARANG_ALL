@@ -100,6 +100,8 @@ final class Updater
             'url' => 'https://github.com/' . self::REPO . '/commit/' . $remote['sha'],
         ];
         $out['cached'] = $remote['cached'];
+        $out['checked'] = (int) ($remote['checked'] ?? time());
+        $out['age'] = max(0, time() - $out['checked']); // how old the GitHub answer is (cached answers are reused for TTL seconds)
         $plan = self::plan($remote);
         $out['changed'] = count($plan['changed']);
         $out['missing'] = count($plan['missing']);
@@ -147,7 +149,7 @@ final class Updater
         if (!$refresh && is_file($cache) && (time() - (int) filemtime($cache)) < self::TTL) {
             $c = self::readJson($cache);
             if (isset($c['sha'], $c['files']) && is_array($c['files'])) {
-                return ['sha' => (string) $c['sha'], 'date' => (string) ($c['date'] ?? ''), 'message' => (string) ($c['message'] ?? ''), 'files' => $c['files'], 'cached' => true];
+                return ['sha' => (string) $c['sha'], 'date' => (string) ($c['date'] ?? ''), 'message' => (string) ($c['message'] ?? ''), 'files' => $c['files'], 'cached' => true, 'checked' => (int) filemtime($cache)];
             }
         }
         $head = self::api('commits/' . self::BRANCH);
@@ -179,7 +181,7 @@ final class Updater
         if (!$files) {
             throw new \RuntimeException('فهرست فایل‌های پوشه در GitHub خالی بود.');
         }
-        $out = ['sha' => $sha, 'date' => substr((string) ($head['commit']['committer']['date'] ?? ''), 0, 10), 'message' => mb_substr((string) ($head['commit']['message'] ?? ''), 0, 120), 'files' => $files];
+        $out = ['sha' => $sha, 'date' => substr((string) ($head['commit']['committer']['date'] ?? ''), 0, 10), 'message' => mb_substr((string) ($head['commit']['message'] ?? ''), 0, 120), 'files' => $files, 'checked' => time()];
         self::json($cache, $out);
         return $out + ['cached' => false];
     }

@@ -34,7 +34,9 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
       <span class="upd-icon"><?= admin_icon($icons[$st] ?? 'info', 34) ?></span>
       <h2 data-update-message><?= e($status['message']) ?></h2>
       <?php if ($st === 'uptodate'): ?>
-      <p class="muted">آخرین بررسی: <?= e(jalali(date('Y-m-d H:i', (int) $status['checked']))) ?><?php if (!empty($status['remote'])): ?> — نسخه‌ی نصب‌شده با <?= e(Updater::BRANCH) ?> یکی است (<?= e($status['remote']['short']) ?>)<?php endif; ?>.</p>
+      <p class="muted">آخرین بررسی: <?= e(jalali(date('Y-m-d H:i', (int) $status['checked']))) ?><?php if (!empty($status['remote'])): ?> — نسخه‌ی نصب‌شده با <?= e(Updater::BRANCH) ?> یکی است (<?= e($status['remote']['short']) ?>)<?php endif; ?>.
+        <?php if (!empty($status['cached']) && (int) ($status['age'] ?? 0) >= 60): ?><br><span style="color:var(--warn)">این نتیجه از بررسیِ <?= fa_num((int) ceil($status['age'] / 60)) ?> دقیقه پیش است؛ اگر همین الان چیزی به GitHub پوش شده، بالای صفحه «بررسی دوباره» را بزنید.</span><?php endif; ?>
+      </p>
       <?php elseif ($st === 'available'): ?>
       <p class="muted" data-update-counts="<?= h($status['changed'] + $status['missing']) ?>">
         <?= fa_num($status['changed']) ?> فایل تغییر کرده، <?= fa_num($status['missing']) ?> فایل جدید<?= $status['removed'] ? '، ' . fa_num($status['removed']) . ' فایل حذف‌شده' : '' ?> — <?= e(bytes_format($status['bytes'])) ?> دانلود.
