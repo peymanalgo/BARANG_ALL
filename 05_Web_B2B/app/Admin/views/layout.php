@@ -127,7 +127,7 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
         <div class="dropdown">
           <a href="<?= admin_url('profile') ?>"><?= admin_icon('user', 15) ?> پروفایل من</a>
           <hr>
-          <a class="danger" href="<?= admin_url('logout') ?>"><?= admin_icon('logout', 15) ?> خروج از حساب</a>
+          <a class="danger" href="<?= admin_url('logout') ?>">خروج از حساب <?= admin_icon('logout', 15) ?></a>
         </div>
       </div>
     </div>
