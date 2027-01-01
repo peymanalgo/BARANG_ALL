@@ -17,7 +17,9 @@ use App\Install\Migrations;
  *
  * The download is gentle with the line: the files of a step go over one kept-open connection (a server that reaches
  * GitHub through a proxy pays one tunnel per step, not one per file), and a request that fails is tried again after
- * a growing pause, so a proxy that closes connections under a burst does not end the update.
+ * a growing pause, so a proxy that closes connections under a burst does not end the update. Should
+ * raw.githubusercontent.com not answer from the server at all, the files of that update come through the GitHub API
+ * instead, which gives the same bytes by blob id — at one call per file against the hourly number of calls.
  *
  * Production environment only: the development copy is where the branch comes from, never its target.
  */
@@ -38,6 +40,10 @@ final class Updater
     /** The file a step gave up on right after failed requests, with their number: the next step keeps its pause and count. */
     private const RETRY = self::DIR . '/retry.json';
     private const TRY_AGAIN = ' — چند لحظه بعد دوباره روی «بروزرسانی» بزنید؛ دانلود از همین فایل ادامه می‌یابد.';
+    /** The commit whose files come from the GitHub API because raw.githubusercontent.com did not answer on this server, and why that matters here. */
+    private const SOURCE = self::DIR . '/source.json';
+    private const API_FILE = ['Accept: application/vnd.github.raw+json', 'X-GitHub-Api-Version: 2022-11-28'];
+    private const LIMIT = 'GitHub به این سرور در هر ساعت ۶۰ درخواست می‌دهد (بدون توکن) و آن تمام شده است';
 
     /** Tree paths that are neither compared nor replaced: development-only files and the server's own data. */
     private const SKIP = ['tools/', 'docker/', 'UI/', 'storage/', 'public/media/uploads/', 'public/media/submissions/', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore', '.gitattributes', '.env',
@@ -127,6 +133,8 @@ final class Updater
             }
             self::rrmdir(self::DIR . '/staging');
             @unlink(self::DIR . '/plan.json');
+            @unlink(self::RETRY);
+            @unlink(self::SOURCE);
             $out['local'] = self::installed();
             $out['state'] = 'uptodate';
             $out['message'] = 'بروزرسانی جدیدی وجود ندارد.';
@@ -366,53 +374,66 @@ final class Updater
         $t0 = microtime(true);
         $done = 0;
         $retry = self::readJson(self::RETRY);
-        foreach ($all as $path) {
-            $want = (array) ($plan['files'][$path] ?? []);
-            $want['name'] = $path;
-            $target = self::DIR . '/staging/' . $path;
-            if (is_file($target) && self::blobHash($target)[0] === ($want['sha'] ?? '')) {
-                $done++;
-                continue;
-            }
-            $fails = ($retry['path'] ?? null) === $path ? (int) ($retry['fails'] ?? 0) : 0;
-            if ($fails > 0) {
-                sleep(self::pause($fails)); // the step before gave up on this file right after a failure: its pause is kept here
-            }
-            try {
-                $complete = self::fetchFile(self::RAW . $plan['sha'] . '/' . self::PATH . '/' . $path, $target, $want, $t0, $fails);
-            } catch (\RuntimeException $e) {
-                @unlink(self::RETRY);
-                Log::error('update: download failed: ' . $e->getMessage());
-                return ['ok' => false, 'finished' => false, 'done' => $done, 'total' => $total, 'error' => $e->getMessage(), 'failed' => $path];
-            }
-            if (!$complete) {
-                if ($fails > 0) {
-                    self::json(self::RETRY, ['path' => $path, 'fails' => $fails]);
-                    return ['ok' => true, 'finished' => false, 'done' => $done, 'total' => $total, 'retry' => $fails];
+        // the step before may have found that raw.githubusercontent.com does not answer on this server: then the files keep coming from the GitHub API
+        $pref = self::readJson(self::SOURCE);
+        $source = ($pref['sha'] ?? null) === ($plan['sha'] ?? null) && ($pref['source'] ?? '') === 'api' ? 'api' : 'raw';
+        try {
+            foreach ($all as $path) {
+                $want = (array) ($plan['files'][$path] ?? []);
+                $want['name'] = $path;
+                $target = self::DIR . '/staging/' . $path;
+                if (is_file($target) && self::blobHash($target)[0] === ($want['sha'] ?? '')) {
+                    $done++;
+                    continue;
                 }
-                break; // time budget of this step is over; the next call goes on from here
+                $fails = ($retry['path'] ?? null) === $path ? (int) ($retry['fails'] ?? 0) : 0;
+                if ($fails > 0) {
+                    sleep(self::pause($fails)); // the step before gave up on this file right after a failure: its pause is kept here
+                }
+                try {
+                    $complete = self::fetchFile((string) ($plan['sha'] ?? ''), $target, $want, $t0, $fails, $source);
+                } catch (\RuntimeException $e) {
+                    @unlink(self::RETRY);
+                    Log::error('update: download failed: ' . $e->getMessage());
+                    return ['ok' => false, 'finished' => false, 'done' => $done, 'total' => $total, 'error' => $e->getMessage(), 'failed' => $path];
+                }
+                if (!$complete) {
+                    if ($fails > 0) {
+                        self::json(self::RETRY, ['path' => $path, 'fails' => $fails]);
+                        return ['ok' => true, 'finished' => false, 'done' => $done, 'total' => $total, 'retry' => $fails];
+                    }
+                    break; // time budget of this step is over; the next call goes on from here
+                }
+                $done++;
+                if ($fails > 0) {
+                    @unlink(self::RETRY);
+                }
+                if (microtime(true) - $t0 > self::STEP_SECONDS) {
+                    break;
+                }
             }
-            $done++;
-            if ($fails > 0) {
+            if ($done === $total) {
                 @unlink(self::RETRY);
             }
-            if (microtime(true) - $t0 > self::STEP_SECONDS) {
-                break;
+            return ['ok' => true, 'finished' => $done === $total, 'done' => $done, 'total' => $total];
+        } finally {
+            if ($source === 'api' && ($pref['source'] ?? '') !== 'api') {
+                self::json(self::SOURCE, ['sha' => (string) ($plan['sha'] ?? ''), 'source' => 'api', 'since' => now()]);
             }
         }
-        if ($done === $total) {
-            @unlink(self::RETRY);
-        }
-        return ['ok' => true, 'finished' => $done === $total, 'done' => $done, 'total' => $total];
     }
 
     /**
      * Downloads one branch file into the staging folder, resuming a partial download.
+     *
+     * It comes from raw.githubusercontent.com — or, once that host has refused or dropped a request on this server (its line to GitHub
+     * goes through a proxy that cannot reach it), from the GitHub API, which gives the same bytes by blob id at one call per file.
      * @param int $fails requests for this file that failed so far; raised here, so that the pause grows and the count outlives the step
+     * @param string $source raw | api; switched here when raw does not answer, for the rest of this commit's download
      * @return bool complete and verified (false: budget over, continue later)
      * @throws \RuntimeException with a message for the panel
      */
-    private static function fetchFile(string $url, string $target, array $want, float $t0, int &$fails): bool
+    private static function fetchFile(string $sha, string $target, array $want, float $t0, int &$fails, string &$source): bool
     {
         $part = $target . '.part';
         $size = (int) ($want['size'] ?? 0);
@@ -443,8 +464,23 @@ final class Updater
             $resume = $have > 0;
             $tmp = $part . '.tmp';
             // the request gets what is left of this step's budget (never less than a few seconds); a file that needs longer goes on in the next step
-            $r = self::request($url, array_merge($auth, $resume ? ['Range: bytes=' . $have . '-'] : []), $tmp, false, max(8, self::STEP_SECONDS + 8 - (microtime(true) - $t0)));
+            $timeout = max(8, self::STEP_SECONDS + 8 - (microtime(true) - $t0));
+            if ($source === 'api') { // the API serves no ranges: a file that broke midway starts over
+                $r = self::request(self::API . 'git/blobs/' . ($want['sha'] ?? ''), array_merge(self::API_FILE, $auth), $tmp, false, $timeout);
+            } else {
+                $r = self::request(self::RAW . $sha . '/' . self::PATH . '/' . ($want['name'] ?? ''), array_merge($auth, $resume ? ['Range: bytes=' . $have . '-'] : []), $tmp, false, $timeout);
+            }
             $ok = $r['status'] >= 200 && $r['status'] < 300;
+            if (!$ok && $source === 'raw') { // raw.githubusercontent.com does not answer from this server: the same bytes from the GitHub API, at once (another host)
+                @unlink($tmp);
+                Log::info('update: raw.githubusercontent.com did not answer (' . ($r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status']) . '); the files of this update come through the GitHub API');
+                $source = 'api';
+                continue;
+            }
+            if (self::limited($r, $tmp)) { // the hourly number of calls is used up: trying again does not help before it is reset
+                @unlink($tmp);
+                throw new \RuntimeException(self::LIMIT . self::limitTime($r) . 'دوباره روی «بروزرسانی» بزنید تا دانلود از همین‌جا ادامه یابد. با یک توکن GitHub در فایل .env (خط GITHUB_TOKEN=…) این محدودیت نیست و همه‌ی فایل‌ها یک‌جا دانلود می‌شوند.');
+            }
             $piece = 0;
             if ($ok) {
                 // the whole file, the asked-for range, or the piece of it that arrived before the line broke: what came is kept (the file comes uncompressed, so
@@ -528,6 +564,24 @@ final class Updater
             $reason = 'HTTP ' . (int) $r['status'] . ((int) $r['status'] === 404 || (int) $r['status'] === 429 || (int) $r['status'] === 403 ? ' — GitHub این فایل را نداد' : '');
         }
         return 'دانلود ناموفق بود (' . $reason . ')';
+    }
+
+    /** Whether GitHub answered 403/429 because this server's hourly number of calls is used up (nothing left in the window, or the answer says so). @param array{status: int, rate: array<string, string>} $r */
+    private static function limited(array $r, string $body = ''): bool
+    {
+        $status = (int) ($r['status'] ?? 0);
+        if ($status !== 403 && $status !== 429) {
+            return false;
+        }
+        $left = $r['rate']['x-ratelimit-remaining'] ?? null;
+        return $status === 429 || $left === '0' || ($left === null && $body !== '' && stripos($body, 'rate limit') !== false);
+    }
+
+    /** From when GitHub takes calls from this server again: '؛ ساعت ۱۸:۴۰ ' ('؛ یکی دو ساعت بعد ' when the answer did not say). @param array{rate: array<string, string>} $r */
+    private static function limitTime(array $r): string
+    {
+        $reset = (int) ($r['rate']['x-ratelimit-reset'] ?? 0);
+        return $reset > time() ? '؛ ساعت ' . fa_num(date('H:i', $reset)) . ' ' : '؛ یکی دو ساعت بعد ';
     }
 
     /* ------------------------------------------------------------------ apply */
@@ -773,6 +827,7 @@ final class Updater
 
     /* ------------------------------------------------------------------ http */
 
+    /** A GitHub token from .env: only needed for a private repository — and welcome on a server whose files come through the API, where it raises the hourly number of calls from 60 to 5000. */
     private static function token(): string
     {
         return trim((string) Env::get('GITHUB_TOKEN', '')); // only needed for a private repository
@@ -788,7 +843,7 @@ final class Updater
         $r = self::request(self::API . $path, $headers, sys_get_temp_dir() . '/barang-update-response', true);
         $data = (string) ($r['body'] ?? '');
         if ($r['status'] === 403 || $r['status'] === 429) {
-            throw new \RuntimeException('GitHub محدودیت درخواست را اعمال کرده است؛ چند دقیقه بعد دوباره بررسی کنید.');
+            throw new \RuntimeException(self::limited($r, $data) ? self::LIMIT . self::limitTime($r) . 'دوباره «بررسی دوباره» را بزنید. با یک توکن GitHub در فایل .env (خط GITHUB_TOKEN=…) این محدودیت نیست.' : 'GitHub محدودیت درخواست را اعمال کرده است؛ چند دقیقه بعد دوباره بررسی کنید.');
         }
         if ($r['status'] === 404) {
             throw new \RuntimeException('مخزن یا شاخه در GitHub پیدا نشد' . (self::token() === '' ? ' (یا مخزن خصوصی است و GITHUB_TOKEN تنظیم نشده)' : '') . '.');
@@ -830,12 +885,25 @@ final class Updater
     {
         $headers = array_merge(['User-Agent: BARANG-CMS-Updater'], $headers);
         $timeout = (int) max(1, $wantBody ? min($timeout, 30) : $timeout);
+        // what GitHub says about the hourly number of calls of this server, for the message when it is used up
+        $rate = [];
+        $keep = static function (string $line) use (&$rate): int {
+            $p = strpos($line, ':');
+            if ($p !== false) {
+                $k = strtolower(trim(substr($line, 0, $p)));
+                if ($k === 'x-ratelimit-remaining' || $k === 'x-ratelimit-reset') {
+                    $rate[$k] = trim(substr($line, $p + 1));
+                }
+            }
+            return strlen($line);
+        };
         if (function_exists('curl_init')) {
             $ch = self::$curl ??= curl_init();
             curl_reset($ch);
             $opts = [CURLOPT_URL => $url, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => $timeout,
                 // a file is asked for uncompressed, so that a broken download can be continued byte for byte; an API answer may be compressed
-                CURLOPT_ENCODING => $wantBody ? '' : 'identity', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_HTTPHEADER => $headers];
+                CURLOPT_ENCODING => $wantBody ? '' : 'identity', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_HEADERFUNCTION => static fn ($h, string $line): int => $keep($line)];
             $fp = null;
             if ($wantBody) {
                 $opts[CURLOPT_RETURNTRANSFER] = true;
@@ -856,7 +924,7 @@ final class Updater
             if ($data === false) {
                 self::dropConnection();
             }
-            $out = ['status' => $status, 'error' => $data === false && $err !== '' ? $err : ''];
+            $out = ['status' => $status, 'error' => $data === false && $err !== '' ? $err : '', 'rate' => $rate];
             if ($wantBody) {
                 $out['body'] = (string) $data;
             }
@@ -874,8 +942,11 @@ final class Updater
         if (!$wantBody) {
             file_put_contents($toFile, $data);
         }
+        foreach ((array) ($http_response_header ?? []) as $line) { // set by file_get_contents() just now
+            $keep((string) $line);
+        }
         preg_match('#HTTP/\S+\s+(\d{3})#', (string) ($http_response_header[0] ?? ''), $m);
-        return ['status' => (int) ($m[1] ?? 200), 'error' => ''] + ($wantBody ? ['body' => $data] : []);
+        return ['status' => (int) ($m[1] ?? 200), 'error' => '', 'rate' => $rate] + ($wantBody ? ['body' => $data] : []);
     }
 
     /* ------------------------------------------------------------------ helpers */

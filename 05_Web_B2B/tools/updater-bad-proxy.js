@@ -7,7 +7,9 @@
 //   node tools/updater-bad-proxy.js plan app/Core/Updater.php public/assets/admin/admin.js > storage/update/test/plan.json
 //   node tools/updater-bad-proxy.js serve            (in another terminal; its state is in storage/update/test/proxy-mode.json:
 //                                                    abort = number of CONNECTs still to close unanswered ("Proxy CONNECT aborted"),
-//                                                    cut = { after: wireBytes, times: n } tunnels to close after that many bytes)
+//                                                    cut   = { after: wireBytes, times: n } tunnels to close after that many bytes,
+//                                                    block = hosts whose CONNECTs are always closed (what brng.ir's line does to
+//                                                            raw.githubusercontent.com: the updater then takes the files from the API))
 //   docker compose exec -T -e https_proxy=http://host.docker.internal:18080 app \
 //     sh -c 'rm -rf storage/update/staging storage/update/retry.json; php tools/updater-download-test.php'
 // Every CONNECT is appended to storage/update/test/proxy.log. Development only; tools/ never goes to the server.
@@ -50,9 +52,8 @@ server.on('connect', (req, clientSocket, head) => {
   const i = req.url.lastIndexOf(':');
   const host = req.url.slice(0, i), targetPort = Number(req.url.slice(i + 1)) || 443;
   const mode = read();
-  if (mode.abort > 0) {
-    mode.abort--;
-    write(mode);
+  if (mode.abort > 0 || (mode.block || []).includes(host)) {
+    if (mode.abort > 0) { mode.abort--; write(mode); }
     log(n + ' ABORT ' + req.url + ' (left ' + mode.abort + ')');
     setTimeout(() => clientSocket.destroy(), 30); // like a real one: closed after the request line was read
     return;
