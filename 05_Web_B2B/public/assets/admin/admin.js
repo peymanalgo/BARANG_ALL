@@ -946,9 +946,23 @@
         btn.removeAttribute('aria-disabled');
       }
     }
+    /* a step whose answer never came (the line dropped, the server's own timeout) or that found another one still running is sent again twice before the user is told: a step may be repeated at will, it goes on from where it stopped */
+    var tries = 0;
+    function transient(j) {
+      return j.message === 'پاسخ نامعتبر از سرور' || /در حال اجراست/.test(String(j.message || '') + String(j.error || ''));
+    }
+    function again() {
+      if (tries++ < 2) {
+        log.textContent = 'پاسخی از سرور نرسید؛ چند ثانیه بعد دوباره تلاش می‌شود…';
+        setTimeout(step, 5000);
+        return;
+      }
+      showResult({ ok: false, message: 'ارتباط با سرور قطع شد؛ دوباره روی «بروزرسانی» بزنید (دانلود از جای خودش ادامه می‌یابد).' });
+    }
     function step() {
       post(ADMIN + '/update/download', {}).then(function (j) {
-        if (!j.ok) { showResult(j); return; }
+        if (!j.ok) { if (transient(j)) { again(); } else { showResult(j); } return; }
+        tries = 0;
         bar.style.width = (j.total ? Math.round(j.done * 100 / j.total) : 100) + '%';
         if (j.finished) {
           log.textContent = 'همه‌ی فایل‌ها دانلود شد؛ در حال نصب…';
@@ -957,9 +971,10 @@
           });
           return;
         }
-        log.textContent = 'دانلود فایل‌ها… ' + fa(j.done) + ' از ' + fa(j.total);
+        // retry: the server's line to GitHub dropped a file (its failed tries so far); the server waits and tries again by itself
+        log.textContent = (j.retry ? 'اتصال اینترنت سرور به GitHub قطع شده است؛ تلاش دوباره (' + fa(j.retry) + ')… ' : 'دانلود فایل‌ها… ') + fa(j.done) + ' از ' + fa(j.total);
         setTimeout(step, 300);
-      }).catch(function () { showResult({ ok: false, message: 'ارتباط با سرور قطع شد؛ دوباره روی «بروزرسانی» بزنید (دانلود از جای خودش ادامه می‌یابد).' }); });
+      }).catch(again);
     }
     btn.addEventListener('click', function () {
       if (btn.disabled) { return; }
@@ -969,6 +984,7 @@
       if (result) { result.hidden = true; }
       bar.style.width = '0%';
       log.textContent = 'آماده‌سازی…';
+      tries = 0;
       step();
     });
   })();

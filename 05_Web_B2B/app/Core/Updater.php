@@ -15,6 +15,10 @@ use App\Install\Migrations;
  * replaced ones being kept as a restore point. Development-only paths, .env, storage/ and uploaded media are
  * never touched.
  *
+ * The download is gentle with the line: the files of a step go over one kept-open connection (a server that reaches
+ * GitHub through a proxy pays one tunnel per step, not one per file), and a request that fails is tried again after
+ * a growing pause, so a proxy that closes connections under a burst does not end the update.
+ *
  * Production environment only: the development copy is where the branch comes from, never its target.
  */
 final class Updater
@@ -29,7 +33,11 @@ final class Updater
     private const TTL = 300;            // seconds the answer of GitHub is reused
     private const STEP_SECONDS = 20;    // time budget of one download step
     private const REQUEST_TIMEOUT = 40; // seconds per single HTTP request while downloading
+    private const MAX_TRIES = 8;        // failed requests of one file, counted across the steps, before the panel is told
     public const MAX_KEEP = 3;          // restore points kept
+    /** The file a step gave up on right after failed requests, with their number: the next step keeps its pause and count. */
+    private const RETRY = self::DIR . '/retry.json';
+    private const TRY_AGAIN = ' — چند لحظه بعد دوباره روی «بروزرسانی» بزنید؛ دانلود از همین فایل ادامه می‌یابد.';
 
     /** Tree paths that are neither compared nor replaced: development-only files and the server's own data. */
     private const SKIP = ['tools/', 'docker/', 'UI/', 'storage/', 'public/media/uploads/', 'public/media/submissions/', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore', '.gitattributes', '.env',
@@ -342,13 +350,22 @@ final class Updater
         return self::locked(static fn (): array => self::download($plan));
     }
 
-    /** One download step (the caller holds the updater lock). @param array<string, mixed> $plan */
+    /**
+     * One download step (the caller holds the updater lock).
+     *
+     * The files go over one kept-open connection. A request that fails is tried again after a growing pause — inside this step while
+     * its budget allows, otherwise in the next one — and the failures of a file are counted across the steps (RETRY), so a dead line
+     * ends in a message after MAX_TRIES instead of an endless row of silent steps.
+     * @param array<string, mixed> $plan
+     * @return array{ok: bool, finished: bool, done: int, total: int, retry?: int, error?: string, failed?: string}
+     */
     private static function download(array $plan): array
     {
         $all = array_merge((array) $plan['missing'], (array) $plan['changed']);
         $total = count($all);
         $t0 = microtime(true);
         $done = 0;
+        $retry = self::readJson(self::RETRY);
         foreach ($all as $path) {
             $want = (array) ($plan['files'][$path] ?? []);
             $want['name'] = $path;
@@ -357,25 +374,45 @@ final class Updater
                 $done++;
                 continue;
             }
+            $fails = ($retry['path'] ?? null) === $path ? (int) ($retry['fails'] ?? 0) : 0;
+            if ($fails > 0) {
+                sleep(self::pause($fails)); // the step before gave up on this file right after a failure: its pause is kept here
+            }
             try {
-                $complete = self::fetchFile(self::RAW . $plan['sha'] . '/' . self::PATH . '/' . $path, $target, $want, $t0);
+                $complete = self::fetchFile(self::RAW . $plan['sha'] . '/' . self::PATH . '/' . $path, $target, $want, $t0, $fails);
             } catch (\RuntimeException $e) {
+                @unlink(self::RETRY);
                 Log::error('update: download failed: ' . $e->getMessage());
                 return ['ok' => false, 'finished' => false, 'done' => $done, 'total' => $total, 'error' => $e->getMessage(), 'failed' => $path];
             }
             if (!$complete) {
+                if ($fails > 0) {
+                    self::json(self::RETRY, ['path' => $path, 'fails' => $fails]);
+                    return ['ok' => true, 'finished' => false, 'done' => $done, 'total' => $total, 'retry' => $fails];
+                }
                 break; // time budget of this step is over; the next call goes on from here
             }
             $done++;
+            if ($fails > 0) {
+                @unlink(self::RETRY);
+            }
             if (microtime(true) - $t0 > self::STEP_SECONDS) {
                 break;
             }
         }
+        if ($done === $total) {
+            @unlink(self::RETRY);
+        }
         return ['ok' => true, 'finished' => $done === $total, 'done' => $done, 'total' => $total];
     }
 
-    /** Downloads one branch file into the staging folder, resuming a partial download. @return bool complete and verified (false: budget over, continue later) */
-    private static function fetchFile(string $url, string $target, array $want, float $t0): bool
+    /**
+     * Downloads one branch file into the staging folder, resuming a partial download.
+     * @param int $fails requests for this file that failed so far; raised here, so that the pause grows and the count outlives the step
+     * @return bool complete and verified (false: budget over, continue later)
+     * @throws \RuntimeException with a message for the panel
+     */
+    private static function fetchFile(string $url, string $target, array $want, float $t0, int &$fails): bool
     {
         $part = $target . '.part';
         $size = (int) ($want['size'] ?? 0);
@@ -389,7 +426,6 @@ final class Updater
             $have = 0;
         }
         $auth = self::token() !== '' ? ['Authorization: Bearer ' . self::token()] : [];
-        $failures = 0;
         while (true) {
             if (is_file($part) && $have >= $size) {
                 if (self::blobHash($part)[0] === ($want['sha'] ?? '')) {
@@ -398,16 +434,23 @@ final class Updater
                 }
                 @unlink($part);
                 $have = 0;
-                if (++$failures > 2) {
+                self::dropConnection(); // what came over this connection was not the file: ask again over a new one
+                if (++$fails >= self::MAX_TRIES) {
                     throw new \RuntimeException('فایل دانلودشده با نسخه‌ی GitHub یکی نیست: ' . ($want['name'] ?? ''));
                 }
                 continue;
             }
             $resume = $have > 0;
             $tmp = $part . '.tmp';
-            $r = self::request($url, array_merge($auth, $resume ? ['Range: bytes=' . $have . '-'] : []), $tmp);
-            if ($r['status'] >= 200 && $r['status'] < 300) {
-                if ($resume && $r['status'] === 206) {
+            // the request gets what is left of this step's budget (never less than a few seconds); a file that needs longer goes on in the next step
+            $r = self::request($url, array_merge($auth, $resume ? ['Range: bytes=' . $have . '-'] : []), $tmp, false, max(8, self::STEP_SECONDS + 8 - (microtime(true) - $t0)));
+            $ok = $r['status'] >= 200 && $r['status'] < 300;
+            $piece = 0;
+            if ($ok) {
+                // the whole file, the asked-for range, or the piece of it that arrived before the line broke: what came is kept (the file comes uncompressed, so
+                // the bytes on disk are the bytes the next Range asks for) and the rest is asked for next
+                $piece = is_file($tmp) ? (int) filesize($tmp) : 0;
+                if ($piece > 0 && $resume && $r['status'] === 206) {
                     $fp = fopen($part, 'ab');
                     $in = fopen($tmp, 'rb');
                     if ($fp && $in) {
@@ -419,24 +462,72 @@ final class Updater
                     if ($in) {
                         fclose($in);
                     }
-                    @unlink($tmp);
-                } else { // whole file (the server ignored the range): start over with it
+                } elseif ($piece > 0) { // from the first byte (a whole file, or the server ignored the range): start over with it
                     rename($tmp, $part);
                 }
-                $have = (int) filesize($part);
-            } else {
                 @unlink($tmp);
-                if (++$failures > 2) {
-                    throw new \RuntimeException('دانلود ناموفق بود (' . ($r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status']) . '): ' . ($want['name'] ?? ''));
+                $have = is_file($part) ? (int) filesize($part) : 0;
+            }
+            if (!$ok || $piece === 0) { // nothing came, or the server said no
+                @unlink($tmp);
+                $fails++;
+                if ($fails >= self::MAX_TRIES) {
+                    throw new \RuntimeException(self::downloadError($r) . ': ' . ($want['name'] ?? '') . self::TRY_AGAIN);
                 }
+                // the line or the proxy in between closes connections: knock again after a growing pause, here if this step still has the time for it
+                $wait = self::pause($fails);
+                if (microtime(true) - $t0 + $wait > self::STEP_SECONDS) {
+                    return false;
+                }
+                sleep($wait);
+                continue;
+            }
+            if ($r['error'] !== '') { // the line broke in the middle of the file: what arrived stays, the rest is asked for after a pause
+                $fails++;
+                if ($fails >= self::MAX_TRIES) {
+                    throw new \RuntimeException(self::downloadError($r) . ': ' . ($want['name'] ?? '') . self::TRY_AGAIN);
+                }
+                if (microtime(true) - $t0 + self::pause($fails) > self::STEP_SECONDS) {
+                    return false;
+                }
+                sleep(self::pause($fails));
+                continue;
             }
             if (is_file($part) && $have >= $size) {
-                continue;
+                continue; // whole: checked at the top of the loop
             }
             if (microtime(true) - $t0 > self::STEP_SECONDS) {
                 return false;
             }
         }
+    }
+
+    /** Seconds to wait before the next request of a file after its $fails failed ones: 2, 4, 8, then always 15. */
+    private static function pause(int $fails): int
+    {
+        return (int) min(15, 2 ** $fails);
+    }
+
+    /** The message of a download that failed for good: the cause in words — with what curl said in front of it. @param array{status: int, error: string} $r */
+    private static function downloadError(array $r): string
+    {
+        $err = (string) ($r['error'] ?? '');
+        $low = strtolower($err);
+        $reason = '';
+        if ($low !== '') {
+            foreach (['proxy' => 'پراکسی اینترنت سرور اتصال به GitHub را قطع کرد', 'timed out' => 'پاسخ GitHub به‌موقع نرسید', 'resolve' => 'سرور نشانی GitHub را پیدا نکرد',
+                'ssl' => 'اتصال امن به GitHub برقرار نشد', 'connect' => 'اتصال به GitHub برقرار نشد', 'recv' => 'GitHub اتصال را بست', 'empty reply' => 'GitHub اتصال را بست',
+                'closed' => 'اتصال به GitHub وسط دانلود بسته شد', 'reset' => 'اتصال به GitHub وسط دانلود بسته شد'] as $needle => $text) {
+                if (str_contains($low, $needle)) {
+                    $reason = $text . ' (' . $err . ')';
+                    break;
+                }
+            }
+            $reason = $reason !== '' ? $reason : $err;
+        } else {
+            $reason = 'HTTP ' . (int) $r['status'] . ((int) $r['status'] === 404 || (int) $r['status'] === 429 || (int) $r['status'] === 403 ? ' — GitHub این فایل را نداد' : '');
+        }
+        return 'دانلود ناموفق بود (' . $reason . ')';
     }
 
     /* ------------------------------------------------------------------ apply */
@@ -718,14 +809,33 @@ final class Updater
         return $j;
     }
 
-    /** HTTP GET to a file (curl) or to memory (fopen fallback when $body is wanted). @return array{status: int, error: string, body?: string} */
-    private static function request(string $url, array $headers, string $toFile, bool $wantBody = false): array
+    /** The curl connection to GitHub, kept open between the calls of one PHP request (so the files of a download step share one tunnel through the server's proxy). */
+    private static $curl = null;
+
+    /** Closes the kept-open connection: after a failure nothing of it is reused — the next request opens a new one. */
+    private static function dropConnection(): void
+    {
+        if (self::$curl !== null) {
+            curl_close(self::$curl);
+            self::$curl = null;
+        }
+    }
+
+    /**
+     * HTTP GET to a file (curl) or to memory (fopen fallback when $body is wanted). The curl connection stays open for the next call;
+     * one that failed is dropped.
+     * @return array{status: int, error: string, body?: string}
+     */
+    private static function request(string $url, array $headers, string $toFile, bool $wantBody = false, float $timeout = self::REQUEST_TIMEOUT): array
     {
         $headers = array_merge(['User-Agent: BARANG-CMS-Updater'], $headers);
+        $timeout = (int) max(1, $wantBody ? min($timeout, 30) : $timeout);
         if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            $opts = [CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => $wantBody ? 30 : self::REQUEST_TIMEOUT,
-                CURLOPT_ENCODING => '', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_HTTPHEADER => $headers];
+            $ch = self::$curl ??= curl_init();
+            curl_reset($ch);
+            $opts = [CURLOPT_URL => $url, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => $timeout,
+                // a file is asked for uncompressed, so that a broken download can be continued byte for byte; an API answer may be compressed
+                CURLOPT_ENCODING => $wantBody ? '' : 'identity', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'BARANG-CMS-Updater', CURLOPT_HTTPHEADER => $headers];
             $fp = null;
             if ($wantBody) {
                 $opts[CURLOPT_RETURNTRANSFER] = true;
@@ -740,9 +850,11 @@ final class Updater
             $data = curl_exec($ch);
             $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $err = (string) curl_error($ch);
-            curl_close($ch);
             if ($fp) {
                 fclose($fp);
+            }
+            if ($data === false) {
+                self::dropConnection();
             }
             $out = ['status' => $status, 'error' => $data === false && $err !== '' ? $err : ''];
             if ($wantBody) {
@@ -753,7 +865,7 @@ final class Updater
         if (!(bool) ini_get('allow_url_fopen')) {
             return ['status' => 0, 'error' => 'نه curl در دسترس است و نه allow_url_fopen روشن است؛ از پشتیبانی هاست بخواهید یکی از این دو را فعال کند.'];
         }
-        $ctx = stream_context_create(['http' => ['timeout' => self::REQUEST_TIMEOUT, 'follow_location' => 1, 'max_redirects' => 5, 'header' => implode("\r\n", $headers), 'ignore_errors' => true],
+        $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'follow_location' => 1, 'max_redirects' => 5, 'header' => implode("\r\n", $headers), 'ignore_errors' => true],
             'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
         $data = @file_get_contents($url, false, $ctx);
         if ($data === false) {
