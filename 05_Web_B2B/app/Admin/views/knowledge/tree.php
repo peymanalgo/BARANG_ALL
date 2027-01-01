@@ -17,7 +17,7 @@ $openTopic = $editor['kind'] === 'topic' ? (string) ($editor['row']['id'] ?? '')
     <p class="desc">هر «موضوع دانشنامه» شاخص‌های مرتبط خود را دارد. روی هر گره بزنید تا ویرایشگرش کنار درخت باز شود؛ متن‌ها در سه تب (فارسی، English، Español) ویرایش می‌شوند.</p>
   </div>
   <div class="actions">
-    <a class="btn btn-light" href="<?= admin_url('settings/knowledge') ?>"><?= admin_icon_ref('type', 15) ?> متن‌های بخش</a>
+    <a class="btn btn-light" href="<?= admin_url('settings/knowledge') ?>"><?= admin_icon_ref('type', 15) ?> متن‌های بخش دانشنامه</a>
     <?php if ($canEdit): ?><a class="btn btn-primary" href="<?= admin_url('knowledge') ?>?new=topic"><?= admin_icon_ref('plus', 16) ?> موضوع جدید</a><?php endif; ?>
   </div>
 </div>
@@ -106,7 +106,7 @@ $openTopic = $editor['kind'] === 'topic' ? (string) ($editor['row']['id'] ?? '')
     <p>روی هر گره بزنید تا ویرایشگرش این‌جا باز شود. هر موضوع یک مقاله، «مطالعه مرتبط»، منابع و برچسب‌های خودش را دارد و هر شاخص یک عنوان و یک متن تعریف. متن‌ها در سه تب ویرایش می‌شوند.</p>
     <div class="actions">
       <?php if ($canEdit): ?><a class="btn btn-primary" href="<?= admin_url('knowledge') ?>?new=topic"><?= admin_icon_ref('plus', 15) ?> موضوع جدید</a><?php endif; ?>
-      <a class="btn btn-light" href="<?= admin_url('settings/knowledge') ?>"><?= admin_icon_ref('type', 15) ?> متن‌های بخش</a>
+      <a class="btn btn-light" href="<?= admin_url('settings/knowledge') ?>"><?= admin_icon_ref('type', 15) ?> متن‌های بخش دانشنامه</a>
     </div>
   </div>
   <?php else: ?>

@@ -32,7 +32,12 @@ final class SettingsController extends Controller
     /** Where the button in the page header leads: for a module's texts page its data page (collage, scenes, steps…), otherwise the module itself. */
     public static function parentOf(string $group): array
     {
-        $nav = array_values(array_filter(admin_nav(), static fn (array $i): bool => ($i['key'] ?? '') === SettingsSchema::get($group)['nav']));
+        $g = SettingsSchema::get($group);
+        // a texts page that is a menu item of its own names in its schema the page its button leads to
+        if (!empty($g['module'])) {
+            return ['label' => $g['module'][1], 'url' => admin_url($g['module'][0])];
+        }
+        $nav = array_values(array_filter(admin_nav(), static fn (array $i): bool => ($i['key'] ?? '') === $g['nav']));
         $item = $nav[0] ?? null;
         if ($item && isset($item['module'])) {
             return ['label' => $item['module'][1], 'url' => admin_url($item['module'][0])];
