@@ -25,10 +25,10 @@ function admin_is_active(string $key): bool
     return (string) ($GLOBALS['admin_nav_active'] ?? '') === $key;
 }
 
-/** Inline stroke icon (24×24, currentColor). */
-function admin_icon(string $name, int $size = 18): string
+/** Path data of the inline stroke icons (24×24, currentColor). */
+function admin_icon_paths(): array
 {
-    static $icons = [
+    return [
         'home' => '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
         'settings' => '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
         'layers' => '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
@@ -41,6 +41,8 @@ function admin_icon(string $name, int $size = 18): string
         'workflow' => '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
         'grid' => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
         'book' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        // a related index of the knowledge tree
+        'tag' => '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
         'link' => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
         'file' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
         'edit' => '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/>',
@@ -83,8 +85,31 @@ function admin_icon(string $name, int $size = 18): string
         'key' => '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
         'refresh' => '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
     ];
+}
+
+/** Inline stroke icon (24×24, currentColor). */
+function admin_icon(string $name, int $size = 18): string
+{
+    $icons = admin_icon_paths();
     $p = $icons[$name] ?? $icons['info'];
     return '<svg class="icon" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
+}
+
+/** The given icons once, as a sprite that admin_icon_ref() points at — for lists that repeat the same icons hundreds of times. */
+function admin_icon_sprite(array $names): string
+{
+    $icons = admin_icon_paths();
+    $symbols = '';
+    foreach (array_unique($names) as $name) {
+        $symbols .= '<symbol id="ic-' . h($name) . '" viewBox="0 0 24 24">' . ($icons[$name] ?? $icons['info']) . '</symbol>';
+    }
+    return $symbols === '' ? '' : '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">' . $symbols . '</svg>';
+}
+
+/** Reference to an icon of the sprite made by admin_icon_sprite(): a few bytes instead of the whole path. */
+function admin_icon_ref(string $name, int $size = 18): string
+{
+    return '<svg class="icon" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ic-' . h($name) . '"></use></svg>';
 }
 
 /** Opening of the standalone sign-in pages (login / forgot / reset): document head, brand panel and card header. */
@@ -186,7 +211,8 @@ function admin_nav(): array
         ['key' => 'film', 'label' => 'فیلم برند', 'url' => admin_url('settings/film'), 'icon' => 'film', 'perm' => 'film.view'],
         ['key' => 'process', 'label' => 'معماری تولید', 'url' => admin_url('settings/system'), 'icon' => 'workflow', 'perm' => 'process.view', 'module' => ['process', 'مراحل تولید']],
         ['key' => 'services', 'label' => 'خدمات و قابلیت‌ها', 'url' => admin_url('settings/services'), 'icon' => 'grid', 'perm' => 'services.view', 'module' => ['services', 'کارت‌های خدمات']],
-        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('settings/knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view', 'module' => ['knowledge', 'موضوعات و اصطلاحات']],
+        ['key' => 'knowledge', 'label' => 'دانشنامه و مجله', 'url' => admin_url('knowledge'), 'icon' => 'book', 'perm' => 'knowledge.view',
+            'children' => [['settings/knowledge', 'متن‌های بخش دانشنامه']]],
         ['key' => 'partnership', 'label' => 'همکاری و تماس', 'url' => admin_url('partnership'), 'icon' => 'link', 'perm' => 'partnership.view',
             'children' => [['settings/partnership', 'متن‌های بخش'], ['settings/contact', 'تماس با ما'], ['settings/guide', 'یادداشت انتقال']]],
         ['header' => 'محتوا و پیام‌ها'],
@@ -257,7 +283,8 @@ function admin_input(string $type, string $name, mixed $value, array $opt = []):
         }
     }
     if (!empty($opt['required'])) {
-        $attrs .= ' required';
+        // the browser cannot report a rich-text field: its textarea is hidden behind the editor, so admin.js checks it when the form is sent
+        $attrs .= ($type === 'html' || ($type === 'textarea' && empty($opt['plain']))) ? ' data-required="1"' : ' required';
     }
     if (!empty($opt['readonly'])) {
         $attrs .= ' readonly';
@@ -380,26 +407,29 @@ function admin_field(array $f): string
     $opt['class'] = $opt['class'] ?? '';
     $cls = 'field' . (!empty($f['half']) ? ' field-half' : '') . (!empty($f['third']) ? ' field-third' : '') . (!empty($f['two']) ? ' field-two' : '') . ($type === 'checkbox' ? ' field-check' : '');
     $hint = !empty($f['hint']) ? '<p class="hint">' . $f['hint'] . '</p>' : '';
-    $error = $GLOBALS['admin_errors'][$name] ?? null;
-    if ($error === null && ($tri || $bi)) {
-        // a trilingual field is validated per language ("title_fa", "title[fa]"): the message of the first failing language stands next to it
-        foreach (['fa', 'en', 'es'] as $l) {
+    // trilingual fields are validated per language ("title_fa", "title[fa]"): every message goes into its own language tab
+    $langErrors = [];
+    if ($tri || $bi) {
+        foreach (\App\Core\Lang::ALL as $l) {
             $k = $tri ? $name . '_' . $l : $name . '[' . $l . ']';
-            if (isset($GLOBALS['admin_errors'][$k])) { $error = $GLOBALS['admin_errors'][$k]; break; }
+            if (isset($GLOBALS['admin_errors'][$k])) {
+                $langErrors[$l] = (string) $GLOBALS['admin_errors'][$k];
+            }
         }
     }
+    $error = $langErrors ? reset($langErrors) : ($GLOBALS['admin_errors'][$name] ?? null);
     $errId = $id . '_err';
-    $errorHtml = $error ? '<p class="field-error" id="' . $errId . '">' . admin_icon('alert', 14) . ' ' . h((string) $error) . '</p>' : '';
+    $errorHtml = $error && !$langErrors ? '<p class="field-error" id="' . $errId . '">' . admin_icon('alert', 14) . ' ' . h((string) $error) . '</p>' : '';
     // the control itself says that it is invalid and points at its message (screen readers; admin.js focuses the first one)
-    $invalid = $error ? ' aria-invalid="true" aria-describedby="' . $errId . '"' : '';
-    if ($error) {
+    $invalid = ' aria-invalid="true" aria-describedby="' . $errId . '"';
+    if ($error && !$langErrors) {
         $opt['attrs'] = trim(($opt['attrs'] ?? '') . $invalid);
     }
 
     if ($type === 'checkbox') {
         $formAttr = !empty($f['form']) ? ' form="' . h((string) $f['form']) . '"' : '';
         return '<div class="' . $cls . '"><input type="hidden" name="' . h(admin_check_name($name)) . '" value="0"' . $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . '><label for="' . $id . '">'
-            . admin_check_box($name, $value == '1' || $value === true, $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . $invalid, $id) . ' <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
+            . admin_check_box($name, $value == '1' || $value === true, $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . ($error ? $invalid : ''), $id) . ' <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
     }
     if ($type === 'hidden') {
         return admin_input('hidden', $name, $value, $opt);
@@ -409,46 +439,61 @@ function admin_field(array $f): string
         // a trilingual control has no input with the base id: the label belongs to its Persian input
         $out .= '<div class="field-label"><label for="' . ($tri || $bi ? $id . '_fa' : $id) . '">' . $label . ($req ? ' <span class="req">*</span>' : '') . '</label>' . (!empty($f['badge']) ? '<span class="badge badge-light">' . h((string) $f['badge']) . '</span>' : '') . '</div>';
     }
-    if ($tri) {
-        // flat names "<name>_fa|en|es"; a failed submission re-fills them through admin_old()
-        $parts = [];
+    if ($tri || $bi) {
+        $inputs = [];
         foreach (['fa' => 'rtl', 'en' => 'ltr', 'es' => 'ltr'] as $l => $dir) {
             $o = $opt;
             $o['id'] = $id . '_' . $l;
-            $o['dir'] = $f['dir_' . $l] ?? $dir;
-            $mark = '';
+            if ($tri) {
+                // flat names "<name>_fa|en|es"; a failed submission re-fills them through admin_old()
+                $o['dir'] = $f['dir_' . $l] ?? $dir;
+                $v = admin_old($name . '_' . $l, is_array($value) ? (string) ($value[$l] ?? '') : '');
+                $inputName = $name . '_' . $l;
+            } else {
+                $o['dir'] = $f['dir_' . $l] ?? ($l === 'fa' ? ($f['dir'] ?? 'rtl') : $dir);
+                $v = is_array($value) ? (string) ($value[$l] ?? '') : ($l === 'fa' ? (string) $value : '');
+                $inputName = $name . '[' . $l . ']';
+            }
             if ($l !== 'fa') {
+                // required only where the field says so for this language ('required_en', 'required_es')
                 unset($o['required']);
                 if (!empty($f['required_' . $l])) {
                     $o['required'] = true;
-                    $mark = ' <span style="color:var(--gold)" title="الزامی">*</span>';
                 }
             }
-            $v = admin_old($name . '_' . $l, is_array($value) ? (string) ($value[$l] ?? '') : '');
-            $parts[] = '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . $mark . '</span>' . admin_input($type, $name . '_' . $l, $v, $o) . '</div>';
-        }
-        $out .= '<div class="bi bi-3">' . implode('', $parts) . '</div>';
-    } elseif ($bi) {
-        $out .= '<div class="bi bi-3">';
-        foreach (['fa' => 'rtl', 'en' => 'ltr', 'es' => 'ltr'] as $l => $dir) {
-            $o = $opt;
-            $o['dir'] = $f['dir_' . $l] ?? ($l === 'fa' ? ($f['dir'] ?? 'rtl') : $dir);
-            $mark = '';
-            if ($l !== 'fa') {
-                unset($o['required']);
-                if (!empty($f['required_' . $l])) {
-                    $o['required'] = true;
-                    $mark = ' <span style="color:var(--gold)" title="الزامی">*</span>';
-                }
+            if (isset($langErrors[$l])) {
+                $o['attrs'] = trim(($o['attrs'] ?? '') . ' aria-invalid="true" aria-describedby="' . $id . '_' . $l . '_err"');
             }
-            $o['id'] = $id . '_' . $l;
-            $out .= '<div class="bi-item"><span class="bi-tag bi-tag-' . $l . '">' . strtoupper($l) . $mark . '</span>' . admin_input($type, $name . '[' . $l . ']', is_array($value) ? (string) ($value[$l] ?? '') : ($l === 'fa' ? (string) $value : ''), $o) . '</div>';
+            $inputs[$l] = admin_input($type, $inputName, $v, $o);
         }
-        $out .= '</div>';
+        $out .= admin_lang_tabs($id, $label !== '' ? strip_tags($label) : $name, $inputs, $langErrors, ['fa' => $req, 'en' => !empty($f['required_en']), 'es' => !empty($f['required_es'])]);
     } else {
         $out .= admin_input($type, $name, $value, $opt);
     }
     return $out . $hint . $errorHtml . '</div>';
+}
+
+/**
+ * Three languages as tabs (Persian, English, Spanish), for a text that exists in all three.
+ *   $id prefixes the ids of the tabs and panels; $label names the tab list;
+ *   $inputs = ['fa' => html of the control, 'en' => …, 'es' => …]; $errors = ['en' => message]; $required = ['en' => true] marks the tab.
+ * The tab of the first language with an error is the open one. admin.js opens the others and starts their editors.
+ */
+function admin_lang_tabs(string $id, string $label, array $inputs, array $errors = [], array $required = []): string
+{
+    $names = ['fa' => 'فارسی', 'en' => 'English', 'es' => 'Español'];
+    $active = $errors ? (string) array_key_first($errors) : 'fa';
+    $tabs = '';
+    $panels = '';
+    foreach ($names as $l => $title) {
+        $on = $l === $active;
+        $err = $errors[$l] ?? null;
+        $tabs .= '<button type="button" class="lang-tab lang-tab-' . $l . ($on ? ' is-active' : '') . '" role="tab" id="' . $id . '_tab_' . $l . '" aria-selected="' . ($on ? 'true' : 'false') . '" aria-controls="' . $id . '_panel_' . $l . '" tabindex="' . ($on ? '0' : '-1') . '" data-lang-tab="' . $l . '">'
+            . '<span class="lang-dot" aria-hidden="true"></span>' . $title . (!empty($required[$l]) ? '<span class="req" title="الزامی">*</span>' : '') . ($err !== null ? '<span class="lang-err" title="این زبان خطا دارد" aria-label="خطا">!</span>' : '') . '</button>';
+        $panels .= '<div class="lang-panel lang-panel-' . $l . ($on ? ' is-active' : '') . '" role="tabpanel" id="' . $id . '_panel_' . $l . '" aria-labelledby="' . $id . '_tab_' . $l . '" data-lang-panel="' . $l . '">' . ($inputs[$l] ?? '')
+            . ($err !== null ? '<p class="field-error" id="' . $id . '_' . $l . '_err">' . admin_icon('alert', 14) . ' ' . h($err) . '</p>' : '') . '</div>';
+    }
+    return '<div class="lang-tabs" data-lang-tabs><div class="lang-tabbar" role="tablist" aria-label="' . h($label . ' — زبان') . '">' . $tabs . '</div>' . $panels . '</div>';
 }
 
 /** Buttons that trigger the media picker / direct upload inside a custom field layout; $target = CSS selector of the input they fill. */

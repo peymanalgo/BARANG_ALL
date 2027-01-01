@@ -185,13 +185,36 @@
   document.addEventListener('input', function (e) { markDirty(e.target); });
   document.addEventListener('change', function (e) { markDirty(e.target); });
   window.addEventListener('beforeunload', function (e) {
-    if (!document.querySelector('form[data-dirty]')) { return; }
+    // a form on its way to the server (its rich-text editors report their last changes while saving) must not hold the page
+    if (document.querySelector('form[data-sending]') || !document.querySelector('form[data-dirty]')) { return; }
     e.preventDefault();
     e.returnValue = ''; // the browser shows its own wording
   });
   document.addEventListener('submit', function (e) {
     var form = e.target;
     syncOrder(form);
+    // a rich-text field marked as required is checked here: its textarea is hidden behind the editor, so the browser could not report it
+    var missing = null;
+    form.querySelectorAll('textarea[data-editor][data-required]').forEach(function (ta) {
+      if (missing || ta.readOnly) { return; }
+      var ed = window.tinymce && tinymce.get(ta.id);
+      var text = ed ? ed.getContent({ format: 'text' }) : ta.value.replace(/<[^>]*>/g, '');
+      if (text.trim() === '') { missing = ta; }
+    });
+    if (missing) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var panel = missing.closest('[data-lang-panel]');
+      var label = (missing.closest('.field').querySelector('.field-label label') || {}).textContent || '';
+      if (panel && !panel.classList.contains('is-active')) { showLang(panel.closest('[data-lang-tabs]'), panel.getAttribute('data-lang-panel')); }
+      setTimeout(function () {
+        var ed = window.tinymce && tinymce.get(missing.id);
+        if (ed) { ed.focus(); } else if (!missing.closest('.lang-panel') || missing.closest('.lang-panel').classList.contains('is-active')) { missing.focus(); }
+        missing.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 250);
+      toast('«' + label.replace(/\*/g, '').trim() + (panel ? ' — ' + panel.closest('[data-lang-tabs]').querySelector('[data-lang-tab="' + panel.getAttribute('data-lang-panel') + '"]').textContent.replace(/\*/g, '').trim() : '') + '» الزامی است.', 6000);
+      return;
+    }
     // the pressed button cannot be pressed again while the form is on its way (it stays enabled so its name/value is still posted)
     form.querySelectorAll('button[type=submit],input[type=submit]').forEach(function (b) { b.classList.add('is-sending'); });
     if (e.submitter) { e.submitter.classList.add('is-sending'); } // a button that sits outside the form (form="…")
@@ -281,7 +304,11 @@
   }
   var EMOJI = ['😀', '😃', '😄', '😁', '😉', '😊', '😍', '😘', '😎', '🤔', '😐', '🙂', '🙄', '😥', '😭', '😅', '😂', '🤗', '🤝', '👏', '👍', '👎', '🙏', '💪', '✌️', '🎉', '✨', '⭐', '🌟', '💡', '❗', '❓', '✅', '❌', '⬅️', '➡️', '⬆️', '⬇️', '📞', '📧', '🌐', '🔒', '🎨', '📷', '🎬', '📚', '📌', '🔗', '🧵', '🪡', '📐', '🧭', '🎯', '🚀', '❤️', '💙', '🤍'];
   function initEditors(scope) {
-    var areas = (scope || document).querySelectorAll('textarea[data-editor]');
+    // a rich-text field in a language tab that is not open waits until its tab is opened (started invisible it would be sized wrong)
+    var areas = Array.prototype.filter.call((scope || document).querySelectorAll('textarea[data-editor]'), function (ta) {
+      var panel = ta.closest('[data-lang-panel]');
+      return !panel || !document.documentElement.classList.contains('js') || panel.classList.contains('is-active');
+    });
     if (!areas.length) { return; }
     loadEditor().then(function () {
       Array.prototype.forEach.call(areas, function (ta) {
@@ -428,6 +455,50 @@
     }
   }
 
+  /* ---------- language tabs (trilingual fields) ---------- */
+  /* The three languages of a field sit in three tabs. Only the open panel's editors are started; the others when their tab is opened. */
+  function showLang(group, lang, focus) {
+    var active = null;
+    group.querySelectorAll('[data-lang-tab]').forEach(function (t) {
+      var on = t.getAttribute('data-lang-tab') === lang;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      if (on) { active = t; }
+    });
+    group.querySelectorAll('[data-lang-panel]').forEach(function (p) {
+      var on = p.getAttribute('data-lang-panel') === lang;
+      p.classList.toggle('is-active', on);
+      p.setAttribute('aria-hidden', on ? 'false' : 'true');
+      if (on) { initEditors(p); }
+    });
+    if (focus && active) { active.focus(); }
+  }
+  document.addEventListener('click', function (e) {
+    var tab = e.target.closest('[data-lang-tab]');
+    if (tab) { showLang(tab.closest('[data-lang-tabs]'), tab.getAttribute('data-lang-tab')); }
+  });
+  // Left / Right move between the tabs in reading order; Home and End go to the first and the last
+  document.addEventListener('keydown', function (e) {
+    var tab = e.target.closest && e.target.closest('[data-lang-tab]');
+    if (!tab) { return; }
+    var tabs = Array.prototype.slice.call(tab.parentElement.querySelectorAll('[data-lang-tab]'));
+    var i = tabs.indexOf(tab), next = -1;
+    var rtl = getComputedStyle(tab.parentElement).direction === 'rtl';
+    if (e.key === 'ArrowLeft') { next = rtl ? i + 1 : i - 1; }
+    else if (e.key === 'ArrowRight') { next = rtl ? i - 1 : i + 1; }
+    else if (e.key === 'Home') { next = 0; }
+    else if (e.key === 'End') { next = tabs.length - 1; }
+    else { return; }
+    e.preventDefault();
+    if (tabs[next]) { showLang(tab.closest('[data-lang-tabs]'), tabs[next].getAttribute('data-lang-tab'), true); }
+  });
+  // a required field in a closed language tab is opened before the browser reports it (it could not focus an invisible field)
+  document.addEventListener('invalid', function (e) {
+    var panel = e.target.closest && e.target.closest('[data-lang-panel]');
+    if (panel && !panel.classList.contains('is-active')) { showLang(panel.closest('[data-lang-tabs]'), panel.getAttribute('data-lang-panel')); }
+  }, true);
+
   /* ---------- repeater ---------- */
   function renumber(rep) {
     var rows = rep.querySelectorAll('[data-rep-rows] [data-rep-row]');
@@ -461,6 +532,9 @@
         var old = el.id, nw = old + '_r' + (max + 1);
         el.id = nw;
         row.querySelectorAll('label[for="' + old + '"]').forEach(function (l) { l.htmlFor = nw; });
+        row.querySelectorAll('[aria-describedby="' + old + '"],[aria-controls="' + old + '"],[aria-labelledby="' + old + '"]').forEach(function (x) {
+          ['aria-describedby', 'aria-controls', 'aria-labelledby'].forEach(function (a) { if (x.getAttribute(a) === old) { x.setAttribute(a, nw); } });
+        });
         row.querySelectorAll('[aria-describedby="' + old + '"]').forEach(function (x) { x.setAttribute('aria-describedby', nw); });
       });
       rows.appendChild(row);
@@ -777,6 +851,69 @@
       li.hidden = v !== '' && li.getAttribute('data-search').indexOf(v) === -1;
     });
   });
+
+  /* ---------- knowledge tree: open and close branches, remember them, filter the nodes ---------- */
+  var tree = document.querySelector('[data-ktree]');
+  if (tree) {
+    var state = {};
+    try { state = JSON.parse(sessionStorage.getItem('kb-tree') || '{}') || {}; } catch (err) { state = {}; }
+    var remember = function () { try { sessionStorage.setItem('kb-tree', JSON.stringify(state)); } catch (err) { } };
+    var branches = Array.prototype.slice.call(tree.querySelectorAll('.ktree-topic'));
+    // a branch is open when the page names it (the selected node sits in it), the visitor opened it, or everything is open
+    var isOpen = function (li, filtering, hit) {
+      if (filtering) { return hit; }
+      if (state.all === 'open') { return true; }
+      if (state.all === 'closed') { return li.getAttribute('data-open') === '1'; }
+      return li.getAttribute('data-open') === '1' || !!state[li.getAttribute('data-id')];
+    };
+    var draw = function (li, open) {
+      li.classList.toggle('is-open', open);
+      var t = li.querySelector(':scope > .ktree-row [data-ktree-toggle]');
+      if (t) { t.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    };
+    branches.forEach(function (li) { draw(li, isOpen(li)); });
+    tree.addEventListener('click', function (e) {
+      var toggle = e.target.closest('[data-ktree-toggle]');
+      if (toggle) {
+        e.preventDefault();
+        var li = toggle.closest('.ktree-topic');
+        delete state.all;
+        state[li.getAttribute('data-id')] = !li.classList.contains('is-open');
+        remember();
+        draw(li, isOpen(li));
+        return;
+      }
+      var expand = e.target.closest('[data-ktree-expand]');
+      if (expand) { e.preventDefault(); state.all = expand.getAttribute('data-ktree-expand'); remember(); branches.forEach(function (li) { draw(li, isOpen(li)); }); }
+    });
+    // searching: every node that does not match is hidden, and every branch with a match is open until the search is cleared
+    var filter = tree.querySelector('[data-ktree-filter]');
+    var emptyNote = tree.querySelector('[data-ktree-filter-empty]');
+    var timer = null;
+    var applyFilter = function () {
+      var q = (filter.value || '').trim().toLowerCase();
+      var any = false;
+      tree.querySelectorAll('.ktree-term').forEach(function (li) {
+        var hit = q === '' || li.getAttribute('data-search').indexOf(q) !== -1;
+        li.classList.toggle('is-filtered-out', !hit);
+        if (q !== '' && hit) { any = true; }
+      });
+      branches.forEach(function (li) {
+        var self = q === '' || li.getAttribute('data-search').indexOf(q) !== -1;
+        var hit = q === '' || !!li.querySelector('.ktree-term:not(.is-filtered-out)');
+        li.classList.toggle('is-filtered-out', !(self || hit));
+        draw(li, isOpen(li, q !== '', self || hit));
+      });
+      if (emptyNote) { emptyNote.hidden = q === '' || any; }
+    };
+    if (filter) {
+      filter.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(applyFilter, 120); });
+      filter.addEventListener('keydown', function (e) { if (e.key === 'Escape') { filter.value = ''; applyFilter(); } });
+    }
+    // the selected node is brought into view inside the tree
+    var selected = tree.querySelector('.ktree-row.is-selected');
+    if (selected) { requestAnimationFrame(function () { selected.scrollIntoView({ block: 'nearest' }); }); }
+  }
 
   initEditors(document);
 

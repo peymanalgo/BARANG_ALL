@@ -15,61 +15,101 @@ final class KnowledgeController extends Controller
     protected string $title = 'دانشنامه و مجله';
     protected string $nav = 'knowledge';
 
-    private const PER_PAGE = 50;
-
     public function routes(Router $router): void
     {
-        $router->get('/knowledge', fn () => $this->topics());
+        $router->get('/knowledge', fn () => $this->tree());
         $router->post('/knowledge/reorder', fn () => $this->reorderTopics());
-        $router->get('/knowledge/new', fn () => $this->topicForm(null));
         $router->post('/knowledge', fn () => $this->topicSave(null));
-        $router->get('/knowledge/terms', fn () => $this->terms());
-        $router->get('/knowledge/terms/new', fn () => $this->termForm(null));
         $router->post('/knowledge/terms', fn () => $this->termSave(null));
-        $router->get('/knowledge/terms/{id:[a-zA-Z0-9_-]+}', fn (array $p) => $this->termForm((string) $p['id']));
         $router->post('/knowledge/terms/{id:[a-zA-Z0-9_-]+}', fn (array $p) => $this->termSave((string) $p['id']));
         $router->post('/knowledge/terms/{id:[a-zA-Z0-9_-]+}/delete', fn (array $p) => $this->termDelete((string) $p['id']));
-        $router->get('/knowledge/{id:[a-zA-Z0-9_-]+}', fn (array $p) => $this->topicForm((string) $p['id']));
         $router->post('/knowledge/{id:[a-zA-Z0-9_-]+}', fn (array $p) => $this->topicSave((string) $p['id']));
         $router->post('/knowledge/{id:[a-zA-Z0-9_-]+}/delete', fn (array $p) => $this->topicDelete((string) $p['id']));
+        // the addresses of the earlier list and form pages lead to the tree now (bookmarks, old links)
+        $router->get('/knowledge/new', fn () => redirect(admin_url('knowledge') . '?new=topic'));
+        $router->get('/knowledge/terms', fn () => redirect(admin_url('knowledge')));
+        $router->get('/knowledge/terms/new', fn () => redirect(admin_url('knowledge') . '?new=term' . ((string) $this->req->query('topic', '') !== '' ? '&topic=' . rawurlencode((string) $this->req->query('topic', '')) : '')));
+        $router->get('/knowledge/terms/{id:[a-zA-Z0-9_-]+}', fn (array $p) => redirect(admin_url('knowledge') . '?sel=' . rawurlencode((string) $p['id'])));
+        $router->get('/knowledge/{id:[a-zA-Z0-9_-]+}', fn (array $p) => redirect(admin_url('knowledge') . '?sel=' . rawurlencode((string) $p['id'])));
     }
 
-    /* ------------------------------------------------------------------ topics */
+    /* ------------------------------------------------------------------ tree + editor */
 
-    private function topics(): void
+    /** Where the tree page sends the browser after a change: the same node stays selected. */
+    private static function treeUrl(?string $sel = null): string
+    {
+        return admin_url('knowledge') . ($sel !== null && $sel !== '' ? '?sel=' . rawurlencode($sel) : '');
+    }
+
+    /** The tree of topics with their indexes (related indexes); the editor of the selected node, or of a new one, stands next to it. */
+    private function tree(): void
     {
         $this->protect();
-        $rows = Database::fetchAll('SELECT t.*, (SELECT COUNT(*) FROM kb_terms x WHERE x.topic_id = t.id) AS terms, (SELECT COUNT(*) FROM kb_terms x WHERE x.topic_id = t.id AND x.enabled = 1) AS terms_on, (SELECT COUNT(*) FROM kb_reading r WHERE r.topic_id = t.id) AS reading, (SELECT COUNT(*) FROM kb_references f WHERE f.topic_id = t.id) AS refs FROM kb_topics t ORDER BY t.sort, t.id');
-        $this->render('knowledge/topics', ['rows' => $rows]);
+        $topics = Database::fetchAll('SELECT k.id, k.title_fa, k.title_en, k.title_es, k.enabled, (SELECT COUNT(*) FROM kb_terms x WHERE x.topic_id = k.id) AS terms FROM kb_topics k ORDER BY k.sort, k.id');
+        $byTopic = [];
+        foreach (Database::fetchAll('SELECT id, topic_id, title_fa, title_en, title_es, enabled FROM kb_terms ORDER BY topic_id, sort, id') as $t) {
+            $byTopic[(string) $t['topic_id']][] = $t;
+        }
+        $sel = trim((string) $this->req->query('sel', ''));
+        $new = trim((string) $this->req->query('new', ''));
+        $editor = ['kind' => 'none', 'row' => null, 'topicId' => ''];
+        if ($new === 'topic') {
+            $editor = ['kind' => 'topic', 'row' => null, 'topicId' => ''] + $this->topicFormData(null);
+        } elseif ($new === 'term') {
+            $topicId = (string) $this->req->query('topic', '');
+            if (!$topics) {
+                \App\Core\Session::flash('error', 'ابتدا یک موضوع بسازید؛ هر شاخص باید به یک موضوع تعلق داشته باشد.');
+            } elseif (!Database::fetch('SELECT id FROM kb_topics WHERE id = ?', [$topicId])) {
+                $topicId = (string) $topics[0]['id'];
+            }
+            $editor = $topics ? ['kind' => 'term', 'row' => null] + $this->termFormData(null, $topicId) : $editor;
+        } elseif ($sel !== '') {
+            $row = Database::fetch('SELECT * FROM kb_topics WHERE id = ?', [$sel]);
+            if ($row) {
+                $editor = ['kind' => 'topic', 'row' => $row, 'topicId' => (string) $row['id']] + $this->topicFormData((string) $row['id']);
+            } else {
+                $row = Database::fetch('SELECT * FROM kb_terms WHERE id = ?', [$sel]);
+                if (!$row) {
+                    HttpException::abort(404, 'موضوع یا شاخص پیدا نشد.');
+                }
+                $editor = ['kind' => 'term', 'row' => $row] + $this->termFormData((string) $row['id'], (string) $row['topic_id']);
+            }
+        }
+        $this->render('knowledge/tree', ['topics' => $topics, 'byTopic' => $byTopic, 'editor' => $editor, 'sel' => $sel]);
+    }
+
+    /** Form data of a topic editor: its reading links, references, and every term a reading link may point at. */
+    private function topicFormData(?string $id): array
+    {
+        $reading = $id ? Database::fetchAll('SELECT * FROM kb_reading WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
+        $references = $id ? Database::fetchAll('SELECT * FROM kb_references WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
+        // reading links may point at a term of any topic (the prototype does this for several research records)
+        $allTerms = Database::fetchAll('SELECT x.id, x.topic_id, x.title_fa, x.title_en, k.title_fa AS topic_fa, k.title_en AS topic_en, k.sort AS topic_sort FROM kb_terms x JOIN kb_topics k ON k.id = x.topic_id ORDER BY k.sort, k.id, x.sort, x.id');
+        return ['reading' => $reading, 'references' => $references, 'allTerms' => $allTerms];
+    }
+
+    /** Form data of an index (term) editor: the topics it can belong to and the other indexes of its topic. */
+    private function termFormData(?string $id, string $topicId): array
+    {
+        $topics = Database::fetchAll('SELECT id, title_fa, title_en FROM kb_topics ORDER BY sort, id');
+        $siblings = Database::fetchAll('SELECT id, title_fa, title_en FROM kb_terms WHERE topic_id = ? ORDER BY sort, id', [$topicId]);
+        return ['topics' => $topics, 'topicId' => $topicId, 'siblings' => $siblings];
     }
 
     private function reorderTopics(): void
     {
         $this->protect('edit');
-        $ids = array_values(array_filter(array_map('trim', explode(',', $this->str('order')))));
+        $ids = array_values(array_unique(array_filter(array_map('trim', explode(',', $this->str('order'))))));
         $n = 0;
         foreach ($ids as $i => $id) {
             $n += Database::exec('UPDATE kb_topics SET sort = ? WHERE id = ?', [$i + 1, $id]);
         }
-        $this->bump();
-        $this->audit('reorder', 'kb_topic');
-        $this->redirect(admin_url('knowledge'), 'ترتیب موضوعات ذخیره شد.');
-    }
-
-    private function topicForm(?string $id): void
-    {
-        $this->protect();
-        $row = $id ? Database::fetch('SELECT * FROM kb_topics WHERE id = ?', [$id]) : null;
-        if ($id && !$row) {
-            HttpException::abort(404, 'موضوع پیدا نشد.');
+        if ($n) {
+            $this->bump();
+            $this->audit('reorder', 'kb_topic');
         }
-        $reading = $id ? Database::fetchAll('SELECT * FROM kb_reading WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
-        $references = $id ? Database::fetchAll('SELECT * FROM kb_references WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
-        $terms = $id ? Database::fetchAll('SELECT id, title_fa, title_en, title_es, enabled FROM kb_terms WHERE topic_id = ? ORDER BY sort, id', [$id]) : [];
-        // reading links may point at a term of any topic (the prototype does this for several research records)
-        $allTerms = Database::fetchAll('SELECT x.id, x.topic_id, x.title_fa, x.title_en, k.title_fa AS topic_fa, k.title_en AS topic_en, k.sort AS topic_sort FROM kb_terms x JOIN kb_topics k ON k.id = x.topic_id ORDER BY k.sort, k.id, x.sort, x.id');
-        $this->title = $row ? 'ویرایش موضوع: ' . str_limit(Sanitize::text((string) $row['title_fa']), 40) : 'موضوع جدید';
-        $this->render('knowledge/topic', ['row' => $row, 'reading' => $reading, 'references' => $references, 'terms' => $terms, 'allTerms' => $allTerms]);
+        $sel = (string) $this->req->input('sel', '');
+        $this->redirect(self::treeUrl($sel), $n ? 'ترتیب موضوعات ذخیره شد.' : 'تغییری اعمال نشد.');
     }
 
     private function topicSave(?string $id): void
@@ -177,7 +217,7 @@ final class KnowledgeController extends Controller
         });
         $this->audit($isNew ? 'create' : 'update', 'kb_topic', $tid, ['title' => Sanitize::text($titleFa)]);
         $this->bump();
-        $this->redirect(admin_url('knowledge/' . $tid), $isNew ? 'موضوع جدید ساخته شد. اکنون اصطلاحات آن را اضافه کنید.' : 'موضوع ذخیره شد.');
+        $this->redirect(self::treeUrl($tid), $isNew ? 'موضوع جدید ساخته شد. اکنون شاخص‌های آن را اضافه کنید.' : 'موضوع ذخیره شد.');
     }
 
     private function topicDelete(string $id): void
@@ -187,58 +227,13 @@ final class KnowledgeController extends Controller
         if (!$row) {
             HttpException::abort(404, 'موضوع پیدا نشد.');
         }
-        Database::delete('kb_topics', 'id = ?', [$id]); // terms, reading links and references cascade
+        Database::delete('kb_topics', 'id = ?', [$id]); // indexes, reading links and references cascade
         $this->audit('delete', 'kb_topic', $id, ['title' => Sanitize::text((string) $row['title_fa'])]);
         $this->bump();
-        $this->redirect(admin_url('knowledge'), 'موضوع همراه با اصطلاحاتش حذف شد.');
+        $this->redirect(self::treeUrl(), 'موضوع همراه با همهٔ شاخص‌هایش حذف شد.');
     }
 
-    /* ------------------------------------------------------------------ terms */
-
-    private function terms(): void
-    {
-        $this->protect();
-        $q = trim((string) $this->req->query('q', ''));
-        $topic = (string) $this->req->query('topic', '');
-        $where = [];
-        $params = [];
-        if ($q !== '') {
-            // % and _ are searched for literally
-            $like = '%' . addcslashes($q, '%_\\') . '%';
-            $where[] = '(t.title_fa LIKE ? OR t.title_en LIKE ? OR t.title_es LIKE ? OR t.id LIKE ?)';
-            array_push($params, $like, $like, $like, $like);
-        }
-        if ($topic !== '' && Database::fetch('SELECT id FROM kb_topics WHERE id = ?', [$topic])) {
-            $where[] = 't.topic_id = ?';
-            $params[] = $topic;
-        } else {
-            $topic = '';
-        }
-        $w = $where ? implode(' AND ', $where) : '1=1';
-        [$page, $offset] = $this->paging(self::PER_PAGE);
-        $total = (int) Database::value('SELECT COUNT(*) FROM kb_terms t WHERE ' . $w, $params);
-        $rows = Database::fetchAll('SELECT t.*, k.title_fa AS topic_fa, k.title_en AS topic_en FROM kb_terms t JOIN kb_topics k ON k.id = t.topic_id WHERE ' . $w . ' ORDER BY k.sort, k.id, t.sort, t.id LIMIT ' . self::PER_PAGE . ' OFFSET ' . $offset, $params);
-        $topics = Database::fetchAll('SELECT id, title_fa, title_en, (SELECT COUNT(*) FROM kb_terms x WHERE x.topic_id = k.id) AS n FROM kb_topics k ORDER BY sort, id');
-        $this->render('knowledge/terms', ['rows' => $rows, 'total' => $total, 'page' => $page, 'perPage' => self::PER_PAGE, 'q' => $q, 'topic' => $topic, 'topics' => $topics]);
-    }
-
-    private function termForm(?string $id): void
-    {
-        $this->protect();
-        $row = $id ? Database::fetch('SELECT * FROM kb_terms WHERE id = ?', [$id]) : null;
-        if ($id && !$row) {
-            HttpException::abort(404, 'اصطلاح پیدا نشد.');
-        }
-        $topics = Database::fetchAll('SELECT id, title_fa, title_en FROM kb_topics ORDER BY sort, id');
-        if (!$topics) {
-            \App\Core\Session::flash('error', 'ابتدا یک موضوع بسازید؛ هر اصطلاح باید به یک موضوع تعلق داشته باشد.');
-            redirect(admin_url('knowledge/new'));
-        }
-        $topicId = $row ? (string) $row['topic_id'] : (string) ($this->req->query('topic', $topics[0]['id']));
-        $siblings = Database::fetchAll('SELECT id, title_fa, title_en FROM kb_terms WHERE topic_id = ? ORDER BY sort, id', [$topicId]);
-        $this->title = $row ? 'ویرایش اصطلاح: ' . str_limit(Sanitize::text((string) $row['title_fa']), 40) : 'اصطلاح جدید';
-        $this->render('knowledge/term', ['row' => $row, 'topics' => $topics, 'topicId' => $topicId, 'siblings' => $siblings]);
-    }
+    /* ------------------------------------------------------------------ indexes (terms) */
 
     private function termSave(?string $id): void
     {
@@ -253,7 +248,7 @@ final class KnowledgeController extends Controller
         $titleEn = mb_substr($this->html('title_en', 'inline'), 0, 500);
         $titleEs = mb_substr($this->html('title_es', 'inline'), 0, 500);
         if (Sanitize::text($titleFa) === '' && Sanitize::text($titleEn) === '') {
-            $this->back('عنوان اصطلاح (فارسی یا انگلیسی) را وارد کنید.', [], $body);
+            $this->back('عنوان شاخص (فارسی یا انگلیسی) را وارد کنید.', [], $body);
         }
         $related = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,]+/', (string) ($body['related'] ?? ''))))));
         $related = array_slice(array_filter($related, static fn ($r) => Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$r])), 0, 12);
@@ -264,7 +259,7 @@ final class KnowledgeController extends Controller
         ];
         if ($id) {
             if (!Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$id])) {
-                HttpException::abort(404, 'اصطلاح پیدا نشد.');
+                HttpException::abort(404, 'شاخص پیدا نشد.');
             }
             Database::update('kb_terms', $data, 'id = ?', [$id]);
             $action = 'update';
@@ -274,7 +269,7 @@ final class KnowledgeController extends Controller
                 $slug = 'kb-term-' . substr(md5($topicId . '|' . Sanitize::text($titleEn) . '|' . microtime(true)), 0, 10);
             }
             if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
-                $this->back('شناسه اصطلاح فقط می‌تواند شامل حروف کوچک انگلیسی، عدد و خط تیره باشد.', [], $body);
+                $this->back('شناسه شاخص فقط می‌تواند شامل حروف کوچک انگلیسی، عدد و خط تیره باشد.', [], $body);
             }
             if (Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$slug])) {
                 $this->back('این شناسه قبلاً استفاده شده است؛ شناسه دیگری وارد کنید یا آن را خالی بگذارید.', [], $body);
@@ -287,7 +282,7 @@ final class KnowledgeController extends Controller
         }
         $this->audit($action, 'kb_term', $id, ['title' => Sanitize::text($titleFa)]);
         $this->bump();
-        $this->redirect(admin_url('knowledge/terms/' . $id), $action === 'create' ? 'اصطلاح جدید ساخته شد.' : 'اصطلاح ذخیره شد.');
+        $this->redirect(self::treeUrl($id), $action === 'create' ? 'شاخص جدید ساخته شد.' : 'شاخص ذخیره شد.');
     }
 
     private function termDelete(string $id): void
@@ -295,10 +290,10 @@ final class KnowledgeController extends Controller
         $this->protect('edit');
         $row = Database::fetch('SELECT * FROM kb_terms WHERE id = ?', [$id]);
         if (!$row) {
-            HttpException::abort(404, 'اصطلاح پیدا نشد.');
+            HttpException::abort(404, 'شاخص پیدا نشد.');
         }
         Database::delete('kb_terms', 'id = ?', [$id]);
-        // drop dangling links to it (reading links of topics, "related" lists of other terms)
+        // drop dangling links to it (reading links of topics, "related" lists of other indexes)
         Database::delete('kb_reading', 'target = ?', [$id]);
         foreach (Database::fetchAll('SELECT id, related FROM kb_terms WHERE related LIKE ?', ['%' . $id . '%']) as $t) {
             $ids = array_values(array_diff(preg_split('/\s+/', (string) $t['related']), [$id]));
@@ -306,6 +301,7 @@ final class KnowledgeController extends Controller
         }
         $this->audit('delete', 'kb_term', $id, ['title' => Sanitize::text((string) $row['title_fa'])]);
         $this->bump();
-        $this->redirect(admin_url('knowledge/terms'), 'اصطلاح حذف شد.');
+        // back to the tree with the topic of the deleted index open
+        $this->redirect(self::treeUrl((string) $row['topic_id']), 'شاخص حذف شد.');
     }
 }

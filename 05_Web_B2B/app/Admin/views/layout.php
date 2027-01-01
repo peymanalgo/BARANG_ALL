@@ -23,6 +23,7 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
 <meta name="robots" content="noindex,nofollow">
 <meta name="csrf-token" content="<?= h(\App\Core\Csrf::token()) ?>">
 <title><?= e($title) ?> — کنترل پنل برنگ</title>
+<script>document.documentElement.classList.add('js')</script>
 <link rel="icon" href="/media/seed/brand/favicon-32.png">
 <link rel="stylesheet" href="<?= admin_asset('admin.css') ?>">
 </head>

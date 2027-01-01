@@ -22,9 +22,7 @@ $canEdit = $can('sections.edit');
           <tr>
             <th scope="col" style="width:40px"></th>
             <th scope="col">نمایش</th>
-            <th scope="col">نام فصل (فارسی) — نوار و فهرست فصل‌ها</th>
-            <th scope="col">نام فصل (انگلیسی)</th>
-            <th scope="col">نام فصل (اسپانیایی)</th>
+            <th scope="col">نام فصل — نوار و فهرست فصل‌ها</th>
             <th scope="col">عنوان مدیریتی بخش</th>
             <th scope="col">رنگ فصل</th>
             <th scope="col">شناسه بخش (anchor)</th>
@@ -43,9 +41,14 @@ $canEdit = $can('sections.edit');
               <button type="button" class="btn btn-ghost btn-xs" data-move="down" title="پایین" aria-label="پایین"<?= $canEdit ? '' : ' disabled' ?>><?= admin_icon('arrow-down', 14) ?></button>
             </td>
             <td class="check-cell"><input type="checkbox" name="rows[<?= $id ?>][enabled]" value="1"<?= $r['enabled'] ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?> aria-label="نمایش فصل"></td>
-            <td><input class="input" name="rows[<?= $id ?>][chapter_fa]" value="<?= e($ro['chapter_fa'] ?? $r['chapter_fa']) ?>" required aria-label="نام فصل (فارسی)"<?= $canEdit ? '' : ' readonly' ?>></td>
-            <td><input class="input" name="rows[<?= $id ?>][chapter_en]" value="<?= e($ro['chapter_en'] ?? $r['chapter_en']) ?>" dir="ltr" aria-label="نام فصل (انگلیسی)"<?= $canEdit ? '' : ' readonly' ?>></td>
-            <td><input class="input" name="rows[<?= $id ?>][chapter_es]" value="<?= e($ro['chapter_es'] ?? (string) ($r['chapter_es'] ?? '')) ?>" dir="ltr" aria-label="نام فصل (اسپانیایی)"<?= $canEdit ? '' : ' readonly' ?>></td>
+            <td class="cell-lang">
+              <?php // the chapter name in its three languages: one tab per language ?>
+              <?= admin_lang_tabs('sec' . $id, 'نام فصل', [
+                'fa' => '<input class="input" id="sec' . $id . '_fa" name="rows[' . $id . '][chapter_fa]" value="' . h($ro['chapter_fa'] ?? $r['chapter_fa']) . '" required aria-label="نام فصل (فارسی)"' . ($canEdit ? '' : ' readonly') . '>',
+                'en' => '<input class="input" id="sec' . $id . '_en" name="rows[' . $id . '][chapter_en]" value="' . h($ro['chapter_en'] ?? $r['chapter_en']) . '" dir="ltr" aria-label="نام فصل (انگلیسی)"' . ($canEdit ? '' : ' readonly') . '>',
+                'es' => '<input class="input" id="sec' . $id . '_es" name="rows[' . $id . '][chapter_es]" value="' . h($ro['chapter_es'] ?? (string) ($r['chapter_es'] ?? '')) . '" dir="ltr" aria-label="نام فصل (اسپانیایی)"' . ($canEdit ? '' : ' readonly') . '>',
+              ], [], ['fa' => true]) ?>
+            </td>
             <td><input class="input" name="rows[<?= $id ?>][title_fa]" value="<?= e($ro['title_fa'] ?? $r['title_fa']) ?>" aria-label="عنوان مدیریتی بخش"<?= $canEdit ? '' : ' readonly' ?>></td>
             <td><input class="input" type="color" name="rows[<?= $id ?>][accent]" value="<?= e($ro['accent'] ?? ($r['accent'] ?: '#0C286E')) ?>" aria-label="رنگ فصل"<?= $canEdit ? '' : ' disabled' ?>></td>
             <td><code class="cell-sub"><?= e($r['anchor'] ?: $r['slug']) ?></code><div class="cell-sub"><?= e($r['slug']) ?></div></td>
