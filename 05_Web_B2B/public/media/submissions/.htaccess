@@ -1,0 +1,8 @@
+# files visitors send with the public forms: served as static files only — every extension type a server could execute is denied
+<FilesMatch "\.(php\d*|phtml|phar|phps|pht|pgif|shtml?|stm|pl|py|cgi|sh|bash|fcgi|htaccess|htpasswd|suspected)$">
+  Require all denied
+</FilesMatch>
+Options -ExecCGI -Indexes
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>

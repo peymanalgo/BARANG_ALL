@@ -307,9 +307,42 @@ final class SiteData
             'art' => $art, 'worlds' => $worlds, 'scenes' => $sceneRows,
             'ids' => $ids, 'layouts' => $layouts, 'ratios' => $ratios,
             'categories' => $categories, 'categoryNames' => $categoryNames, 'names' => $names, 'colors' => $colors,
-            'families' => $this->s('hero', 'families', []),
+            'families' => self::familyIndices($this->s('hero', 'families', []), array_map('intval', array_column($sceneRows, 'id'))),
             'categoryCount' => array_sum(array_map('count', $categories)),
         ];
+    }
+
+    /**
+     * The piece families as scene numbers for this page. They are stored by scene id (["ids" => [[id, id], …]]), so that
+     * disabling, deleting or reordering a scene never moves a family onto other scenes; a plain list is the older format and
+     * is taken as scene numbers as it is. A scene this page does not show leaves its family; a family left empty is dropped.
+     */
+    public static function familyIndices(mixed $stored, array $sceneIds): array
+    {
+        $groups = is_array($stored) ? ($stored['ids'] ?? $stored) : [];
+        if (!is_array($groups)) {
+            return [];
+        }
+        if (!is_array($stored) || !array_key_exists('ids', $stored)) {
+            return array_values(array_filter($groups, 'is_array'));
+        }
+        $pos = array_flip($sceneIds); // scene id => scene number
+        $out = [];
+        foreach ($groups as $g) {
+            if (!is_array($g)) {
+                continue;
+            }
+            $nums = [];
+            foreach ($g as $id) {
+                if (isset($pos[(int) $id])) {
+                    $nums[] = $pos[(int) $id];
+                }
+            }
+            if ($nums) {
+                $out[] = $nums;
+            }
+        }
+        return $out;
     }
 
     /** CSS custom properties that replace the prototype's embedded data-URI images. */

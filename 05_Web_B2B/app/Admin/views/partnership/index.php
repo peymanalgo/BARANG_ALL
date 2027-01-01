@@ -20,7 +20,10 @@ $canEdit = $can('partnership.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col" style="width:52px"></th><th scope="col">برچسب</th><th scope="col">مسیر</th><th scope="col">دکمه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody data-sortable>
       <?php foreach ($rows as $r): ?>
         <tr data-id="<?= $r['id'] ?>">

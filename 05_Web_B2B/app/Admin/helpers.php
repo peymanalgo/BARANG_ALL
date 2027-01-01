@@ -381,12 +381,25 @@ function admin_field(array $f): string
     $cls = 'field' . (!empty($f['half']) ? ' field-half' : '') . (!empty($f['third']) ? ' field-third' : '') . (!empty($f['two']) ? ' field-two' : '') . ($type === 'checkbox' ? ' field-check' : '');
     $hint = !empty($f['hint']) ? '<p class="hint">' . $f['hint'] . '</p>' : '';
     $error = $GLOBALS['admin_errors'][$name] ?? null;
-    $errorHtml = $error ? '<p class="field-error">' . admin_icon('alert', 14) . ' ' . h((string) $error) . '</p>' : '';
+    if ($error === null && ($tri || $bi)) {
+        // a trilingual field is validated per language ("title_fa", "title[fa]"): the message of the first failing language stands next to it
+        foreach (['fa', 'en', 'es'] as $l) {
+            $k = $tri ? $name . '_' . $l : $name . '[' . $l . ']';
+            if (isset($GLOBALS['admin_errors'][$k])) { $error = $GLOBALS['admin_errors'][$k]; break; }
+        }
+    }
+    $errId = $id . '_err';
+    $errorHtml = $error ? '<p class="field-error" id="' . $errId . '">' . admin_icon('alert', 14) . ' ' . h((string) $error) . '</p>' : '';
+    // the control itself says that it is invalid and points at its message (screen readers; admin.js focuses the first one)
+    $invalid = $error ? ' aria-invalid="true" aria-describedby="' . $errId . '"' : '';
+    if ($error) {
+        $opt['attrs'] = trim(($opt['attrs'] ?? '') . $invalid);
+    }
 
     if ($type === 'checkbox') {
         $formAttr = !empty($f['form']) ? ' form="' . h((string) $f['form']) . '"' : '';
         return '<div class="' . $cls . '"><input type="hidden" name="' . h(admin_check_name($name)) . '" value="0"' . $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . '><label for="' . $id . '">'
-            . admin_check_box($name, $value == '1' || $value === true, $formAttr . (!empty($f['readonly']) ? ' disabled' : ''), $id) . ' <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
+            . admin_check_box($name, $value == '1' || $value === true, $formAttr . (!empty($f['readonly']) ? ' disabled' : '') . $invalid, $id) . ' <span>' . $label . '</span></label>' . $hint . $errorHtml . '</div>';
     }
     if ($type === 'hidden') {
         return admin_input('hidden', $name, $value, $opt);
@@ -470,7 +483,7 @@ function admin_pager(int $total, int $perPage, int $page, string $base, array $q
 
 function admin_badge(string $text, string $kind = 'light'): string
 {
-    $kind = $kind === 'danger' ? 'error' : $kind; // the style sheet has no badge-danger
+    $kind = $kind === 'danger' ? 'error' : $kind; // both names exist in the style sheet; "error" is the one the other badges use
     return '<span class="badge badge-' . h($kind) . '">' . h($text) . '</span>';
 }
 
@@ -492,15 +505,18 @@ function admin_alerts(): string
     $error = $GLOBALS['admin_flash_error'] ?? null;
     $html = '';
     if ($ok) {
-        $html .= '<div class="alert alert-ok">' . admin_icon('check') . '<div>' . h((string) $ok) . '</div></div>';
+        $html .= '<div class="alert alert-ok" role="status">' . admin_icon('check') . '<div>' . h((string) $ok) . '</div></div>';
     }
     if ($error) {
-        $html .= '<div class="alert alert-error">' . admin_icon('alert') . '<div>' . h((string) $error) . '</div></div>';
+        $html .= '<div class="alert alert-error" role="alert">' . admin_icon('alert') . '<div>' . h((string) $error) . '</div></div>';
     }
     $errors = admin_errors();
     if ($errors) {
-        $html .= '<div class="alert alert-error">' . admin_icon('alert') . '<div><strong>لطفاً خطاهای زیر را برطرف کنید:</strong><ul>' .
-            implode('', array_map(static fn ($m) => '<li>' . h((string) $m) . '</li>', array_slice(array_unique($errors), 0, 6))) . '</ul></div></div>';
+        $list = array_values(array_unique($errors));
+        // the rest is not dropped: each message also stands next to its own field
+        $more = count($list) > 6 ? '<li class="muted">… و ' . fa_num(count($list) - 6) . ' خطای دیگر؛ هر کدام کنار فیلد خودش نوشته شده است.</li>' : '';
+        $html .= '<div class="alert alert-error" role="alert">' . admin_icon('alert') . '<div><strong>لطفاً خطاهای زیر را برطرف کنید:</strong><ul>' .
+            implode('', array_map(static fn ($m) => '<li>' . h((string) $m) . '</li>', array_slice($list, 0, 6))) . $more . '</ul></div></div>';
     }
     return $html;
 }

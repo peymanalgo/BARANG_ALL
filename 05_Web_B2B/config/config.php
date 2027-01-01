@@ -23,10 +23,10 @@ return [
 
     'session' => [
         'name'   => 'barang_sid',
-        'lifetime' => 120,        // minutes
+        'lifetime' => 120,        // minutes; also the panel's inactivity timeout (Auth::touch)
         'path'   => '/',
         'domain' => Env::get('SESSION_DOMAIN', ''),
-        'secure' => Env::bool('SESSION_SECURE', false), // set true when the site runs on HTTPS without a proxy
+        'secure' => Env::bool('SESSION_SECURE', false), // an extra switch; HTTPS is detected on its own (Request::https())
     ],
 
     'mail' => [

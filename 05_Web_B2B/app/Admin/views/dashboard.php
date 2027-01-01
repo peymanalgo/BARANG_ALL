@@ -27,7 +27,10 @@ $siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhos
     <div class="card-body tight">
       <div class="table-wrap">
       <table class="table">
+        <thead>
         <tr><th scope="col">فرم</th><th scope="col">خلاصه</th><th scope="col">وضعیت</th><th scope="col">زمان</th></tr>
+        </thead>
+        
         <tbody>
         <?php foreach ($recentSubs as $s): $d = json_decode((string) $s['data'], true) ?: []; $first = ''; foreach ($d as $v) { if (is_array($v) && ($v['value'] ?? '') !== '') { $first = (string) $v['value']; break; } } ?>
           <tr>
@@ -49,7 +52,10 @@ $siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhos
     <div class="card-body tight">
       <div class="table-wrap">
       <table class="table">
+        <thead>
         <tr><th scope="col">کاربر</th><th scope="col">عملیات</th><th scope="col">زمان</th></tr>
+        </thead>
+        
         <tbody>
         <?php foreach ($recentAudit as $a): ?>
           <tr>

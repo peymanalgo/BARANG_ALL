@@ -124,6 +124,13 @@ final class Request
         return $this->isAjax() || str_contains($this->header('Accept'), 'application/json');
     }
 
+    /** Whether the visitor reached the server over HTTPS: directly, or through a proxy that reports it (TRUST_PROXY=1). */
+    public static function https(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' && Env::bool('TRUST_PROXY', false));
+    }
+
     public static function wantsJson(): bool
     {
         $accept = $_SERVER['HTTP_ACCEPT'] ?? '';

@@ -17,7 +17,10 @@ $canEdit = $can('role.edit') && !empty($user['is_super']);
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">نقش</th><th scope="col">شناسه</th><th scope="col">توضیح</th><th scope="col">مجوزها</th><th scope="col">کاربران</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

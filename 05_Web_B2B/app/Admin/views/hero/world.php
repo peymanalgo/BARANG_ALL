@@ -21,7 +21,6 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
           <?= admin_field(['name' => 'name', 'label' => 'نام دنیا', 'tri' => true, 'value' => ['fa' => $v('name_fa'), 'en' => $v('name_en'), 'es' => $v('name_es')], 'readonly' => !$canEdit, 'hint' => 'نام زبانه در نوار انتخاب کلاژ؛ در هر زبان یک مورد نمایش داده می‌شود.']) ?>
           <?= admin_field(['name' => 'aria', 'label' => 'متن دسترس‌پذیری زبانه', 'tri' => true, 'value' => ['fa' => $v('aria_fa'), 'en' => $v('aria_en'), 'es' => $v('aria_es')], 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'accent', 'label' => 'رنگ تاکید دنیا', 'type' => 'color', 'value' => $v('accent', '#0C286E'), 'readonly' => !$canEdit, 'half' => true, 'hint' => 'در نوار پیشرفت و حاشیه‌های کلاژ استفاده می‌شود.']) ?>
-          <?= admin_field(['name' => 'heritage', 'label' => 'این دنیا «میراث ایرانی» است (صحنه‌های آن پس‌زمینه میراث دارند)', 'type' => 'checkbox', 'value' => $row ? (string) $row['heritage'] : '0', 'readonly' => !$canEdit]) ?>
           <?= admin_field(['name' => 'enabled', 'label' => 'نمایش این دنیا در کلاژ', 'type' => 'checkbox', 'value' => $row ? (string) $row['enabled'] : '1', 'readonly' => !$canEdit]) ?>
           <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره</button></div><?php endif; ?>
         </div>
@@ -34,7 +33,10 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $ro
         <div class="card-body tight">
           <div class="table-wrap">
           <table class="table">
+            <thead>
             <tr><th scope="col">چیدمان</th><th scope="col">دسته</th><th scope="col">قطعه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+            </thead>
+            
             <tbody>
             <?php foreach (App\Core\Database::fetchAll('SELECT s.*, (SELECT COUNT(*) FROM collage_pieces p WHERE p.scene_id = s.id) AS pieces FROM collage_scenes s WHERE s.world_id = ? ORDER BY s.sort, s.id', [$row['id']]) as $s): ?>
               <tr>

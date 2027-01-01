@@ -54,7 +54,10 @@ $v = static fn (string $k, string $d = ''): string => (string) admin_old($k, $d)
       <div class="card-body tight">
         <div class="table-wrap">
         <table class="table">
+          <thead>
           <tr><th scope="col">زمان</th><th scope="col">نشانی IP</th><th scope="col">وضعیت</th></tr>
+          </thead>
+          
           <tbody>
           <?php foreach ($logins as $l): ?>
             <tr><td><?= e(jalali($l['created_at'])) ?></td><td class="cell-ltr"><?= e($l['ip']) ?></td><td><?= $l['success'] ? admin_badge('موفق', 'ok') : admin_badge('ناموفق', 'error') ?></td></tr>

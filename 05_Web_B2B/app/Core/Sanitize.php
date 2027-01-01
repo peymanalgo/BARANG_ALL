@@ -94,6 +94,10 @@ final class Sanitize
     {
         // iterate over a copy: children may be removed/unwrapped
         foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof \DOMComment) {
+                $node->removeChild($child); // comments carry nothing for the visitor: editor notes, tracker pixels, conditional junk
+                continue;
+            }
             if (!$child instanceof \DOMElement) {
                 continue;
             }
@@ -200,7 +204,8 @@ final class Sanitize
     public static function safeUrl(string $url, bool $allowMedia = false): bool
     {
         $url = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        if ($url === '' || preg_match('/[\s\x00-\x1f<>"]/', $url)) {
+        // a backslash is turned into a slash by every browser: "/\evil.example" would leave the site although it looks relative
+        if ($url === '' || preg_match('/[\s\x00-\x1f<>"\\\\]/', $url)) {
             return false;
         }
         if (str_starts_with($url, '#') || str_starts_with($url, '/') || preg_match('#^[a-z0-9._-]+(/[^\s]*)?$#i', $url) && !str_contains($url, ':')) {

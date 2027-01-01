@@ -78,8 +78,14 @@ function client_ip(): string
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
     // Only trust forwarding headers when the site sits behind a known proxy (set TRUST_PROXY=1).
     if (App\Core\Env::bool('TRUST_PROXY', false)) {
-        $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['HTTP_X_REAL_IP'] ?? $ip;
-        $ip = trim(explode(',', $ip)[0]);
+        // Of the forwarded chain only the last entry was written by the proxy itself; the ones before it come from the
+        // client's own request and can say anything, so they must not decide a rate limit or an audit line.
+        if (($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '') !== '') {
+            $chain = explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR']);
+            $ip = trim((string) end($chain));
+        } elseif (($_SERVER['HTTP_X_REAL_IP'] ?? '') !== '') {
+            $ip = trim((string) $_SERVER['HTTP_X_REAL_IP']);
+        }
     }
     return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
 }

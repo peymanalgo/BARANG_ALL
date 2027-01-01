@@ -28,7 +28,10 @@ $siteUrl = config('app.url') ?: ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhos
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">عنوان</th><th scope="col">نشانی</th><th scope="col">وضعیت</th><th scope="col">آخرین ویرایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

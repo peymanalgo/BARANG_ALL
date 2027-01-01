@@ -26,7 +26,7 @@ code,.mono{font-family:ui-monospace,Consolas,"Courier New",monospace;direction:l
 .icon{vertical-align:-3px;flex:none}
 button,.btn{font-family:inherit}
 ::selection{background:var(--gold);color:#000}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 4px rgba(12,40,110,.6)} /* gold alone nearly vanishes on the light cards: a dark ring outside it keeps the focus visible everywhere */
 .hidden,[hidden]{display:none!important}
 
 /* ---------- shell ---------- */
@@ -201,7 +201,7 @@ input[type=file].input{padding:7px}
 @media (max-width:960px){.bi-3{grid-template-columns:1fr!important}}
 .bi-item{position:relative}
 .bi-item .input{padding-inline-start:44px}
-.bi-tag{position:absolute;inset-inline-start:8px;top:8px;font-size:11px;font-weight:700;color:#fff;background:#6B7A90;border-radius:6px;padding:0 7px;line-height:1.8;pointer-events:none;z-index:1}
+.bi-tag{position:absolute;inset-inline-start:8px;top:8px;font-size:11px;font-weight:700;color:#fff;background:#4F5F76;border-radius:6px;padding:0 7px;line-height:1.8;pointer-events:none;z-index:1}
 .bi-tag-en{background:#6B7A90;letter-spacing:.03em}
 .bi-tag-es{background:#B45309;letter-spacing:.03em}
 .form-actions{grid-column:span 6;display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--line);margin-top:4px;position:sticky;bottom:0;background:var(--card);z-index:5}
@@ -294,8 +294,6 @@ legend{padding:0 6px;font-size:12.5px;font-weight:700;color:var(--navy)}
 .media-item img,.media-item video{width:100%;height:110px;object-fit:cover;display:block;background:#EEF2F8}
 .media-item .cap{padding:5px 8px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace}
 .media-item .file-ic{height:110px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
-.media-item .del{position:absolute;top:6px;inset-inline-start:6px;background:rgba(255,255,255,.95);border:0;border-radius:6px;width:28px;height:28px;display:none;align-items:center;justify-content:center;cursor:pointer;color:var(--err)}
-.media-item:hover .del{display:inline-flex}
 .media-bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .media-bar .input{flex:1;min-width:200px}
 .dropzone{border:2px dashed #C7D6FB;border-radius:12px;padding:22px;text-align:center;color:var(--muted);background:#F8FAFD;cursor:pointer;transition:background .15s,border-color .15s}
@@ -447,7 +445,7 @@ details.box pre{white-space:pre-wrap;word-break:break-all;font-size:12px;directi
 /* responsive */
 @media (max-width:640px){.hide-sm{display:none!important}}
 @media (max-width:1100px){.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (prefers-reduced-motion:reduce){.login-card,.login-art-inner,.login-tiles .tile{animation:none}}
+@media (prefers-reduced-motion:reduce){.login-card,.login-art-inner,.login-tiles .tile{animation:none}.sidebar,.upd-bar span{transition:none}}
 @media (max-width:960px){
   .sidebar{transform:translateX(100%);transition:transform .22s ease;box-shadow:var(--shadow-lg)}
   body.sidebar-open .sidebar{transform:none}
@@ -462,7 +460,7 @@ details.box pre{white-space:pre-wrap;word-break:break-all;font-size:12px;directi
   .form-actions{position:static}
   .kv{grid-template-columns:1fr}
 }
-@media print{.sidebar,.topbar,.form-actions,.page-head .actions{display:none!important}.main{margin:0}}
+@media print{.sidebar,.topbar,.form-actions,.page-head .actions,.toast,.modal,.backdrop{display:none!important}.main{margin:0}}
 
 /* ---------- upkeep (system), visits, redirects, replies ---------- */
 .req-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}

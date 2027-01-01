@@ -19,7 +19,10 @@ $canEdit = $can('process.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر</th><th scope="col">مرحله</th><th scope="col">کد / هسته</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody data-sortable>
       <?php foreach ($rows as $i => $r): ?>
         <tr data-id="<?= $r['id'] ?>">

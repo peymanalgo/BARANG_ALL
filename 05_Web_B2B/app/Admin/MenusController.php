@@ -69,6 +69,20 @@ final class MenusController extends Controller
         }
     }
 
+    /** The site shows two levels (an item and its sub-items): a parent must be a top-level item of the same menu. */
+    private function checkParent(int $menuId, ?int $parentId, ?int $id): void
+    {
+        if (!$parentId) {
+            return;
+        }
+        if (!Database::fetch('SELECT id FROM menu_items WHERE id = ? AND menu_id = ? AND parent_id IS NULL', [$parentId, $menuId])) {
+            throw new \InvalidArgumentException('والد انتخاب‌شده در این منو نیست یا خودش زیرمنو است؛ منوهای سایت دو سطح دارند (آیتم و زیرمنو).');
+        }
+        if ($id && (int) Database::value('SELECT COUNT(*) FROM menu_items WHERE parent_id = ?', [$id])) {
+            throw new \InvalidArgumentException('این آیتم خودش زیرمنو دارد و نمی‌تواند زیرمنوی آیتم دیگری باشد؛ اول زیرمنوهای آن را به سطح اصلی برگردانید.');
+        }
+    }
+
     private function addItem(int $menuId): void
     {
         $this->protect('edit');
@@ -78,6 +92,7 @@ final class MenusController extends Controller
         try {
             $data = $this->itemData($menuId);
             $this->validateUrl((string) $data['url'], (string) $data['title_fa']);
+            $this->checkParent($menuId, $data['parent_id'] ? (int) $data['parent_id'] : null, null);
             $data['sort'] = (int) Database::value('SELECT COALESCE(MAX(sort), 0) + 1 FROM menu_items WHERE menu_id = ?', [$menuId]);
             Database::insert('menu_items', $data);
         } catch (\InvalidArgumentException $e) {
@@ -123,16 +138,8 @@ final class MenusController extends Controller
         try {
             $data = $this->itemData($menuId, $id);
             $this->validateUrl((string) $data['url'], (string) $data['title_fa']);
-            // a parent may not be the item itself or one of its own descendants
-            $all = array_column(Database::fetchAll('SELECT id, parent_id FROM menu_items WHERE menu_id = ?', [$menuId]), 'parent_id', 'id');
-            $p = (int) ($data['parent_id'] ?? 0);
-            $guard = 0;
-            while ($p > 0 && $guard++ < 20) {
-                if ($p === $id) {
-                    throw new \InvalidArgumentException('یک آیتم نمی‌تواند زیرمنوی خودش قرار بگیرد.');
-                }
-                $p = (int) ($all[$p] ?? 0);
-            }
+            // the parent has to be a top-level item of this menu (an item can never become its own descendant that way)
+            $this->checkParent($menuId, $data['parent_id'] ? (int) $data['parent_id'] : null, $id);
         } catch (\InvalidArgumentException $e) {
             $this->back($e->getMessage(), [$e->getMessage()], $this->body() + ['item_' . $id => $this->body()]);
         }

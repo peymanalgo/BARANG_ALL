@@ -41,7 +41,10 @@ $topMax = $top ? max(1, (int) $top[0]['hits']) : 1;
     <div class="card-body tight">
       <div class="table-wrap">
       <table class="table">
+        <thead>
         <tr><th scope="col">صفحه</th><th scope="col">بازدید</th><th scope="col">سهم</th></tr>
+        </thead>
+        
         <tbody>
         <?php foreach ($top as $t): $pct = $t['hits'] / $topMax * 100; $path = $t['path'] === '' || $t['path'] === '/' ? '/' : '/' . ltrim($t['path'], '/'); ?>
           <tr>

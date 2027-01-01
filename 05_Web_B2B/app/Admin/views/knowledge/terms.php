@@ -29,7 +29,10 @@ $canEdit = $can('knowledge.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">اصطلاح (فارسی)</th><th scope="col">انگلیسی</th><th scope="col">اسپانیایی</th><th scope="col">موضوع</th><th scope="col">متن</th><th scope="col">مرتبط</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

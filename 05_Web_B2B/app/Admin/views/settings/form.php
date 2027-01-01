@@ -34,11 +34,13 @@ $render = function (string $name, array $spec) use ($valueOf, $canEdit, $old): v
             ?>
             <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
               <legend>ردیف <span data-rep-num></span></legend>
+              <?php if ($canEdit): ?>
               <div class="rep-actions">
                 <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
                 <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
                 <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف ردیف"><?= admin_icon('trash', 14) ?></button>
               </div>
+              <?php endif; ?>
               <div class="grid grid-2">
               <?php foreach ($subs as $sub => $ss): $sv = $r[$sub] ?? null; $sv = $i === '__i__' ? '' : $sv; ?>
                 <?= admin_field(['name' => $name . '[' . $i . '][' . $sub . ']', 'label' => $ss[0], 'type' => 'text', 'bi' => !empty($ss['bi']), 'value' => $sv, 'readonly' => !$canEdit, 'dir' => (!empty($ss['ltr']) ? 'ltr' : 'auto')]) ?>

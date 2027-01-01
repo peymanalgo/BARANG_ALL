@@ -19,7 +19,10 @@ $canEdit = $can('story.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر بشقاب</th><th scope="col">صحنه</th><th scope="col">زبانه</th><th scope="col">پیوند فیلم</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody data-sortable>
       <?php foreach ($rows as $i => $r): ?>
         <tr data-id="<?= $r['id'] ?>">

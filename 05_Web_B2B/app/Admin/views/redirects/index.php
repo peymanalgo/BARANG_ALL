@@ -38,7 +38,10 @@ $canEdit = $can('redirect.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">مبدأ (نشانی قدیمی)</th><th scope="col">مقصد</th><th scope="col">وضعیت</th><th scope="col">تعداد انتقال</th><th scope="col">ساخته‌شده</th><?php if ($canEdit): ?><th scope="col" style="text-align:end">عملیات</th><?php endif; ?></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

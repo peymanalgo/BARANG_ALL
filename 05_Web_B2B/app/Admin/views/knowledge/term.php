@@ -49,7 +49,7 @@ if ($relatedIds) {
           <?php else: ?>
             <div class="field"><div class="field-label"><label>شناسه اصطلاح</label><span class="badge badge-light ltr"><?= h($row['id']) ?></span></div></div>
           <?php endif; ?>
-          <?= admin_field(['name' => 'related', 'label' => 'اصطلاحات مرتبط', 'type' => 'textarea', 'value' => $v('related'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'term-form', 'hint' => 'شناسه اصطلاحات را با فاصله یا کاما جدا کنید؛ در مرورگر با کلیک روی متن اصطلاح به ترتیب این فهرست جابه‌جا می‌شود. از فهرست پایین، شناسه را کپی کنید.']) ?>
+          <?= admin_field(['name' => 'related', 'label' => 'اصطلاحات مرتبط', 'type' => 'textarea', 'value' => $v('related'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'term-form', 'plain' => true, 'hint' => 'شناسه اصطلاحات را با فاصله یا کاما جدا کنید؛ در مرورگر با کلیک روی متن اصطلاح به ترتیب این فهرست جابه‌جا می‌شود. از فهرست پایین، شناسه را کپی کنید.']) ?>
           <?php if ($relatedMap): ?>
             <div class="field">
               <div class="field-label"><label>اصطلاحات مرتبط فعلی</label></div>

@@ -107,13 +107,16 @@ final class RolesController extends Controller
                 $data['is_system'] = 0;
                 $rid = Database::insert('roles', $data);
             } else {
-                if ($row['is_super']) {
-                    // the super administrator role keeps its identity and always has every permission: only its name/description are saved
+                if ($row['is_super'] || $row['is_system']) {
+                    // the built-in roles keep their identity: updates and permission syncs find them by their slug (the super role also always has every permission)
                     unset($data['slug']);
                     Database::update('roles', $data, 'id = ?', [$rid]);
-                    return;
+                    if ($row['is_super']) {
+                        return;
+                    }
+                } else {
+                    Database::update('roles', $data, 'id = ?', [$rid]);
                 }
-                Database::update('roles', $data, 'id = ?', [$rid]);
                 Database::delete('role_permissions', 'role_id = ?', [$rid]);
             }
             foreach ($perms as $pid) {

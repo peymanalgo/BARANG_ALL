@@ -36,8 +36,8 @@ final class SettingsSchema
                 'form_success' => ['پیام موفقیت فرم‌ها', 'type' => 'textarea', 'plain' => true, 'bi' => true, 'hint' => 'پیش‌فرض؛ هر فرم می‌تواند پیام اختصاصی داشته باشد.'],
                 'form_error' => ['پیام خطای فرم‌ها', 'type' => 'textarea', 'plain' => true, 'bi' => true],
                 'allow_robots' => ['اجازه ایندکس موتورهای جستجو', 'type' => 'checkbox', 'hint' => 'در robots.txt نوشته می‌شود؛ برای سایت در حال ساخت خاموش کنید.'],
-                'maintenance' => ['حالت تعطیلی (تعمیرات)', 'type' => 'checkbox', 'section' => 'حالت تعطیلی', 'hint' => 'بازدیدکنندگان به‌جای سایت صفحه «در حال به‌روزرسانی» می‌بینند؛ کاربران کنترل‌پنل سایت را عادی می‌بینند.'],
-                'maintenance_message' => ['پیام حالت تعطیلی', 'type' => 'textarea', 'plain' => true, 'bi' => true],
+                // the maintenance switch itself lives on one page only («نگهداشت سامانه»), so it has one permission and one audit trail
+                'maintenance_message' => ['پیام حالت تعطیلی', 'type' => 'textarea', 'plain' => true, 'bi' => true, 'section' => 'حالت تعطیلی', 'hint' => 'روشن و خاموش کردن حالت تعطیلی در «نگهداشت سامانه» انجام می‌شود.'],
             ]],
             'header' => ['title' => 'هدر و لوگو', 'perm' => 'header', 'nav' => 'header', 'desc' => 'نوار بالا، لوگو، برند، دکمه اصلی و برچسب‌های منو.', 'fields' => [
                 'logo' => ['لوگو', 'type' => 'image', 'hint' => 'تصویر WebP یا PNG با پس‌زمینه شفاف؛ نسبت تصویر در هدر حفظ می‌شود.'],

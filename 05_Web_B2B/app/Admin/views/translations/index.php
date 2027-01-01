@@ -27,7 +27,10 @@ $canEdit = $can('translation.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">متن فارسی</th><th scope="col">متن انگلیسی</th><th scope="col">نوع</th><th scope="col">متن اصلی در صفحه</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

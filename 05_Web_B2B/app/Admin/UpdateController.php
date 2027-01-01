@@ -57,20 +57,35 @@ final class UpdateController extends Controller
     private function download(): never
     {
         $this->protect('edit');
+        $this->runnable();
         Request::json($this->guard(static fn (): array => Updater::downloadStep()));
     }
 
     private function apply(): never
     {
         $this->protect('edit');
+        $this->runnable();
         Request::json($this->guard(static fn (): array => Updater::apply()));
     }
 
     private function rollback(): never
     {
         $this->protect('edit');
+        $this->runnable();
         $dir = $this->str('dir');
         Request::json($this->guard(static fn (): array => Updater::rollback($dir)));
+    }
+
+    /** Download, install and rollback only run where the updater is enabled and the status is not blocked (changed files, a branch behind the site). */
+    private function runnable(): void
+    {
+        if (!Updater::enabled()) {
+            Request::json(['ok' => false, 'state' => 'blocked', 'message' => 'بروزرسانی خودکار در این محیط فعال نیست؛ فقط روی سایت اصلی (production) اجرا می‌شود.']);
+        }
+        $s = Updater::status();
+        if (in_array($s['state'], ['blocked', 'error'], true)) {
+            Request::json(['ok' => false, 'state' => $s['state'], 'message' => (string) $s['message'], 'error' => (string) ($s['error'] ?? '')]);
+        }
     }
 
     /** Run an updater call; a failure comes back as a JSON error instead of an HTML error page. @return array<string, mixed> */

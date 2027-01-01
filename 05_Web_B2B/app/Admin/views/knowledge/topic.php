@@ -15,16 +15,18 @@ foreach ($allTerms as $t) {
     $termOptions[(string) $t['id']] = ($own ? '★ ' : '') . mb_substr($label, 0, 90);
 }
 $f = ['readonly' => !$canEdit, 'form' => 'topic-form'];
-$readRow = function (string|int $i, array $r) use ($f, $termOptions): void {
+$readRow = function (string|int $i, array $r) use ($f, $termOptions, $canEdit): void {
     $g = static fn (string $k): string => $i === '__i__' ? '' : (string) ($r[$k] ?? '');
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>پیوند مطالعه <span data-rep-num></span></legend>
+      <?php if ($canEdit): ?>
       <div class="rep-actions">
         <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
         <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
         <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف ردیف"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid grid-3">
         <?= admin_field($f + ['name' => 'reading[' . $i . '][target]', 'label' => 'اصطلاح مقصد', 'type' => 'select', 'options' => $termOptions, 'value' => $g('target'), 'placeholder' => '— انتخاب کنید —', 'two' => true, 'hint' => 'اصطلاحی از هر موضوع که با کلیک باز می‌شود (★ اصطلاحات همین موضوع).']) ?>
         <?= admin_field($f + ['name' => 'reading[' . $i . ']', 'label' => 'عنوان پیوند', 'bi' => true, 'value' => ['fa' => $g('fa'), 'en' => $g('en'), 'es' => $g('es')]]) ?>
@@ -32,16 +34,18 @@ $readRow = function (string|int $i, array $r) use ($f, $termOptions): void {
     </fieldset>
     <?php
 };
-$refRow = function (string|int $i, array $r) use ($f): void {
+$refRow = function (string|int $i, array $r) use ($f, $canEdit): void {
     $g = static fn (string $k): string => $i === '__i__' ? '' : (string) ($r[$k] ?? '');
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>منبع <span data-rep-num></span></legend>
+      <?php if ($canEdit): ?>
       <div class="rep-actions">
         <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
         <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
         <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف ردیف"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid grid-3">
         <?= admin_field($f + ['name' => 'references[' . $i . '][url]', 'label' => 'نشانی منبع', 'type' => 'url', 'value' => $g('url'), 'dir' => 'ltr', 'required' => true, 'two' => true]) ?>
         <?= admin_field($f + ['name' => 'references[' . $i . ']', 'label' => 'عنوان منبع', 'bi' => true, 'value' => ['fa' => $g('fa'), 'en' => $g('en'), 'es' => $g('es')]]) ?>
@@ -83,7 +87,10 @@ $refRow = function (string|int $i, array $r) use ($f): void {
         <div class="card-body tight">
           <div class="table-wrap">
           <table class="table">
+            <thead>
             <tr><th scope="col">اصطلاح</th><th scope="col">انگلیسی</th><th scope="col">اسپانیایی</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+            </thead>
+            
             <tbody>
             <?php foreach ($terms as $t): ?>
               <tr>

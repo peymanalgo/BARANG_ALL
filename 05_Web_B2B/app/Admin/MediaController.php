@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Core\Auth;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Request;
@@ -128,6 +129,59 @@ final class MediaController extends Controller
         Request::json(['ok' => true, 'items' => $items, 'message' => $errors ? implode(' | ', $errors) : null]);
     }
 
+    /**
+     * Where a file is used. The fixed columns are compared exactly; the rich-text tables (page bodies, services,
+     * encyclopedia, story) are searched for the path, because editors put images into their text.
+     * @return array<string, int> label => number of places
+     */
+    private static function uses(string $path): array
+    {
+        if ($path === '') {
+            return [];
+        }
+        $out = [];
+        $fixed = [
+            'تنظیمات (لوگو، هدر، فوتر، هیرو، فیلم…)' => ['SELECT COUNT(*) FROM settings WHERE value LIKE ?', ['%"' . $path . '"%']],
+            'صفحات' => ['SELECT COUNT(*) FROM pages WHERE image = ?', [$path]],
+            'صحنه‌های داستان' => ['SELECT COUNT(*) FROM story_scenes WHERE plate_image = ?', [$path]],
+            'خدمات' => ['SELECT COUNT(*) FROM services WHERE image = ?', [$path]],
+            'مراحل تولید' => ['SELECT COUNT(*) FROM process_steps WHERE image = ?', [$path]],
+            'کلاژ هیرو' => ['SELECT (SELECT COUNT(*) FROM collage_art WHERE file = ?) + (SELECT COUNT(*) FROM collage_worlds WHERE thumb = ? OR scene_image = ?) + (SELECT COUNT(*) FROM collage_scenes WHERE scene_image = ?)', [$path, $path, $path, $path]],
+            'تصویر کاربران کنترل پنل' => ['SELECT COUNT(*) FROM users WHERE avatar = ?', [$path]],
+        ];
+        if (Auth::can('submission.view')) { // how many visitor messages carry a file is not for accounts without the messages module
+            $fixed['پیوست پیام‌های دریافتی'] = ['SELECT COUNT(*) FROM form_submissions WHERE data LIKE ?', ['%' . $path . '%']];
+        }
+        foreach ($fixed as $label => [$sql, $params]) {
+            if (($count = (int) Database::value($sql, $params)) > 0) {
+                $out[$label] = $count;
+            }
+        }
+        $texts = 0;
+        foreach (['pages', 'services', 'kb_topics', 'kb_terms', 'story_scenes'] as $table) {
+            $columns = Database::fetchAll('SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND DATA_TYPE IN (\'text\', \'mediumtext\', \'longtext\')', [$table]);
+            if (!$columns) {
+                continue;
+            }
+            $where = implode(' OR ', array_map(static fn (array $c): string => '`' . $c['c'] . '` LIKE ?', $columns));
+            $texts += (int) Database::value('SELECT COUNT(*) FROM `' . $table . '` WHERE ' . $where, array_fill(0, count($columns), '%' . $path . '%'));
+        }
+        if ($texts > 0) {
+            $out['متن‌های محتوایی (صفحات، خدمات، دانشنامه، داستان)'] = $texts;
+        }
+        return $out;
+    }
+
+    /** @return string[] "label (n)" for every place the file is used */
+    private static function usesList(array $uses): array
+    {
+        $out = [];
+        foreach ($uses as $label => $count) {
+            $out[] = $label . ' (' . fa_num($count) . ')';
+        }
+        return $out;
+    }
+
     private function form(int $id): void
     {
         $this->protect();
@@ -137,22 +191,7 @@ final class MediaController extends Controller
         }
         $this->title = 'ویرایش رسانه: ' . basename((string) $row['path']);
         // Where is this file used? (so an editor knows before replacing or deleting it)
-        $uses = [];
-        $path = (string) $row['path'];
-        foreach ([
-            'تنظیمات (لوگو، هدر، فوتر، هیرو، فیلم…)' => ['SELECT COUNT(*) FROM settings WHERE value LIKE ?', ['%"' . $path . '"%']],
-            'صفحات' => ['SELECT COUNT(*) FROM pages WHERE image = ?', [$path]],
-            'صحنه‌های داستان' => ['SELECT COUNT(*) FROM story_scenes WHERE plate_image = ?', [$path]],
-            'خدمات' => ['SELECT COUNT(*) FROM services WHERE image = ?', [$path]],
-            'کلاژ هیرو' => ['SELECT (SELECT COUNT(*) FROM collage_art WHERE file = ?) + (SELECT COUNT(*) FROM collage_worlds WHERE thumb = ? OR scene_image = ?) + (SELECT COUNT(*) FROM collage_scenes WHERE scene_image = ?)', [$path, $path, $path, $path]],
-            'پیوست پیام‌های دریافتی' => ['SELECT COUNT(*) FROM form_submissions WHERE data LIKE ?', ['%' . $path . '%']],
-            'تصویر کاربران کنترل پنل' => ['SELECT COUNT(*) FROM users WHERE avatar = ?', [$path]],
-        ] as $label => [$sql, $params]) {
-            if (($count = (int) Database::value($sql, $params)) > 0) {
-                $uses[] = $label . ' (' . fa_num($count) . ')';
-            }
-        }
-        $this->render('media/form', ['row' => $row, 'kind' => self::kind((string) $row['mime']), 'uses' => $uses]);
+        $this->render('media/form', ['row' => $row, 'kind' => self::kind((string) $row['mime']), 'uses' => self::usesList(self::uses((string) $row['path']))]);
     }
 
     private function save(int $id): void
@@ -182,12 +221,28 @@ final class MediaController extends Controller
             }
             HttpException::abort(404, 'فایل پیدا نشد.');
         }
+        $message = self::inUseMessage(self::uses((string) $row['path']));
+        if ($message !== null) {
+            if (Request::wantsJson()) {
+                Request::json(['ok' => false, 'message' => $message], 422);
+            }
+            $this->back($message);
+        }
         Upload::delete((string) $row['path']); // only files under /media/uploads are removed from disk; seed assets keep their file
         $this->audit('delete', 'media', (string) $id, ['path' => $row['path']]);
         if (Request::wantsJson()) {
             Request::json(['ok' => true, 'message' => 'فایل حذف شد.']);
         }
         $this->redirect(admin_url('media'), 'فایل حذف شد.');
+    }
+
+    /** A file that is somewhere on the site is not deleted: its place would show a broken image or link. */
+    private static function inUseMessage(array $uses): ?string
+    {
+        if (!$uses) {
+            return null;
+        }
+        return 'این فایل در سایت استفاده شده است و حذف نمی‌شود: ' . implode('، ', self::usesList($uses)) . '. اول در آن بخش‌ها جایگزین را انتخاب کنید.';
     }
 
     /** Bulk action from the library grid: {action: 'delete', ids: []}. */
@@ -200,11 +255,25 @@ final class MediaController extends Controller
         }
         $in = implode(',', array_fill(0, count($ids), '?'));
         $n = 0;
+        $kept = 0;
+        $skipped = [];
         foreach (Database::fetchAll('SELECT id, path FROM media WHERE id IN (' . $in . ')', $ids) as $r) {
+            $uses = self::uses((string) $r['path']);
+            if ($uses) {
+                $kept++;
+                if (count($skipped) < 3) {
+                    $skipped[] = basename((string) $r['path']) . ' ← ' . implode('، ', self::usesList($uses));
+                }
+                continue;
+            }
             Upload::delete((string) $r['path']);
             $this->audit('delete', 'media', (string) $r['id'], ['path' => $r['path']]);
             $n++;
         }
-        Request::json(['ok' => true, 'message' => fa_num($n) . ' فایل حذف شد.']);
+        $message = fa_num($n) . ' فایل حذف شد.';
+        if ($kept) {
+            $message .= ' ' . fa_num($kept) . ' فایل در سایت استفاده شده است و حذف نشد' . ($skipped ? ': ' . implode('؛ ', $skipped) : '');
+        }
+        Request::json(['ok' => true, 'message' => $message]);
     }
 }

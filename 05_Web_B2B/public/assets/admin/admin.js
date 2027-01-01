@@ -11,7 +11,7 @@
 
   function toast(msg, ms) {
     var t = document.querySelector('.toast');
-    if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
     t.textContent = msg; t.classList.add('show');
     clearTimeout(t._tm); t._tm = setTimeout(function () { t.classList.remove('show'); }, ms || 2600);
   }
@@ -31,8 +31,30 @@
   }
 
   /* ---------- shell ---------- */
+  var sidebar = document.querySelector('.sidebar');
+  var burgerBtn = document.querySelector('.burger');
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: 960px)') : null;
+  /* on narrow screens the sidebar sits off-screen: while it is closed its links stay out of the keyboard order */
+  function syncShell() {
+    var open = document.body.classList.contains('sidebar-open');
+    if (burgerBtn) { burgerBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    if (sidebar && narrow) { sidebar.inert = narrow.matches && !open; }
+  }
+  function setShell(open) {
+    var was = document.body.classList.contains('sidebar-open');
+    document.body.classList.toggle('sidebar-open', open);
+    syncShell(); // first: an element inside an inert sidebar cannot take the focus
+    if (open && !was) {
+      var first = sidebar && sidebar.querySelector('a,button:not([disabled])');
+      if (first) { first.focus(); }
+    } else if (!open && was && sidebar && sidebar.contains(document.activeElement) && burgerBtn) {
+      burgerBtn.focus(); // closing with Escape or the backdrop gives the focus back to the button that opened it
+    }
+  }
+  if (narrow && narrow.addEventListener) { narrow.addEventListener('change', syncShell); }
+  syncShell();
   function closeShell() {
-    document.body.classList.remove('sidebar-open');
+    setShell(false);
     var dd = document.querySelector('.usermenu .dropdown.open');
     if (dd) { dd.classList.remove('open'); }
     var um = document.querySelector('.usermenu>button');
@@ -40,8 +62,8 @@
   }
   document.addEventListener('click', function (e) {
     var burger = e.target.closest('.burger');
-    if (burger) { document.body.classList.toggle('sidebar-open'); return; }
-    if (document.body.classList.contains('sidebar-open') && !e.target.closest('.sidebar')) { document.body.classList.remove('sidebar-open'); }
+    if (burger) { setShell(!document.body.classList.contains('sidebar-open')); return; }
+    if (document.body.classList.contains('sidebar-open') && !e.target.closest('.sidebar')) { setShell(false); }
     var um = e.target.closest('.usermenu>button');
     var dd = document.querySelector('.usermenu .dropdown');
     if (dd) {
@@ -119,6 +141,28 @@
     if (!host) { return null; }
     return host.querySelector('[data-media-preview]') || (host.parentElement && host.parentElement.querySelector('[data-media-preview]')) || null;
   }
+  /* one preview item for a media path (what it is, is read from its extension) */
+  function mediaHtml(p) {
+    if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(p)) { return '<video src="' + esc(p) + '" controls muted preload="metadata"></video>'; }
+    if (/\.(pdf|docx?|xlsx?|pptx?|zip|rar)(\?|$)/i.test(p)) { return '<a href="' + esc(p) + '" target="_blank" rel="noopener">' + esc(p.split('/').pop()) + '</a>'; }
+    return '<img src="' + esc(p) + '" alt="" loading="lazy">';
+  }
+  /* Puts a chosen or uploaded file into its media input: a field that holds several paths (data-media-multi) gets it at the
+     end of its list (the same file is not added twice), any other field gets it as its only value; the preview follows. */
+  function setMedia(target, path, kind) {
+    var box = previewBox(target);
+    if (target.hasAttribute('data-media-multi')) {
+      var list = target.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (list.indexOf(path) === -1) { list.push(path); }
+      target.value = list.join(',');
+      if (box) { box.innerHTML = list.map(mediaHtml).join(''); }
+    } else {
+      target.value = path;
+      // what the file is comes from the server here (the path alone does not tell an image without an extension)
+      if (box) { box.innerHTML = kind === 'video' ? '<video src="' + esc(path) + '" controls muted preload="metadata"></video>' : (kind === 'file' ? '<a href="' + esc(path) + '" target="_blank" rel="noopener">' + esc(path) + '</a>' : mediaHtml(path)); }
+    }
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   /* a submitted form that holds a sortable list posts its row order in the hidden "order" input (one form may be one of several on the page) */
   function syncOrder(form) {
     var order = form.querySelector('input[name=order][data-order-input]');
@@ -127,12 +171,42 @@
     form.querySelectorAll('[data-sortable] [data-id]').forEach(function (el) { ids.push(el.getAttribute('data-id')); });
     order.value = ids.join(',');
   }
+  /* what counts as an unsaved change: a value typed into a POST form that edits data (GET forms are navigation;
+     log-in and password-recovery forms hold nothing but credentials and do not nag) */
+  function typed(el) {
+    var f = el && el.form;
+    if (!f || (f.method || 'get').toLowerCase() !== 'post' || el.hasAttribute('data-autosubmit')) { return false; }
+    var t = (el.type || '').toLowerCase();
+    if (t === 'hidden' || t === 'submit' || t === 'button' || t === 'reset' || t === 'file' || t === 'image') { return false; }
+    if (f.querySelector('input[autocomplete="username"]')) { return false; }
+    return f.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select').length > 0;
+  }
+  function markDirty(el) { if (typed(el)) { el.form.dataset.dirty = '1'; } }
+  document.addEventListener('input', function (e) { markDirty(e.target); });
+  document.addEventListener('change', function (e) { markDirty(e.target); });
+  window.addEventListener('beforeunload', function (e) {
+    if (!document.querySelector('form[data-dirty]')) { return; }
+    e.preventDefault();
+    e.returnValue = ''; // the browser shows its own wording
+  });
   document.addEventListener('submit', function (e) {
-    syncOrder(e.target);
+    var form = e.target;
+    syncOrder(form);
     // the pressed button cannot be pressed again while the form is on its way (it stays enabled so its name/value is still posted)
-    e.target.querySelectorAll('button[type=submit],input[type=submit]').forEach(function (b) { b.classList.add('is-sending'); });
+    form.querySelectorAll('button[type=submit],input[type=submit]').forEach(function (b) { b.classList.add('is-sending'); });
+    if (e.submitter) { e.submitter.classList.add('is-sending'); } // a button that sits outside the form (form="…")
+    // a second submit (Enter pressed again, or a button outside the form) is dropped while the first one is on its way
+    if (form.dataset.sending) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    form.dataset.sending = '1';
+    delete form.dataset.dirty;
+    setTimeout(function () { delete form.dataset.sending; }, 20000); // a response that keeps the page open must not lock the form
   }, true);
-  window.addEventListener('pageshow', function (e) { if (e.persisted) { document.querySelectorAll('.is-sending').forEach(function (b) { b.classList.remove('is-sending'); }); } });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) {
+      document.querySelectorAll('.is-sending').forEach(function (b) { b.classList.remove('is-sending'); });
+      document.querySelectorAll('form[data-sending]').forEach(function (f) { delete f.dataset.sending; });
+    }
+  });
   document.addEventListener('change', function (e) {
     if (e.target.matches('select[data-autosubmit], input[data-autosubmit]')) { if (e.target.form) { e.target.form.submit(); } }
     if (e.target.matches('.sel select')) {
@@ -148,13 +222,23 @@
     if (e.target.matches('[data-check-row]')) {
       var row = e.target.closest('tr, .media-card');
       if (row) { row.classList.toggle('sel', e.target.checked); }
+      // "select all" follows the rows: off when none is ticked, indeterminate when only some are
+      var scope = e.target.closest('form'), master = scope && scope.querySelector('[data-check-all="' + e.target.name + '"]');
+      if (master) {
+        var boxes = scope.querySelectorAll('input[type=checkbox][name="' + e.target.name + '"]'), on = scope.querySelectorAll('input[type=checkbox][name="' + e.target.name + '"]:checked');
+        master.checked = on.length > 0;
+        master.indeterminate = on.length > 0 && on.length < boxes.length;
+      }
     }
   });
   document.addEventListener('input', function (e) {
     if (e.target.matches('[data-media-input]')) {
       var box = previewBox(e.target);
-      var v = e.target.value.trim();
-      if (box) { box.innerHTML = v && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(v) ? '<video src="' + esc(v) + '" controls muted preload="metadata"></video>' : (v ? '<img src="' + esc(v) + '" alt="" loading="lazy">' : ''); }
+      if (!box) { return; }
+      var paths = e.target.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      // a field that holds several paths (data-media-multi) shows every one of them; the others show their first path only
+      if (!e.target.hasAttribute('data-media-multi')) { paths = paths.slice(0, 1); }
+      box.innerHTML = paths.map(mediaHtml).join('');
     }
   });
   document.addEventListener('click', function (e) {
@@ -167,6 +251,7 @@
       t.innerHTML = show ? EYE_OFF : EYE;
       t.setAttribute('aria-label', show ? 'پنهان کردن رمز' : 'نمایش رمز');
       t.setAttribute('title', show ? 'پنهان کردن رمز' : 'نمایش رمز');
+      t.setAttribute('aria-pressed', show ? 'true' : 'false');
       inp.focus();
       try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) { }
       return;
@@ -175,7 +260,7 @@
     if (c) {
       var v = c.getAttribute('data-copy');
       var done = function () { toast('کپی شد'); };
-      if (navigator.clipboard) { navigator.clipboard.writeText(v).then(done); } else { var i = document.createElement('input'); i.value = v; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); done(); }
+      if (navigator.clipboard) { navigator.clipboard.writeText(v).then(done, function () { toast('کپی انجام نشد؛ متن را دستی انتخاب کنید', 5000); }); } else { var i = document.createElement('input'); i.value = v; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); done(); }
     }
   });
 
@@ -294,6 +379,8 @@
         });
       },
       setup: function (ed) {
+        // typing in the editor marks the page as having unsaved changes
+        ed.on('input change', function () { if (ta.form) { ta.form.dataset.dirty = '1'; } });
         ed.ui.registry.addMenuButton('emoji', {
           icon: 'emoji', tooltip: 'شکلک',
           fetch: function (done) {
@@ -359,6 +446,11 @@
       e.preventDefault();
       var tpl = rep.querySelector('template[data-rep-template]');
       var rows = rep.querySelector('[data-rep-rows]');
+      var limit = parseInt(rep.getAttribute('data-rep-max'), 10) || 0;
+      if (limit && rows.querySelectorAll('[data-rep-row]').length >= limit) {
+        toast(rep.getAttribute('data-rep-max-text') || 'به حداکثر تعداد ردیف رسیدید', 5000);
+        return;
+      }
       var max = 0;
       rows.querySelectorAll('[data-rep-index]').forEach(function (r) { max = Math.max(max, parseInt(r.getAttribute('data-rep-index'), 10) || 0); });
       var wrap = document.createElement('div');
@@ -373,6 +465,7 @@
       });
       rows.appendChild(row);
       renumber(rep);
+      if (rep.closest('form')) { rep.closest('form').dataset.dirty = '1'; }
       initEditors(row);
       var first = row.querySelector('input:not([type=hidden]):not([readonly]),select,textarea');
       if (first) { first.focus(); }
@@ -386,6 +479,7 @@
       if (rowBtn.hasAttribute('data-rep-up') && r.previousElementSibling) { r.parentNode.insertBefore(r, r.previousElementSibling); }
       if (rowBtn.hasAttribute('data-rep-down') && r.nextElementSibling) { r.parentNode.insertBefore(r.nextElementSibling, r); }
       renumber(rowBtn.closest('[data-repeater]'));
+      if (rowBtn.closest('form')) { rowBtn.closest('form').dataset.dirty = '1'; }
       return;
     }
     var mv = e.target.closest('[data-move]');
@@ -396,14 +490,18 @@
       if (mv.getAttribute('data-move') === 'down' && tr.nextElementSibling) { tr.parentNode.insertBefore(tr.nextElementSibling, tr); }
       tr.scrollIntoView({ block: 'nearest' });
       // the "order changed" badge belongs to the form that holds the moved row (a page may hold several reorder forms)
-      var bar = tr.closest('form') ? tr.closest('form').querySelector('[data-order-bar]') : null;
+      var form = tr.closest('form');
+      var bar = form ? form.querySelector('[data-order-bar]') : null;
       if (bar) { bar.hidden = false; }
+      if (form) { form.dataset.dirty = '1'; }
     }
   });
 
   /* ---------- sortable rows (drag or arrows; the form posts order=id,id,… ) ---------- */
   var drag = null;
   document.querySelectorAll('[data-sortable]').forEach(function (list) {
+    var listForm = list.closest('form');
+    if (!listForm || !listForm.querySelector('button[type=submit],input[type=submit]')) { return; } // read-only account: nothing can be saved, so nothing can be reordered
     list.querySelectorAll('[data-id]').forEach(function (tr) {
       tr.setAttribute('draggable', 'true');
       // Firefox only starts a drag when some data is set
@@ -417,6 +515,7 @@
         tr.parentNode.insertBefore(drag, (e.clientY - rect.top) < rect.height / 2 ? tr : tr.nextSibling);
         var bar = tr.closest('form') ? tr.closest('form').querySelector('[data-order-bar]') : null;
         if (bar) { bar.hidden = false; }
+        if (tr.closest('form')) { tr.closest('form').dataset.dirty = '1'; }
       });
       tr.addEventListener('dragend', function () { drag = null; list.querySelectorAll('.drag-over').forEach(function (x) { x.classList.remove('drag-over'); }); });
     });
@@ -451,20 +550,22 @@
       return;
     }
     if (!pickerTarget) { return; }
-    pickerTarget.value = m.path;
-    var box = previewBox(pickerTarget);
-    if (box) {
-      box.innerHTML = m.kind === 'video' ? '<video src="' + esc(m.url) + '" controls muted preload="metadata"></video>' : (m.kind === 'image' ? '<img src="' + esc(m.url) + '" alt="" loading="lazy">' : '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.path) + '</a>');
-    }
-    pickerTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    setMedia(pickerTarget, m.path, m.kind);
     closePicker();
     toast('انتخاب شد');
   }
+  var pickerSeq = 0;
   function pickerPageLoad() {
     var grid = picker.querySelector('[data-picker-grid]');
     var pg = picker.querySelector('[data-picker-pager]');
+    var seq = ++pickerSeq; // only the newest request may draw: a slow answer to an older search must not overwrite a newer one
     getJson(pickerUrl()).then(function (j) {
-      if (!j || !j.ok) { grid.innerHTML = '<div class="empty">' + esc((j && j.message) || 'خطا') + '</div>'; pg.innerHTML = ''; return; }
+      if (seq !== pickerSeq) { return; }
+      if (!j || !j.ok) {
+        if (!grid.children.length) { grid.innerHTML = '<div class="empty">' + esc((j && j.message) || 'خطا') + '</div>'; }
+        pg.innerHTML = '';
+        return;
+      }
       if (pickerPage === 1) {
         grid.innerHTML = j.items.length ? '' : '<div class="empty">فایلی پیدا نشد.</div>';
       }
@@ -478,7 +579,12 @@
       pg.innerHTML = j.page < j.pages ? '<button type="button" class="btn btn-light btn-sm" data-picker-more>موردهای بیشتر (' + fa(j.pages - j.page) + ' صفحه دیگر)</button>' : '';
       var more = pg.querySelector('[data-picker-more]');
       if (more) { more.addEventListener('click', function () { pickerPage++; pickerPageLoad(); }); }
-    }).catch(function () { grid.innerHTML = '<div class="empty">خطا در بارگذاری رسانه‌ها</div>'; });
+    }).catch(function () {
+      // a failed page keeps what is already on screen; only an empty grid gets the error box
+      if (seq !== pickerSeq) { return; }
+      toast('خطا در بارگذاری رسانه‌ها', 5000);
+      if (!grid.children.length) { grid.innerHTML = '<div class="empty">خطا در بارگذاری رسانه‌ها</div>'; }
+    });
   }
   /** Opens the media library: either to fill an input (target) or to hand the chosen file to a callback (TinyMCE image dialog). */
   function openPicker(o) {
@@ -516,9 +622,12 @@
     var f = e.target.closest && e.target.closest('[data-picker-upload]');
     if (f && f.files.length) { uploadFiles(f.files, function () { pickerPage = 1; pickerPageLoad(); }); f.value = ''; }
   });
-  // Escape closes the media picker; Tab stays inside the open dialog
+  // Escape closes the media picker — in the capture phase, so the TinyMCE dialog underneath it does not close with it
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && picker && picker.classList.contains('open')) { e.preventDefault(); closePicker(); return; }
+    if (e.key === 'Escape' && picker && picker.classList.contains('open')) { e.preventDefault(); e.stopImmediatePropagation(); closePicker(); }
+  }, true);
+  // Tab stays inside the open dialog
+  document.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') { return; }
     var box = picker && picker.classList.contains('open') ? picker.querySelector('.modal-box') : null;
     if (!box) { return; }
@@ -537,13 +646,7 @@
     var target = mediaTarget(inp, 'data-upload-target') || (host && host.querySelector('[data-media-input]'));
     uploadFiles(inp.files, function (items) {
       var m = items[0];
-      if (m && target) {
-        target.value = m.path;
-        var box = previewBox(target);
-        if (box) {
-          box.innerHTML = m.kind === 'video' ? '<video src="' + esc(m.url) + '" controls muted preload="metadata"></video>' : (m.kind === 'image' ? '<img src="' + esc(m.url) + '" alt="" loading="lazy">' : '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.path) + '</a>');
-        }
-      }
+      if (m && target) { setMedia(target, m.path, m.kind); }
     });
     inp.value = '';
   });
@@ -677,6 +780,10 @@
 
   initEditors(document);
 
+  /* after a refused save: bring the first invalid field into view and focus it */
+  var invalid = document.querySelector('[aria-invalid="true"]');
+  if (invalid) { invalid.focus({ preventScroll: true }); invalid.scrollIntoView({ block: 'center' }); }
+
   /* ---------- system update page: download in steps, then apply ---------- */
   (function () {
     var page = document.querySelector('[data-update-status]') ? document.querySelector('.upd-body') : null;
@@ -708,7 +815,9 @@
         bar.style.width = (j.total ? Math.round(j.done * 100 / j.total) : 100) + '%';
         if (j.finished) {
           log.textContent = 'همه‌ی فایل‌ها دانلود شد؛ در حال نصب…';
-          post(ADMIN + '/update/apply', {}).then(showResult);
+          post(ADMIN + '/update/apply', {}).then(showResult).catch(function () {
+            showResult({ ok: false, message: 'ارتباط با سرور قطع شد. نصب در سرور ادامه دارد؛ چند لحظه بعد صفحه را بارگذاری کنید تا نتیجه را ببینید.' });
+          });
           return;
         }
         log.textContent = 'دانلود فایل‌ها… ' + fa(j.done) + ' از ' + fa(j.total);

@@ -2,8 +2,7 @@
 /** @var array $row @var array $values @var array $labels @var array $statuses @var array $files @var array $replies @var callable $can */
 $canEdit = $can('submission.edit');
 $ltr = static fn (string $k): bool => (bool) preg_match('/^(email|tel|url|website|site|mobile|phone)/', $k);
-$email = (string) ($values['email'] ?? '');
-$email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+$email = \App\Admin\SubmissionsController::senderEmail($values);
 $replySubject = 'پاسخ: ' . (string) ($row['form_title'] ?: 'پیام شما');
 $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . config('app.name');
 ?>
@@ -42,7 +41,10 @@ $replyBody = "سلام " . (string) ($values['name'] ?? '') . ",\n\n\n\n--\n" . 
         <div class="card-body tight">
           <div class="table-wrap">
           <table class="table">
+            <thead>
             <tr><th scope="col">تاریخ</th><th scope="col">گیرنده</th><th scope="col">موضوع</th><th scope="col">ارسال</th><th scope="col">کاربر</th></tr>
+            </thead>
+            
             <tbody>
               <?php foreach ($replies as $r): ?>
                 <tr>

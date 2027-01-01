@@ -62,7 +62,22 @@ final class TranslationsController extends Controller
             HttpException::abort(404, 'ترجمه پیدا نشد.');
         }
         $this->title = $row ? 'ویرایش ترجمه: ' . str_limit((string) $row['fa'], 40) : 'ترجمه جدید';
-        $this->render('translations/form', ['row' => $row, 'type' => (string) $this->req->query('type', '')]);
+        $this->render('translations/form', ['row' => $row, 'type' => (string) $this->req->query('type', ''), 'seeded' => $row && self::seeded($row)]);
+    }
+
+    /** A pair the installation ships with: the updaters only refresh such rows, they never re-create a deleted one. */
+    private static function seeded(array $row): bool
+    {
+        if ((int) $row['is_override'] === 1) {
+            return false;
+        }
+        $list = ((\App\Install\Translations::load('en') ?? [])['translations'] ?? []);
+        foreach ($list as $t) {
+            if ((string) ($t['fa'] ?? '') === (string) $row['fa']) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function save(?int $id): void
@@ -95,8 +110,12 @@ final class TranslationsController extends Controller
     private function delete(int $id): void
     {
         $this->protect('edit');
-        if (!Database::fetch('SELECT id FROM translations WHERE id = ?', [$id])) {
+        $row = Database::fetch('SELECT * FROM translations WHERE id = ?', [$id]);
+        if (!$row) {
             HttpException::abort(404, 'ترجمه پیدا نشد.');
+        }
+        if (self::seeded($row)) {
+            $this->back('این ردیف از ترجمه‌های پایهٔ رابط سایت است و با بروزرسانی دوباره ساخته نمی‌شود؛ اگر حذف شود آن متن برای همیشه در نسخهٔ انگلیسی و اسپانیایی فارسی می‌ماند. در صورت نیاز متن انگلیسی یا اسپانیایی آن را ویرایش کنید.');
         }
         Database::delete('translations', 'id = ?', [$id]);
         $this->audit('delete', 'translation', (string) $id);

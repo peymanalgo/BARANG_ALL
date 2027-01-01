@@ -37,8 +37,10 @@ $isOverride = $row ? (int) $row['is_override'] === 1 : $type === 'overrides';
         <p class="muted">تغییرات بعد از ذخیره، با بارگذاری بعدی صفحه اعمال می‌شوند.</p>
       </div>
     </div>
-    <?php if ($row && $canEdit): ?>
-      <form method="post" action="<?= admin_url('translations/' . $row['id'] . '/delete') ?>" data-confirm="این ترجمه حذف شود؟"><?= \App\Core\Csrf::field() ?><button class="btn btn-danger" type="submit"><?= admin_icon('trash', 15) ?> حذف ترجمه</button></form>
+    <?php if ($row && $canEdit && !empty($seeded)): ?>
+      <div class="card"><div class="card-body small"><p class="hint" style="margin:0">این ردیف از ترجمه‌های پایهٔ رابط سایت است و حذف نمی‌شود (با بروزرسانی دوباره ساخته نمی‌شود). برای تغییر، متن انگلیسی یا اسپانیایی آن را ویرایش کنید.</p></div></div>
+    <?php elseif ($row && $canEdit): ?>
+      <form method="post" action="<?= admin_url('translations/' . $row['id'] . '/delete') ?>" data-confirm="این ترجمه حذف شود؟ حذف آن دائمی است و با بروزرسانی برنمی‌گردد."><?= \App\Core\Csrf::field() ?><button class="btn btn-danger" type="submit"><?= admin_icon('trash', 15) ?> حذف ترجمه</button></form>
     <?php endif; ?>
   </div>
 </div>

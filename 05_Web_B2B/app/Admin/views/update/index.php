@@ -76,7 +76,10 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
         <?php else: ?>
         <div class="table-wrap">
         <table class="table">
+          <thead>
           <tr><th scope="col">فایل</th><th scope="col">وضعیت</th><th scope="col">زمان اجرا</th></tr>
+          </thead>
+          
           <tbody>
             <?php foreach ($updates as $u): $label = $statusLabels[$u['status']] ?? ['نامشخص', 'badge-light']; ?>
             <tr><td class="cell-ltr"><?= e($u['file']) ?></td><td><span class="badge <?= e($label[1]) ?>"><?= e($label[0]) ?></span></td><td class="nowrap"><?= $u['applied_at'] !== '' ? e(jalali($u['applied_at'])) : '—' ?></td></tr>
@@ -95,10 +98,10 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
         <?php foreach ($backups as $b): ?>
         <div class="upd-backup">
           <div><b><?= e(jalali($b['date'])) ?></b><span class="muted"> — <?= fa_num($b['files']) ?> فایل — نسخه‌ی <span class="mono"><?= e($b['sha']) ?></span></span></div>
-          <?php if ($canRun): ?><button type="button" class="btn btn-light btn-sm" data-update-rollback="<?= h($b['dir']) ?>" data-confirm="فایل‌ها به وضعیت قبل از این بروزرسانی برگردند؟ تغییرات پایگاه داده برگشت داده نمی‌شود.">بازگشت به این نسخه</button><?php endif; ?>
+          <?php if ($canRun): ?><button type="button" class="btn btn-light btn-sm" data-update-rollback="<?= h($b['dir']) ?>" data-confirm="فایل‌ها به وضعیت قبل از این بروزرسانی برگردند؟ تغییرات پایگاه داده خودکار برگشت داده نمی‌شود (پشتیبان پایگاه‌داده‌ی قبل از بروزرسانی در storage/update/db نگه داشته می‌شود).">بازگشت به این نسخه</button><?php endif; ?>
         </div>
         <?php endforeach; ?>
-        <p class="hint">حداکثر <?= fa_num(Updater::MAX_KEEP) ?> نسخه‌ی اخیر نگه داشته می‌شود.</p>
+        <p class="hint">حداکثر <?= fa_num(Updater::MAX_KEEP) ?> نسخه‌ی اخیر نگه داشته می‌شود. پیش از هر بروزرسانی، یک پشتیبان کامل از پایگاه‌داده هم در <span class="ltr">storage/update/db</span> ساخته می‌شود.</p>
         <?php endif; ?>
       </div>
     </div>
@@ -117,6 +120,9 @@ $statusLabels = ['applied' => ['اجرا شده', 'badge-ok'], 'pending' => ['د
         <details class="inline-details"><summary>فهرست فایل‌ها</summary>
           <ul class="upd-files"><?php foreach ($status['files'] as $f): ?><li class="ltr"><?= e($f) ?></li><?php endforeach; ?></ul>
         </details>
+        <?php endif; ?>
+        <?php if (!empty($status['host'])): // server configuration is never replaced by the updater: a difference is only reported ?>
+        <p class="hint" style="margin-top:10px"><?= admin_icon('alert', 14) ?> فایل‌های تنظیمات سرور زیر در نسخه‌ی جدید با نسخه‌ی نصب‌شده فرق دارند و به‌صورت خودکار جایگزین <strong>نمی‌شوند</strong> (تا قواعد اختصاصی هاست از بین نرود): <span class="ltr"><?= e(implode('، ', (array) $status['host'])) ?></span>. اگر این فایل‌ها را روی هاست دستکاری نکرده‌اید، محتوای جدید آن‌ها را از مخزن جایگزین کنید؛ در غیر این صورت قواعد جدید را دستی به فایل خود اضافه کنید.</p>
         <?php endif; ?>
       </div>
     </div>

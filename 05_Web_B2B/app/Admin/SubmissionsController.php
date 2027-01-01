@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Router;
+use App\Core\Upload;
 
 /** Inbox: messages sent from the public forms. */
 final class SubmissionsController extends Controller
@@ -67,7 +68,7 @@ final class SubmissionsController extends Controller
             $data = self::values(json_decode((string) $r['data'], true) ?: []);
             $r['summary'] = self::summary($data);
             $r['sender'] = trim((string) ($data['name'] ?? $data['email'] ?? $data['tel'] ?? ''));
-            $r['email'] = (string) ($data['email'] ?? '');
+            $r['email'] = self::senderEmail($data);
         }
         unset($r);
         $counts = ['' => 0] + array_fill_keys(array_keys(self::STATUS), 0);
@@ -89,6 +90,24 @@ final class SubmissionsController extends Controller
             $out[(string) $k] = is_array($v) ? (string) ($v['value'] ?? '') : (string) $v;
         }
         return $out;
+    }
+
+    /** The address a reply goes to: "_reply_to" (the first valid e-mail field, whatever its name) — older messages: the field called "email". */
+    public static function senderEmail(array $values): string
+    {
+        $email = trim((string) ($values['_reply_to'] ?? '')) ?: trim((string) ($values['email'] ?? ''));
+        return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+    }
+
+    /** Attachments of deleted messages go with them (the files visitors uploaded live under /media/submissions). */
+    private static function removeFiles(array $raw): void
+    {
+        foreach ($raw as $d) {
+            $p = is_array($d) ? (string) ($d['value'] ?? '') : '';
+            if (str_starts_with($p, '/media/submissions/')) {
+                Upload::delete($p);
+            }
+        }
     }
 
     /** First free-text field of the message, for the list. */
@@ -239,9 +258,11 @@ final class SubmissionsController extends Controller
     private function delete(int $id): void
     {
         $this->protect('edit');
-        if (!Database::fetch('SELECT id FROM form_submissions WHERE id = ?', [$id])) {
+        $row = Database::fetch('SELECT data FROM form_submissions WHERE id = ?', [$id]);
+        if (!$row) {
             HttpException::abort(404, 'پیام پیدا نشد.');
         }
+        self::removeFiles((array) (json_decode((string) $row['data'], true) ?: []));
         Database::delete('form_submissions', 'id = ?', [$id]);
         $this->audit('delete', 'submission', (string) $id);
         $this->redirect(admin_url('submissions'), 'پیام حذف شد.');
@@ -258,6 +279,9 @@ final class SubmissionsController extends Controller
         }
         $in = implode(',', array_fill(0, count($ids), '?'));
         if ($action === 'delete') {
+            foreach (Database::fetchAll('SELECT data FROM form_submissions WHERE id IN (' . $in . ')', $ids) as $row) {
+                self::removeFiles((array) (json_decode((string) $row['data'], true) ?: []));
+            }
             $n = Database::exec('DELETE FROM form_submissions WHERE id IN (' . $in . ')', $ids);
             $this->audit('delete', 'submission', null, ['ids' => $ids]);
             Request::json(['ok' => true, 'message' => fa_num($n) . ' پیام حذف شد.']);

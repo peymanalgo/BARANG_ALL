@@ -78,10 +78,33 @@ final class UsersController extends Controller
         $this->render('users/form', ['row' => $row, 'roles' => $this->roles(), 'statuses' => self::STATUS, 'activity' => $row ? Database::fetchAll('SELECT action, subject, subject_id, ip, created_at FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 8', [$id]) : []]);
     }
 
-    /** A super administrator may manage anyone; others may not touch super administrators. */
+    /** Whether every permission of role $role is also held by role $within. */
+    private static function within(int $role, int $within): bool
+    {
+        if ($role === $within) {
+            return true;
+        }
+        if ($role <= 0 || $within <= 0) {
+            return false;
+        }
+        $missing = Database::value('SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = ? AND NOT EXISTS (SELECT 1 FROM role_permissions x WHERE x.role_id = ? AND x.permission_id = rp.permission_id)', [$role, $within]);
+        return !(int) $missing;
+    }
+
+    /**
+     * A super administrator may manage anyone. Anyone else only a user whose role holds no permission his own role lacks:
+     * "user management" must never be a way to take over an account, or to get a role above one's own.
+     */
     private static function mayManage(array $target): bool
     {
-        return Auth::isSuper() || empty($target['is_super']);
+        if (Auth::isSuper()) {
+            return true;
+        }
+        if (!empty($target['is_super'])) {
+            return false;
+        }
+        $me = Auth::user();
+        return self::within((int) ($target['role_id'] ?? 0), (int) ($me['role_id'] ?? 0));
     }
 
     private function save(?int $id): void
@@ -101,8 +124,13 @@ final class UsersController extends Controller
         if (!$role) {
             $this->back('نقش انتخاب‌شده معتبر نیست.', [], $body);
         }
-        if (!Auth::isSuper() && $role['is_super']) {
-            $this->back('فقط مدیر کل سامانه می‌تواند کاربری با نقش «مدیر کل» بسازد.', [], $body);
+        if (!Auth::isSuper()) {
+            if (!empty($role['is_super'])) {
+                $this->back('فقط مدیر کل سامانه می‌تواند کاربری با نقش «مدیر کل» بسازد.', [], $body);
+            }
+            if (!self::within($roleId, (int) (Auth::user()['role_id'] ?? 0))) {
+                $this->back('این نقش دسترسی‌هایی دارد که نقش شما ندارد؛ نمی‌توانید نقشی با دسترسی بیشتر از دسترسی خودتان بدهید.', [], $body);
+            }
         }
         $password = (string) ($body['password'] ?? '');
         $rules = ['name' => 'required|max:120', 'username' => 'required|max:60', 'email' => 'nullable|email|max:190'] + ($isNew ? ['password' => 'required|min:8|max:100'] : ['password' => 'nullable|min:8|max:100']);

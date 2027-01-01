@@ -21,11 +21,13 @@ $pieceRow = function (string|int $i, array $p) use ($canEdit, $options, $dataImg
     ?>
     <fieldset class="rep-row piece-row" data-rep-row data-piece-row data-rep-index="<?= h((string) $i) ?>">
       <legend>قطعه <span data-rep-num></span> <img class="piece-thumb" data-piece-thumb alt="" hidden></legend>
+      <?php if ($canEdit): ?>
       <div class="rep-actions">
         <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
         <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
         <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف قطعه" aria-label="حذف قطعه"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid piece-grid">
         <div class="field field-two">
           <div class="field-label"><span>هنر (تصویر قطعه)</span></div>
@@ -75,7 +77,7 @@ $pieceRow = function (string|int $i, array $p) use ($canEdit, $options, $dataImg
     <div class="card">
       <div class="card-head"><h2>قطعه‌های کلاژ</h2><span class="sub">ترتیب ردیف‌ها = ترتیب لایه‌بندی</span></div>
       <div class="card-body">
-        <div class="repeater" data-repeater data-pieces>
+        <div class="repeater" data-repeater data-pieces data-rep-max="9" data-rep-max-text="هر صحنه حداکثر ۹ قطعه دارد؛ ابتدا یکی از قطعه‌ها را حذف کنید.">
           <div class="repeater-rows" data-rep-rows>
             <?php foreach ($pieces as $i => $p) { $pieceRow($i, (array) $p); } ?>
           </div>
@@ -103,8 +105,11 @@ $pieceRow = function (string|int $i, array $p) use ($canEdit, $options, $dataImg
         <div class="form">
           <?= admin_field(['name' => 'heritage', 'label' => 'این صحنه پس‌زمینه میراث دارد', 'type' => 'checkbox', 'value' => $row ? (string) $row['heritage'] : '0', 'readonly' => !$canEdit, 'form' => 'scene-form']) ?>
           <?= admin_field(['name' => 'bg', 'label' => 'تصویر پس‌زمینه میراث', 'type' => 'select', 'options' => $bg, 'value' => $row ? (string) $row['bg'] : '', 'readonly' => !$canEdit, 'form' => 'scene-form', 'hint' => 'تصاویر میراث در «متن‌های بخش» قابل تعویض هستند.']) ?>
-          <?= admin_field(['name' => 'scene_image', 'id' => 'scene-image', 'label' => 'تصویر پس‌زمینه اختصاصی صحنه', 'value' => $v('scene_image'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'scene-form', 'attrs' => 'data-media-input', 'placeholder' => '/media/…', 'hint' => 'اختیاری. اگر خالی باشد از «تصویر پیش‌فرض صحنه» دنیا استفاده می‌شود. چند مسیر را با کاما جدا کنید.']) ?>
-          <?php if ($canEdit): ?><div class="field"><div class="field-label"><span class="hint">برای فیلد بالا: انتخاب از کتابخانه یا آپلود فایل جدید</span></div><?= admin_media_buttons('#scene-image') ?></div><?php endif; ?>
+          <?= admin_field(['name' => 'scene_image', 'id' => 'scene-image', 'label' => 'تصویر پس‌زمینه اختصاصی صحنه', 'value' => $v('scene_image'), 'dir' => 'ltr', 'readonly' => !$canEdit, 'form' => 'scene-form', 'attrs' => 'data-media-input data-media-multi', 'placeholder' => '/media/…', 'hint' => 'اختیاری. اگر خالی باشد از «تصویر پیش‌فرض صحنه» دنیا استفاده می‌شود. چند تصویر: هر بار «رسانه‌ها» تصویر تازه را به انتهای فهرست اضافه می‌کند (جداکننده کاما).']) ?>
+          <?php if ($canEdit): ?>
+          <?php $sceneImages = array_filter(array_map('trim', explode(',', $v('scene_image'))), static fn (string $p) => $p !== ''); ?>
+          <div class="field"><div class="field-label"><span class="hint">برای فیلد بالا: انتخاب از کتابخانه یا آپلود فایل جدید</span></div><?= admin_media_buttons('#scene-image') ?><div class="media-preview" data-media-preview><?= implode('', array_map('admin_media_preview', $sceneImages)) ?></div></div>
+          <?php endif; ?>
         </div>
       </div>
     </div>

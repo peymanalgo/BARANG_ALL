@@ -66,10 +66,14 @@ set_exception_handler(static function (\Throwable $e): void {
     $debug = (bool) config('app.debug');
     $status = App\Core\HttpException::statusOf($e);
     http_response_code($status);
+    // inside the control panel the way back leads to the panel, not to the public site
+    $isAdmin = (bool) preg_match('#^/admin#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH));
+    $back = $isAdmin ? '/ADMIN' : '/';
+    $backLabel = $isAdmin ? 'بازگشت به کنترل پنل' : 'بازگشت به صفحه اصلی';
     $title = $status === 404 ? 'صفحه یافت نشد' : 'خطای سرور';
     $message = $status === 404 ? 'صفحه یا آدرس مورد نظر وجود ندارد.' : 'در پردازش درخواست مشکلی پیش آمد. لطفاً کمی بعد تلاش کنید.';
     $detail = $debug ? '<pre style="direction:ltr;text-align:left;white-space:pre-wrap;background:#fff4f4;border:1px solid #f3c2c2;padding:14px;font:12px/1.6 Consolas,monospace">' . h((string) $e) . '</pre>' : '';
-    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F5F1E8;color:#172232;font:16px/1.9 Vazirmatn,Tahoma,sans-serif}main{max-width:640px;padding:40px;text-align:center}h1{color:#0C286E;font-size:32px;margin:0 0 12px}p{margin:0 0 16px}a{color:#0C286E}</style></head><body><main><h1>' . h($title) . '</h1><p>' . h($message) . '</p><p><a href="/">بازگشت به صفحه اصلی</a></p>' . $detail . '</main></body></html>';
+    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F5F1E8;color:#172232;font:16px/1.9 Vazirmatn,Tahoma,sans-serif}main{max-width:640px;padding:40px;text-align:center}h1{color:#0C286E;font-size:32px;margin:0 0 12px}p{margin:0 0 16px}a{color:#0C286E}</style></head><body><main><h1>' . h($title) . '</h1><p>' . h($message) . '</p><p><a href="' . $back . '">' . $backLabel . '</a></p>' . $detail . '</main></body></html>';
     exit(1);
 });
 

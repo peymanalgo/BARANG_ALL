@@ -31,3 +31,21 @@
     f.classList.remove('is-sending'); if (btn) btn.disabled = false;
   }
 };
+
+/* A form embedded in a CMS page is rendered once; when the visitor switches language it moves into the slot of the
+   language being shown (every language block of the page holds a [data-form-slot] carrying the form's key). */
+(function () {
+  function placeForms() {
+    const lang = document.documentElement.lang;
+    document.querySelectorAll('form[data-site-form]').forEach((f) => {
+      const slot = f.closest('[data-form-slot]');
+      if (!slot) return;
+      const block = slot.closest('[data-lang-only]');
+      if (!block || block.getAttribute('data-lang-only') === lang) return;
+      const target = [...document.querySelectorAll('[data-lang-only="' + lang + '"] [data-form-slot]')].find((s) => s.dataset.formSlot === slot.dataset.formSlot);
+      if (target) target.appendChild(f);
+    });
+  }
+  placeForms();
+  if (window.MutationObserver) new MutationObserver(placeForms).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+})();

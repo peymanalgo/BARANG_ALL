@@ -43,7 +43,10 @@ $query = array_filter(['q' => $q, 'status' => $status, 'form' => $form ? (string
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><?php if ($canEdit): ?><th scope="col" class="check-cell"></th><?php endif; ?><th scope="col">فرستنده</th><th scope="col">خلاصه</th><th scope="col">فرم</th><th scope="col">وضعیت</th><th scope="col">تاریخ</th><th scope="col">IP</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

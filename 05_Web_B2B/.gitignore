@@ -18,6 +18,8 @@ public/media/uploads/*
 !public/media/uploads/.gitkeep
 storage/installed.lock
 storage/export/
+# "audit log pruned on this day" marker of the control panel
+storage/audit-prune.day
 
 # runtime files
 storage/secret.key

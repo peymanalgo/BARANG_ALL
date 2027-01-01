@@ -18,6 +18,11 @@ use App\Install\Installer;
 $request = Request::capture();
 $path = $request->path;
 
+// HSTS, and only where it is true: this answer came over HTTPS. The browser then upgrades every later http:// visit by itself.
+if (PHP_SAPI !== 'cli' && config('app.env') !== 'local' && Request::https()) {
+    header('Strict-Transport-Security: max-age=2592000');
+}
+
 // Public pages are cacheable and session-less; sessions are only needed by the panel, the installer, POST requests and draft previews.
 if ($request->isPost() || preg_match('#^/(admin|install)(/|$)#i', $path) || $request->query('preview') === '1') {
     Session::start();
@@ -72,5 +77,7 @@ try {
 } catch (\PDOException $e) {
     \App\Core\Log::error('Database error: ' . $e->getMessage());
     http_response_code(500);
-    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>خطا</title></head><body style="font:16px/1.9 Vazirmatn,Tahoma,sans-serif;max-width:640px;margin:60px auto;padding:0 20px;color:#172232"><h1 style="color:#0C286E">خطای پایگاه داده</h1><p>' . (config('app.debug') ? h($e->getMessage()) : 'لطفاً کمی بعد تلاش کنید.') . '</p></body></html>';
+    // inside the control panel the way back leads to the panel, not to the public site
+    $back = preg_match('#^/admin#i', $path) ? ['/ADMIN', 'بازگشت به کنترل پنل'] : ['/', 'بازگشت به صفحه اصلی'];
+    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>خطا</title></head><body style="font:16px/1.9 Vazirmatn,Tahoma,sans-serif;max-width:640px;margin:60px auto;padding:0 20px;color:#172232"><h1 style="color:#0C286E">خطای پایگاه داده</h1><p>' . (config('app.debug') ? h($e->getMessage()) : 'لطفاً کمی بعد تلاش کنید.') . '</p><p><a href="' . $back[0] . '">' . $back[1] . '</a></p></body></html>';
 }

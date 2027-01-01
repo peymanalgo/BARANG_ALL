@@ -11,11 +11,13 @@ $valRow = function (string|int $i, array $t) use ($canEdit): void {
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>مقدار <span data-rep-num></span></legend>
+      <?php if ($canEdit): ?>
       <div class="rep-actions">
         <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
         <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
         <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف مقدار"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid grid-3">
         <?= admin_field($f + ['name' => 'values[' . $i . '][name]', 'label' => 'عنوان', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($name['fa'] ?? $name['name_fa'] ?? ''), 'en' => (string) ($name['en'] ?? $name['name_en'] ?? ''), 'es' => (string) ($name['es'] ?? $name['name_es'] ?? '')], 'maxlength' => 100]) ?>
         <?= admin_field($f + ['name' => 'values[' . $i . '][color]', 'label' => 'رنگ', 'type' => 'color', 'value' => $i === '__i__' ? '#447E32' : (string) (($t['color'] ?? '') ?: '#447E32')]) ?>

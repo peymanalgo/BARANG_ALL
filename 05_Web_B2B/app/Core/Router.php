@@ -30,10 +30,20 @@ final class Router
     {
         $path = '/' . trim($path, '/');
         $pathAllowed = $path === '/' ? $path : $path;
+        // HEAD is answered like GET (the server drops the body by itself); OPTIONS lists what the address accepts
+        $method = strtoupper($method) === 'HEAD' ? 'GET' : strtoupper($method);
         $methodFallback = null;
+        $allow = [];
         foreach ($this->routes as $route) {
             $regex = preg_replace_callback('/\{([a-zA-Z_]+)(:([^}]+))?\}/', static fn($m) => '(?P<' . $m[1] . '>' . ($m[3] ?? '[^/]+') . ')', $route['p']);
             if (preg_match('#^' . $regex . '$#u', $pathAllowed, $params)) {
+                if ($method === 'OPTIONS') {
+                    $allow[] = $route['m'];
+                    if ($route['m'] === 'GET') {
+                        $allow[] = 'HEAD';
+                    }
+                    continue;
+                }
                 if ($route['m'] !== $method) {
                     $methodFallback ??= $route['h'];
                     continue;
@@ -45,6 +55,11 @@ final class Router
                 }
                 return ($route['h'])($params);
             }
+        }
+        if ($method === 'OPTIONS') {
+            header('Allow: ' . implode(', ', array_unique(array_merge(['OPTIONS'], $allow))));
+            http_response_code($allow ? 204 : 405);
+            return null;
         }
         if ($methodFallback) {
             HttpException::abort(405, 'متد درخواست مجاز نیست.');

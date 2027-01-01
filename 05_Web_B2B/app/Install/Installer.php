@@ -23,14 +23,26 @@ final class Installer
 
     public static function isInstalled(): bool
     {
-        if (!is_file(self::lockFile())) {
-            return false;
+        if (is_file(self::lockFile())) {
+            try {
+                return (bool) Database::value("SELECT value FROM settings WHERE `grp` = 'site' AND `name` = 'installed'");
+            } catch (\PDOException) {
+                return false;
+            }
         }
+        // No lock file: when the database says the site is installed, the lock only went missing (a partial upload by hand).
+        // It is put back instead of reopening the public setup wizard — which would overwrite .env — over a running site.
         try {
-            return (bool) Database::value("SELECT value FROM settings WHERE `grp` = 'site' AND `name` = 'installed'");
+            if (!(bool) Database::value("SELECT value FROM settings WHERE `grp` = 'site' AND `name` = 'installed'")) {
+                return false;
+            }
         } catch (\PDOException) {
             return false;
         }
+        if (is_dir(STORAGE_PATH) && !is_file(self::lockFile())) {
+            file_put_contents(self::lockFile(), json_encode(['installed_at' => now(), 'version' => APP_VERSION, 'php' => PHP_VERSION, 'lock_restored' => now()], JSON_UNESCAPED_SLASHES));
+        }
+        return is_file(self::lockFile());
     }
 
     private static function schemaMarker(): string

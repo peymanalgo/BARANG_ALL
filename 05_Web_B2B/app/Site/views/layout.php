@@ -13,7 +13,8 @@ $pageTitles = ['fa' => $title];
 foreach (['en', 'es'] as $l) {
     $seo = trim((string) ($page['seo_title_' . $l] ?? ''));
     $name = trim((string) ($page['title_' . $l] ?? '')) ?: (string) ($page['title_fa'] ?? '');
-    $pageTitles[$l] = $isHome ? '' : ($seo !== '' ? $seo : $name . ' — ' . \App\Core\Lang::pick($sd->s('site', 'company'), $l));
+    // the home page takes its per-language title from the site settings (so the panel decides what the tab says)
+    $pageTitles[$l] = $isHome ? (\App\Core\Lang::pick($sd->s('site', 'title'), $l) ?: '') : ($seo !== '' ? $seo : $name . ' — ' . \App\Core\Lang::pick($sd->s('site', 'company'), $l));
 }
 $description = $isHome ? $sd->tx('site', 'description') : ($seoDesc !== '' ? $seoDesc : (string) ($page['excerpt_fa'] ?? ''));
 // the same description per language (the language switcher rewrites <meta name="description"> like it rewrites <title>)
@@ -32,7 +33,10 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html dir="rtl" lang="fa" data-site-lang="fa" data-default-lang="<?= e((string) $sd->s('site', 'default_lang', 'fa')) ?>"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
-<script>(function(){try{var v=function(x){return x==='fa'||x==='en'||x==='es'},q=new URLSearchParams(location.search).get('lang'),s=localStorage.getItem('barang-website-language'),r=document.documentElement,l=v(q)?q:(v(s)?s:(v(r.dataset.defaultLang)?r.dataset.defaultLang:'fa'));r.lang=l;r.dir=l==='fa'?'rtl':'ltr';r.dataset.siteLang=l}catch(e){}})();</script>
+<script>(function(){try{var v=function(x){return x==='fa'||x==='en'||x==='es'},p=new URLSearchParams(location.search),q=p.get('lang'),s=localStorage.getItem('barang-website-language'),r=document.documentElement,l=v(q)?q:(v(s)?s:(v(r.dataset.defaultLang)?r.dataset.defaultLang:'fa'));r.lang=l;r.dir=l==='fa'?'rtl':'ltr';r.dataset.siteLang=l;
+/* The collage studio tools (move pieces, physics bar, pick a film) are for the team only: the public never sees them.
+   They are switched on for one browser session with ?studio=1 (and off again with ?studio=0); before this script runs the page must not flash them. */
+if(p.get('studio')!=='0'&&(p.get('studio')==='1'||sessionStorage.getItem('barang-studio')==='1'))r.classList.add('studio')}catch(e){}})();</script>
 <title><?= h($title) ?></title>
 <meta name="description" content="<?= h(Sanitize::text((string) $description)) ?>"/>
 <?php if (!$isHome && !empty($page['excerpt_fa'])): ?><meta name="excerpt" content="<?= h(Sanitize::text((string) $page['excerpt_fa'])) ?>"/><?php endif; ?>
@@ -40,6 +44,8 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 <meta property="og:type" content="<?= $isHome ? 'website' : 'article' ?>"/>
 <meta property="og:site_name" content="<?= h($sd->tx('site', 'company')) ?>"/>
 <meta property="og:locale" content="fa_IR"/>
+<meta property="og:locale:alternate" content="en_US"/>
+<meta property="og:locale:alternate" content="es_ES"/>
 <meta property="og:title" content="<?= h($title) ?>"/>
 <meta property="og:description" content="<?= h(Sanitize::text((string) $description)) ?>"/>
 <meta property="og:url" content="<?= h($canonical) ?>"/>
@@ -95,6 +101,14 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 .social-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .social-links a{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
 .social-links a:hover{color:#0C286E;border-color:#0C286E}
+/* CMS page title: the page's only first-level heading (search engines and screen readers look for one), drawn like the section heads */
+.page-template .page-head h1{font-size:clamp(30px,4.1vw,62px);font-weight:500;letter-spacing:normal;color:var(--navy)}
+/* Collage studio tools are for the team (switched on with ?studio=1): hidden from everyone else */
+html:not(.studio) #hero-chapter .editor-open,html:not(.studio) #hero-chapter .physics-toolbar,html:not(.studio) #hero-chapter .physics-note,html:not(.studio) #film .cinema-tools #pickfilm{display:none!important}
+/* Knowledge explorer: the term search box in the browser toolbar (drawn like the history buttons) */
+#glossary .kb-search{flex:0 1 230px;min-width:150px;font:inherit;font-size:12px;padding:7px 11px;border-radius:7px;background:#fff;border:1px solid #d2dce7;color:var(--ink);line-height:1.45;min-height:0}
+#glossary .kb-search:focus-visible{outline:2px solid #739ac8;outline-offset:-1px}
+@media(max-width:1020px){#glossary .kb-search{flex-basis:100%}}
 </style>
 </head><body>
 <?= App\Core\View::partial('partials/header', get_defined_vars()) ?>
@@ -104,7 +118,7 @@ $canonical = app_url($isHome ? '' : (string) ($page['slug'] ?? ''));
 <?php if ($isHome): ?>
 <?= App\Core\View::partial('partials/chapters', get_defined_vars()) ?>
 <?php endif; ?>
-<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>);<?php if (!$isHome): ?>window.BARANG.pageTitles=<?= json_encode($pageTitles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.BARANG.pageDescriptions=<?= json_encode($pageDescriptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;<?php endif ?></script>
+<script>window.BARANG=Object.assign(window.BARANG||{},<?= json_encode($sd->jsData(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);<?php if (!$isHome): ?>window.BARANG.pageTitles=<?= json_encode($pageTitles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;window.BARANG.pageDescriptions=<?= json_encode($pageDescriptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;<?php endif ?></script>
 <script src="<?= h(asset('/assets/js/site/base.js')) ?>"></script>
 <?php if ($isHome): ?>
 <script src="<?= h(asset('/assets/js/site/knowledge.js')) ?>"></script>

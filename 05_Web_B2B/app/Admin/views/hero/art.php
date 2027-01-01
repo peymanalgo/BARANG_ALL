@@ -41,7 +41,7 @@ $canEdit = $can('hero.edit');
         <?php if ($canEdit): ?>
           <form method="post" action="<?= admin_url('hero/art/' . $a['id']) ?>" enctype="multipart/form-data" class="art-form">
             <?= \App\Core\Csrf::field() ?>
-            <label class="btn btn-light btn-xs"><?= admin_icon('upload', 13) ?> جایگزینی با فایل<input type="file" name="file" accept="image/*" data-autosubmit hidden></label>
+            <label class="btn btn-light btn-xs"><?= admin_icon('upload', 13) ?> جایگزینی با فایل<input type="file" name="file" accept="image/*" data-autosubmit class="file-hidden"></label>
             <div class="media-field">
               <input type="text" name="path" value="" class="input" dir="ltr" placeholder="یا انتخاب از رسانه‌ها" data-media-input aria-label="مسیر تصویر جایگزین">
               <button type="button" class="btn btn-light btn-xs" data-picker data-type="image" title="انتخاب از رسانه‌ها" aria-label="انتخاب از رسانه‌ها"><?= admin_icon('folder', 13) ?></button>

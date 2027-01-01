@@ -20,7 +20,10 @@ $canEdit = $can('knowledge.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col" style="width:52px"></th><th scope="col">موضوع</th><th scope="col">شناسه</th><th scope="col">اصطلاحات</th><th scope="col">مطالعه مرتبط</th><th scope="col">منابع</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody data-sortable>
       <?php foreach ($rows as $r): ?>
         <tr data-id="<?= e($r['id']) ?>">

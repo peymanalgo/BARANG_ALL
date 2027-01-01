@@ -24,7 +24,10 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
       <div class="card-body">
         <?= admin_form_open($isNew ? admin_url('roles') : admin_url('roles/' . $row['id']), ['id' => 'role-form']) ?>
         <table class="matrix" data-perms>
+          <thead>
           <tr><th scope="col">بخش</th><th scope="col" style="width:120px">مشاهده</th><th scope="col" style="width:120px">ویرایش</th></tr>
+          </thead>
+          
           <?php foreach ($groups as $g => $info): ?>
             <tr class="grp"><td colspan="3"><?= e($g) ?></td></tr>
             <?php
@@ -62,7 +65,7 @@ $checkedOld = array_key_exists('perms', $old) ? array_map('intval', (array) $old
         <div class="form">
           <?php $f = ['readonly' => !$canEdit, 'form' => 'role-form']; ?>
           <?= admin_field($f + ['name' => 'name', 'label' => 'نام نقش', 'value' => $v('name'), 'required' => true, 'maxlength' => 120]) ?>
-          <?= admin_field($f + ['name' => 'slug', 'label' => 'شناسه نقش', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 60, 'readonly' => !$canEdit || $isSuperRole, 'hint' => 'حروف کوچک انگلیسی و خط تیره. شناسه‌ی نقش «مدیر کل سامانه» ثابت است.']) ?>
+          <?= admin_field($f + ['name' => 'slug', 'label' => 'شناسه نقش', 'value' => $v('slug'), 'dir' => 'ltr', 'required' => true, 'maxlength' => 60, 'readonly' => !$canEdit || $isSuperRole || !empty($row['is_system']), 'hint' => 'حروف کوچک انگلیسی و خط تیره. شناسه‌ی نقش‌های پیش‌فرض سامانه (مدیر کل، مدیر، مدیر محتوا، ناظر) ثابت است؛ بروزرسانی‌ها با همین شناسه پیدا می‌شوند.']) ?>
           <?= admin_field($f + ['name' => 'description', 'label' => 'توضیح', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 255, 'value' => $v('description')]) ?>
           <?php if ($isSuperRole): ?><p class="note-box">مدیر کل سامانه همیشه به همه بخش‌ها دسترسی کامل دارد و مجوزهایش قابل تغییر نیست.</p><?php endif; ?>
         </div>

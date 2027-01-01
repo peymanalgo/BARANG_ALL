@@ -8,12 +8,13 @@ final class Upload
     public const KINDS = ['image', 'video', 'file'];
 
     /**
-     * Store one uploaded file under public/media/uploads/YYYYMM/<random>.<ext>.
+     * Store one uploaded file under public/media/<folder>/YYYYMM/<random>.<ext>.
+     * $folder is "uploads" (the media library) or "submissions" (files visitors send with a public form).
      *
      * @param array{name:string,tmp_name:string,error:int|string,size:int|string,type:string} $file
      * @return array{path:string,mime:string,size:int,width:?int,height:?int,name:string,ext:string}
      */
-    public static function save(array $file, string $kind = 'auto'): array
+    public static function save(array $file, string $kind = 'auto', string $folder = 'uploads'): array
     {
         $err = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($err === UPLOAD_ERR_NO_FILE) {
@@ -49,7 +50,9 @@ final class Upload
         if (!in_array($mime, $allowedMimes, true) && !($kind === 'file' && $ext !== '' && in_array($ext, $allowedExts, true))) {
             throw new \InvalidArgumentException('نوع فایل مجاز نیست. فقط ' . implode('، ', $allowedExts) . '.');
         }
-        if ($ext === '' || (!in_array($ext, $allowedExts, true) && $kind !== 'file')) {
+        // The stored extension always comes from the allow-list, or from the detected type: an uploaded name like
+        // "x.php5" with permitted content must never keep an extension a server could execute.
+        if ($ext === '' || !in_array($ext, $allowedExts, true)) {
             $ext = self::extForMime($mime);
         }
         if ($mime === 'image/svg+xml') {
@@ -65,10 +68,11 @@ final class Upload
             [$width, $height] = [$info[0], $info[1]];
         }
 
-        $rel = '/media/uploads/' . date('Ym') . '/' . token(16) . '.' . $ext;
+        $folder = in_array($folder, ['uploads', 'submissions'], true) ? $folder : 'uploads';
+        $rel = '/media/' . $folder . '/' . date('Ym') . '/' . token(16) . '.' . $ext;
         $dest = PUBLIC_PATH . $rel;
         if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0775, true) && !is_dir(dirname($dest))) {
-            throw new \RuntimeException('پوشه آپلود قابل نوشتن نیست (public/media/uploads).');
+            throw new \RuntimeException('پوشه آپلود قابل نوشتن نیست (public/media/' . $folder . ').');
         }
         if (!move_uploaded_file($tmp, $dest)) {
             throw new \RuntimeException('ذخیره فایل ممکن نشد؛ دسترسی نوشتن در public/media/uploads را بررسی کنید.');
@@ -125,10 +129,11 @@ final class Upload
         return implode(',', array_keys($list));
     }
 
+    /** Removes a stored file (library upload or a visitor's attachment) from disk and from the media table. */
     public static function delete(string $path): void
     {
         $path = '/' . ltrim($path, '/');
-        if (str_starts_with($path, '/media/uploads/') && !str_contains($path, '..') && is_file(PUBLIC_PATH . $path)) {
+        if ((str_starts_with($path, '/media/uploads/') || str_starts_with($path, '/media/submissions/')) && !str_contains($path, '..') && is_file(PUBLIC_PATH . $path)) {
             @unlink(PUBLIC_PATH . $path);
         }
         Database::delete('media', 'path = ?', [$path]);
@@ -142,6 +147,15 @@ final class Upload
         $svg = (string) preg_replace('~\son[a-z]+\s*=\s*(".*?"|\'.*?\'|[^\s>]+)~is', '', $svg);
         $svg = (string) preg_replace('~(href|xlink:href)\s*=\s*("|\')\s*(javascript:|data:|https?:)~is', '$1=$2', $svg);
         $svg = (string) preg_replace('~javascript\s*:~i', '', $svg);
+        // What is left must be harmless even for a browser that decodes entities ("java&#115;cript:") or ignores control
+        // characters between the letters of the scheme. Tags are checked as written: an entity-encoded "&lt;script" is text, not a tag.
+        $probe = (string) html_entity_decode($svg, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $gap = '[\x00-\x20]*';
+        if (preg_match('~j' . $gap . 'a' . $gap . 'v' . $gap . 'a' . $gap . 's' . $gap . 'c' . $gap . 'r' . $gap . 'i' . $gap . 'p' . $gap . 't' . $gap . ':~i', $probe)
+            || preg_match('~vbscript' . $gap . ':~i', $probe)
+            || preg_match('~<\s*(script|foreignobject|iframe|object|embed|use)\b~i', $svg)) {
+            throw new \InvalidArgumentException('فایل SVG حاوی محتوای غیرمجاز (اسکریپت یا نشانی خطرناک) است؛ بدون آن دوباره ذخیره کنید.');
+        }
         return $svg;
     }
 }

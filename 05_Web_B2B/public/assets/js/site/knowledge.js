@@ -5,7 +5,8 @@
  readerScroll=document.getElementById('kb-reader-scroll'),readerTitle=document.getElementById('kb-reader-title'),
  readerCategory=document.getElementById('kb-reader-category'),readerKind=document.getElementById('kb-reader-kind'),
  readerBody=document.getElementById('kb-reader-body'),locationBar=document.getElementById('kb-location'),
- back=document.getElementById('kb-nav-back'),forward=document.getElementById('kb-nav-forward');
+ back=document.getElementById('kb-nav-back'),forward=document.getElementById('kb-nav-forward'),
+ search=document.getElementById('kb-search');
  const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
  const lang=()=>{const l=document.documentElement.lang;return l==='es'?'es':l==='en'?'en':'fa'},tr=(fa,en,es)=>lang()==='fa'?fa:lang()==='es'?(es||en):en;
  const num=n=>new Intl.NumberFormat(lang()==='fa'?'fa-IR':lang()==='es'?'es-ES':'en-US').format(n);
@@ -17,24 +18,56 @@
  const aboutNode=catalog.querySelector('.kb-record-about');
  const about={id:aboutNode.id,kind:'about',parent:aboutNode.id,title:getTitle(aboutNode),body:[...aboutNode.querySelectorAll('.kb-intro-content')],related:[],terms:[]};
  records.set(about.id,about);
+ // The page holds every topic with its articles and the titles of its terms. The definitions of the terms — the bulk of
+ // the encyclopedia — are fetched per topic (loadTerms) the first time one of its terms is opened.
  for(const node of catalog.querySelectorAll('.kb-record-topic')){
-   const topic={id:node.id,kind:'research',parent:node.id,title:getTitle(node),
-    body:[...node.querySelectorAll('.kb-detail > .kb-article,.kb-detail > .kb-references')],
-    terms:[],related:unique([...node.querySelectorAll('.kb-reading a[data-kb-jump],.kb-article a[data-kb-jump]')].map(a=>a.dataset.kbJump))};
+   const topic={id:node.id,kind:'research',parent:node.id,title:getTitle(node),node,terms:[],
+    // article, related reading and references, in the order they are shown in the reader
+    body:[...node.querySelectorAll('.kb-detail > .kb-article,.kb-detail > .kb-reading,.kb-detail > .kb-references')],
+    related:unique([...node.querySelectorAll('.kb-reading a[data-kb-jump],.kb-article a[data-kb-jump]')].map(a=>a.dataset.kbJump))};
    records.set(topic.id,topic);subjects.push(topic);
    for(const termNode of node.querySelectorAll('.kb-source-term')){
-     const term={id:termNode.id,kind:'definition',parent:topic.id,title:getTitle(termNode),
-      body:[...termNode.querySelectorAll('.kb-term-source > .kb-draft')],
+     const term={id:termNode.id,kind:'definition',parent:topic.id,title:getTitle(termNode),node:termNode,
+      body:[...termNode.querySelectorAll('.kb-term-source > .kb-draft')],loading:false,
       related:unique((termNode.dataset.kbRelated||'').split(/\s+/).filter(Boolean).concat([...termNode.querySelectorAll('.kb-term-source a[data-kb-jump]')].map(a=>a.dataset.kbJump))),
       alias:termNode.getAttribute('data-term-search')||''};
      records.set(term.id,term);topic.terms.push(term.id);
    }
+ }
+ const loaded=new Set();
+ /** Puts the definitions of a topic into its terms (once); resolves when they are in place. */
+ function loadTerms(topicId){
+  if(loaded.has(topicId))return Promise.resolve();
+  return fetch('/knowledge/terms/'+encodeURIComponent(topicId),{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(String(r.status));return r.text()}).then(html=>{
+   const topic=records.get(topicId);if(!topic)throw new Error('gone');
+   const doc=new DOMParser().parseFromString(html,'text/html');
+   for(const src of doc.querySelectorAll('.kb-term-source')){
+    const termNode=topic.node.querySelector('.kb-source-term[id="'+src.getAttribute('data-for')+'"]');if(!termNode)continue;
+    termNode.appendChild(src);
+    const rec=records.get(termNode.id);if(rec)rec.body=[...src.querySelectorAll('.kb-draft')];
+   }
+   loaded.add(topicId);
+  });
  }
  // the topic the explorer opens on is chosen in the panel («موضوع پیش‌فرض»); an unknown or missing choice falls back to the core record
  const wanted=(window.BARANG.texts||{}).kbDefaultTopic;
  const defaultId=wanted&&records.has(wanted)?wanted:(records.has('kb-core')?'kb-core':subjects[0].id);
  let state={id:defaultId,step:'topics',topicScroll:0,branchScroll:0,readerScroll:0};
  let timeline=[{...state}],cursor=0;
+ // text search over the titles of every term (all titles are in the page; definitions load when a hit is opened)
+ let query='';
+ function syncSearch(){
+  if(!search)return;
+  const text=tr('جستجو در اصطلاح‌های دانشنامه…','Search the encyclopedia…','Buscar en la enciclopedia…');
+  search.placeholder=text;search.setAttribute('aria-label',text);
+ }
+ function hits(){
+  const q=query.trim().toLowerCase();
+  if(q.length<2)return [];
+  const out=[];
+  for(const s of subjects)for(const id of s.terms){const r=records.get(id);if(!r)continue;if(((r.alias||'')+' '+r.title.textContent).toLowerCase().includes(q))out.push(id)}
+  return out;
+ }
  function branchIds(rec){
    if(rec.kind==='about')return subjects.map(x=>x.id);
    const parent=records.get(rec.parent);
@@ -51,7 +84,10 @@
  }
  function push(next){
   save();
-  timeline=timeline.slice(0,cursor+1);timeline.push({...next});cursor=timeline.length-1;state={...next};render();
+  timeline=timeline.slice(0,cursor+1);timeline.push({...next});cursor=timeline.length-1;state={...next};
+  // the address bar names the open entry, so a term can be linked to (the browser's back button still leaves the page as usual)
+  try{if(location.hash!=='#'+next.id)history.replaceState(null,'','#'+next.id)}catch(err){}
+  render();
  }
  function step(next,focus=false){
   state.step=next;explorer.dataset.step=next;
@@ -102,13 +138,22 @@
   }
  }
  function render(){
+  syncSearch();
   const rec=records.get(state.id)||records.get(defaultId);
-  rows(topicList,[about.id,...subjects.map(t=>t.id)],'topic',rec.parent);
-  const list=branchIds(rec);
-  rows(branchList,list,'branch',rec.id);
-  branchCount.textContent=num(list.length);
-  const branchHeading=document.getElementById('kb-branches-heading');
-  branchHeading.textContent=tr('شاخه‌های مرتبط','Explore branches','Explorar ramas');
+  const found=query.trim()?hits():null;
+  if(found){
+   // search results replace the branch list until the visitor opens a hit or clears the search
+   rows(topicList,[about.id,...subjects.map(t=>t.id)],'topic',rec.parent);
+   rows(branchList,found,'branch',null);
+   branchCount.textContent=num(found.length);
+   document.getElementById('kb-branches-heading').textContent=tr('نتیجهٔ جستجو','Search results','Resultados de la búsqueda');
+  }else{
+   rows(topicList,[about.id,...subjects.map(t=>t.id)],'topic',rec.parent);
+   const list=branchIds(rec);
+   rows(branchList,list,'branch',rec.id);
+   branchCount.textContent=num(list.length);
+   document.getElementById('kb-branches-heading').textContent=tr('شاخه‌های مرتبط','Explore branches','Explorar ramas');
+  }
   readerTitle.replaceChildren(...cloneChildren(rec.title));readerKind.textContent=kindText(rec);
   readerCategory.textContent=rec.kind==='definition'?titleText(records.get(rec.parent)):'';
   readerCategory.hidden=rec.kind!=='definition';
@@ -125,11 +170,23 @@
  }
  function selectSubject(id){
   if(!records.has(id))return;const rec=records.get(id);if(rec.kind==='definition')return;
+  if(query){query='';if(search)search.value=''}
   if(state.id===id){step('branches',true);return}
   push({id,step:'branches',topicScroll:topicList.scrollTop,branchScroll:0,readerScroll:0});step('branches',true);
  }
  function openEntry(id){
   if(!records.has(id))return;
+  const rec=records.get(id);
+  if(rec.kind==='definition'&&!rec.body.length){
+   // definitions of this topic are not on the page yet: fetch them, then open; after a failed fetch the entry opens
+   // with a note instead, and the next click tries again
+   if(rec.loading)return;
+   rec.loading=true;readerKind.textContent=tr('در حال بارگذاری…','Loading…','Cargando…');
+   const open=()=>{if(query){query='';if(search)search.value=''}push({id,step:'reader',topicScroll:topicList.scrollTop,branchScroll:0,readerScroll:0});step('reader',true);if(!matchMedia('(max-width: 1020px)').matches)readerTitle.focus({preventScroll:true})};
+   loadTerms(rec.parent).then(open,()=>{open();readerBody.replaceChildren();const note=make('p','kb-source-note');note.textContent=tr('تعریف‌ها بارگذاری نشد؛ اتصال اینترنت را بررسی کنید و دوباره روی همین اصطلاح بزنید.','The definitions could not be loaded; check your connection and tap this term again.','No se pudieron cargar las definiciones; revisa tu conexión y toca este término de nuevo.');readerBody.append(note)}).finally(()=>{rec.loading=false});
+   return;
+  }
+  if(query){query='';if(search)search.value=''}
   if(id===state.id){step('reader',true);return}
   push({id,step:'reader',topicScroll:topicList.scrollTop,branchScroll:0,readerScroll:0});
   step('reader',true);
@@ -137,7 +194,9 @@
  }
  function goHistory(index){
   if(index<0||index>=timeline.length)return;
-  save();cursor=index;state={...timeline[cursor]};render();
+  save();cursor=index;state={...timeline[cursor]};
+  try{if(location.hash!=='#'+state.id)history.replaceState(null,'','#'+state.id)}catch(err){}
+  render();
  }
  root.addEventListener('click',ev=>{
   const subject=ev.target.closest?.('[data-kb-subject]');
@@ -152,6 +211,18 @@
  });
  back.addEventListener('click',()=>goHistory(cursor-1));
  forward.addEventListener('click',()=>goHistory(cursor+1));
+ if(search){
+  let timer=null;
+  search.addEventListener('input',()=>{
+   clearTimeout(timer);
+   timer=setTimeout(()=>{
+    query=search.value;
+    // results appear in the branch list: on a phone that is the next step, so show it
+    if(query.trim()&&explorer.dataset.step==='topics')step('branches');
+    render();
+   },160);
+  });
+ }
  function openHash(){
   const id=location.hash.slice(1);
   if(records.has(id)){openEntry(id);root.scrollIntoView({block:'start',behavior:'auto'})}

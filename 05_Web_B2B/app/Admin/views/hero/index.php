@@ -22,7 +22,10 @@ $canEdit = $can('hero.edit');
     <div class="card-body tight">
       <div class="table-wrap">
       <table class="table">
-        <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر زبانه</th><th scope="col">دنیا</th><th scope="col">رنگ</th><th scope="col">میراث</th><th scope="col">صحنه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+        <thead>
+        <tr><th scope="col" style="width:52px"></th><th scope="col">تصویر زبانه</th><th scope="col">دنیا</th><th scope="col">رنگ</th><th scope="col">صحنه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+        </thead>
+        
         <tbody data-sortable>
         <?php foreach ($worlds as $w): ?>
           <tr data-id="<?= $w['id'] ?>">
@@ -34,7 +37,6 @@ $canEdit = $can('hero.edit');
             <td><?= admin_thumb((string) ($w['thumb'] ?: $w['scene_image'])) ?></td>
             <td><span class="cell-main"><?= e($w['name_fa'] ?: $w['name_en']) ?></span><div class="cell-sub ltr"><?= e((string) $w['name_en']) ?></div></td>
             <td><span class="swatch" style="background:<?= e((string) $w['accent']) ?>" title="<?= e((string) $w['accent']) ?>"></span></td>
-            <td><?= $w['heritage'] ? admin_badge('میراث', 'ok') : '<span class="muted">—</span>' ?></td>
             <td><?= fa_num((int) $w['scenes']) ?></td>
             <td><?= $w['enabled'] ? admin_badge('فعال', 'ok') : admin_badge('غیرفعال', 'light') ?></td>
             <td class="row-actions">
@@ -43,7 +45,7 @@ $canEdit = $can('hero.edit');
             </td>
           </tr>
         <?php endforeach; ?>
-        <?php if (!$worlds): ?><tr><td colspan="8" class="empty">دنیایی تعریف نشده است.</td></tr><?php endif; ?>
+        <?php if (!$worlds): ?><tr><td colspan="7" class="empty">دنیایی تعریف نشده است.</td></tr><?php endif; ?>
         </tbody>
       </table>
       </div>
@@ -71,7 +73,10 @@ $canEdit = $can('hero.edit');
       <div class="card-body tight">
         <div class="table-wrap">
         <table class="table">
+          <thead>
           <tr><th scope="col" style="width:52px"></th><th scope="col">چیدمان</th><th scope="col">دسته</th><th scope="col">لایه</th><th scope="col">قطعه‌ها</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+          </thead>
+          
           <tbody data-sortable>
           <?php foreach ($list as $s): ?>
             <tr data-id="<?= $s['id'] ?>">
@@ -115,7 +120,7 @@ $canEdit = $can('hero.edit');
           <?php
           $json = admin_old('families', json_encode($families ?: [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
           ?>
-          <?= admin_field(['name' => 'families', 'label' => 'فهرست خانواده‌ها (JSON)', 'type' => 'textarea', 'value' => is_string($json) ? $json : '', 'rows' => 6, 'dir' => 'ltr', 'readonly' => !$canEdit, 'hint' => 'مثال: [[0,4],[1,3],[2,5]]']) ?>
+          <?= admin_field(['name' => 'families', 'label' => 'فهرست خانواده‌ها (JSON)', 'type' => 'textarea', 'value' => is_string($json) ? $json : '', 'rows' => 6, 'dir' => 'ltr', 'readonly' => !$canEdit, 'plain' => true, 'hint' => 'مثال: [[0,4],[1,3],[2,5]]']) ?>
           <?php if ($canEdit): ?><div class="form-actions"><button class="btn btn-primary" type="submit"><?= admin_icon('check') ?> ذخیره خانواده‌ها</button></div><?php endif; ?>
         </div>
         </form>

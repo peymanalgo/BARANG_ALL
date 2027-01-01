@@ -109,6 +109,9 @@ $fieldRow = function (string|int $i, array $d) use ($f, $types, $autocomplete, $
         <div class="card-body">
           <?php if (in_array($row['key'], ['contact', 'partner'], true)): ?>
             <p class="hint">این فرم بخشی از ساختار صفحه اصلی است و به‌صورت خودکار در «<?= e($row['key'] === 'partner' ? 'دیالوگ درخواست همکاری' : 'بخش همکاری و تماس') ?>» نمایش داده می‌شود.</p>
+            <?php if ($row['key'] === 'partner'): ?>
+            <p class="hint">دیالوگ همکاری خدمتِ انتخاب‌شده را فقط در فیلدی با نام <code class="ltr">service</code> پیش‌انتخاب می‌کند؛ مقدار هر گزینهٔ این فیلد باید دقیقاً با «کلید خدمت» (بخش خدمات) یکی باشد.</p>
+            <?php endif; ?>
           <?php endif; ?>
           <div class="field">
             <div class="field-label"><span>کد کوتاه برای قرار دادن در متن صفحه</span></div>

@@ -14,7 +14,7 @@ final class Session
             return;
         }
         $c = config('session');
-        $secure = (bool) $c['secure'] || ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' && Env::bool('TRUST_PROXY', false)));
+        $secure = (bool) $c['secure'] || Request::https();
         session_name($c['name']);
         session_set_cookie_params([
             'lifetime' => (int) $c['lifetime'] * 60,

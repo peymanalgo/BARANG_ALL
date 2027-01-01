@@ -12,11 +12,13 @@ $tagRow = function (string|int $i, array $t) use ($canEdit): void {
     ?>
     <fieldset class="rep-row" data-rep-row data-rep-index="<?= h((string) $i) ?>">
       <legend>برچسب <span data-rep-num></span></legend>
+      <?php if ($canEdit): ?>
       <div class="rep-actions">
         <button type="button" class="btn btn-light btn-xs" data-rep-up title="بالا" aria-label="بالا"><?= admin_icon('arrow-up', 14) ?></button>
         <button type="button" class="btn btn-light btn-xs" data-rep-down title="پایین" aria-label="پایین"><?= admin_icon('arrow-down', 14) ?></button>
         <button type="button" class="btn btn-danger btn-xs" data-rep-del title="حذف" aria-label="حذف برچسب"><?= admin_icon('trash', 14) ?></button>
       </div>
+      <?php endif; ?>
       <div class="grid grid-2">
         <?= admin_field(['name' => 'tags[' . $i . ']', 'label' => 'برچسب', 'bi' => true, 'value' => $i === '__i__' ? '' : ['fa' => (string) ($label['fa'] ?? $label['label_fa'] ?? ''), 'en' => (string) ($label['en'] ?? $label['label_en'] ?? ''), 'es' => (string) ($label['es'] ?? $label['label_es'] ?? '')], 'readonly' => !$canEdit, 'maxlength' => 200]) ?>
       </div>

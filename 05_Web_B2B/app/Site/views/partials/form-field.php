@@ -36,8 +36,10 @@ if ($f['required']) {
 }
 ?>
 <label<?= $wide ?>><?= e($label) ?><?= '<' . $tag . $attrs . ($tag === 'input' ? '/>' : '>') ?>
-<?php if ($tag === 'select'): ?>
-<?php foreach (json_decode((string) $f['options'], true) ?: [] as $o): ?><option value="<?= h($o['value']) ?>"><?= e($sd->pair((string) $o['label_fa'], (string) ($o['label_en'] ?? $o['label_fa']), $o['label_es'] ?? null)) ?></option><?php endforeach; ?></select>
+<?php if ($tag === 'select'):
+// an empty first choice, so nothing is pre-selected: a required list cannot be sent without a choice, an optional one may stay empty
+$empty = ($f['placeholder_fa'] || $f['placeholder_en']) ? (string) $sd->pair((string) $f['placeholder_fa'], (string) $f['placeholder_en'], $f['placeholder_es'] ?? null) : '—'; ?>
+<option value="" selected=""><?= h($empty) ?></option><?php foreach (json_decode((string) $f['options'], true) ?: [] as $o): ?><option value="<?= h($o['value']) ?>"><?= e($sd->pair((string) $o['label_fa'], (string) ($o['label_en'] ?? $o['label_fa']), $o['label_es'] ?? null)) ?></option><?php endforeach; ?></select>
 <?php elseif ($tag === 'textarea'): ?></textarea>
 <?php endif; ?></label>
 <?php endif; ?>

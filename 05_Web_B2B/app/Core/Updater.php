@@ -32,8 +32,12 @@ final class Updater
     public const MAX_KEEP = 3;          // restore points kept
 
     /** Tree paths that are neither compared nor replaced: development-only files and the server's own data. */
-    private const SKIP = ['tools/', 'docker/', 'UI/', 'storage/', 'public/media/uploads/', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore', '.gitattributes', '.env',
+    private const SKIP = ['tools/', 'docker/', 'UI/', 'storage/', 'public/media/uploads/', 'public/media/submissions/', 'Dockerfile', 'docker-compose.yml', '.dockerignore', '.gitignore', '.gitattributes', '.env',
         'config/version.json'];
+    /** Server configuration that hosts often extend with rules of their own: compared and reported, but never replaced automatically. */
+    private const HOST = ['.htaccess', 'public/.htaccess', 'public/.user.ini'];
+    /** Files inside skipped folders that are part of the application all the same and always kept current (the script blocks of the upload folders). */
+    private const FORCE = ['public/media/uploads/.htaccess', 'public/media/submissions/.htaccess'];
 
     public static function enabled(): bool
     {
@@ -52,7 +56,7 @@ final class Updater
         return [
             'http' => ['ok' => function_exists('curl_init') || (bool) ini_get('allow_url_fopen'), 'label' => 'دانلود از اینترنت (curl یا allow_url_fopen)'],
             'https' => ['ok' => extension_loaded('openssl') || function_exists('curl_init'), 'label' => 'اتصال HTTPS به GitHub'],
-            'root' => ['ok' => $writable(APP_ROOT) && $writable(APP_ROOT . '/app') && $writable(APP_ROOT . '/database') && $writable(PUBLIC_PATH . '/assets'), 'label' => 'پوشه‌های پروژه برای جایگزینی فایل‌ها قابل نوشتن هستند'],
+            'root' => ['ok' => $writable(APP_ROOT) && $writable(APP_ROOT . '/app') && $writable(APP_ROOT . '/database') && $writable(APP_ROOT . '/config') && $writable(PUBLIC_PATH . '/assets'), 'label' => 'پوشه‌های پروژه (app، database، config، assets) برای جایگزینی فایل‌ها قابل نوشتن هستند'],
             'storage' => ['ok' => $writable(STORAGE_PATH), 'label' => 'پوشه‌ی storage قابل نوشتن است'],
         ];
     }
@@ -84,7 +88,7 @@ final class Updater
     {
         $failed = array_column(array_filter(self::requirements(), static fn (array $r): bool => !$r['ok']), 'label');
         $out = ['state' => 'error', 'message' => 'سرور برای بروزرسانی آماده نیست.', 'error' => implode('؛ ', $failed), 'checked' => time(), 'cached' => false, 'remote' => null,
-            'local' => self::installed(), 'changed' => 0, 'missing' => 0, 'removed' => 0, 'bytes' => 0, 'files' => [], 'requirements' => self::requirements()];
+            'local' => self::installed(), 'changed' => 0, 'missing' => 0, 'removed' => 0, 'bytes' => 0, 'files' => [], 'host' => [], 'requirements' => self::requirements()];
         if ($failed) {
             return $out;
         }
@@ -103,6 +107,7 @@ final class Updater
         $out['checked'] = (int) ($remote['checked'] ?? time());
         $out['age'] = max(0, time() - $out['checked']); // how old the GitHub answer is (cached answers are reused for TTL seconds)
         $plan = self::plan($remote);
+        $out['host'] = $plan['host'];
         $out['changed'] = count($plan['changed']);
         $out['missing'] = count($plan['missing']);
         $out['removed'] = count($plan['remove']);
@@ -149,7 +154,7 @@ final class Updater
         if (!$refresh && is_file($cache) && (time() - (int) filemtime($cache)) < self::TTL) {
             $c = self::readJson($cache);
             if (isset($c['sha'], $c['files']) && is_array($c['files'])) {
-                return ['sha' => (string) $c['sha'], 'date' => (string) ($c['date'] ?? ''), 'message' => (string) ($c['message'] ?? ''), 'files' => $c['files'], 'cached' => true, 'checked' => (int) filemtime($cache)];
+                return ['sha' => (string) $c['sha'], 'date' => (string) ($c['date'] ?? ''), 'message' => (string) ($c['message'] ?? ''), 'files' => $c['files'], 'host' => (array) ($c['host'] ?? []), 'cached' => true, 'checked' => (int) filemtime($cache)];
             }
         }
         $head = self::api('commits/' . self::BRANCH);
@@ -172,16 +177,25 @@ final class Updater
             throw new \RuntimeException('فهرست فایل‌های GitHub کامل نبود (بیش از حد مجاز در یک پاسخ).');
         }
         $files = [];
+        $host = [];
         foreach ((array) ($tree['tree'] ?? []) as $e) {
-            if (($e['type'] ?? '') !== 'blob' || self::skip((string) ($e['path'] ?? ''))) {
+            if (($e['type'] ?? '') !== 'blob') {
                 continue;
             }
-            $files[(string) $e['path']] = ['sha' => (string) ($e['sha'] ?? ''), 'size' => (int) ($e['size'] ?? 0)];
+            $path = (string) ($e['path'] ?? '');
+            if (in_array($path, self::HOST, true)) { // server configuration: listed, so a difference can be reported
+                $host[$path] = ['sha' => (string) ($e['sha'] ?? ''), 'size' => (int) ($e['size'] ?? 0)];
+                continue;
+            }
+            if (self::skip($path)) {
+                continue;
+            }
+            $files[$path] = ['sha' => (string) ($e['sha'] ?? ''), 'size' => (int) ($e['size'] ?? 0)];
         }
         if (!$files) {
             throw new \RuntimeException('فهرست فایل‌های پوشه در GitHub خالی بود.');
         }
-        $out = ['sha' => $sha, 'date' => substr((string) ($head['commit']['committer']['date'] ?? ''), 0, 10), 'message' => mb_substr((string) ($head['commit']['message'] ?? ''), 0, 120), 'files' => $files, 'checked' => time()];
+        $out = ['sha' => $sha, 'date' => substr((string) ($head['commit']['committer']['date'] ?? ''), 0, 10), 'message' => mb_substr((string) ($head['commit']['message'] ?? ''), 0, 120), 'files' => $files, 'host' => $host, 'checked' => time()];
         self::json($cache, $out);
         return $out + ['cached' => false];
     }
@@ -191,7 +205,10 @@ final class Updater
         if (str_starts_with($path, '/') || str_contains($path, '..') || str_contains($path, '\\')) {
             return true;
         }
-        foreach (self::SKIP as $p) {
+        if (in_array($path, self::FORCE, true)) {
+            return false;
+        }
+        foreach ([...self::SKIP, ...self::HOST] as $p) {
             if ($path === $p || str_starts_with($path, $p)) {
                 return true;
             }
@@ -237,7 +254,15 @@ final class Updater
                 $remove[] = (string) $p;
             }
         }
-        return ['changed' => $changed, 'missing' => $missing, 'remove' => $remove, 'bytes' => $bytes, 'total' => count($changed) + count($missing), 'files' => $remote['files']];
+        // server configuration is never replaced; a difference is only reported
+        $host = [];
+        foreach ((array) ($remote['host'] ?? []) as $path => $f) {
+            $file = APP_ROOT . '/' . $path;
+            if (is_file($file) && !in_array($f['sha'], self::blobHash($file), true)) {
+                $host[] = $path;
+            }
+        }
+        return ['changed' => $changed, 'missing' => $missing, 'remove' => $remove, 'host' => $host, 'bytes' => $bytes, 'total' => count($changed) + count($missing), 'files' => $remote['files']];
     }
 
     /**
@@ -314,6 +339,12 @@ final class Updater
         if (!$plan || empty($plan['sha'])) {
             return ['ok' => false, 'finished' => false, 'done' => 0, 'total' => 0, 'error' => 'فهرست بروزرسانی پیدا نشد؛ صفحه را دوباره باز کنید.'];
         }
+        return self::locked(static fn (): array => self::download($plan));
+    }
+
+    /** One download step (the caller holds the updater lock). @param array<string, mixed> $plan */
+    private static function download(array $plan): array
+    {
         $all = array_merge((array) $plan['missing'], (array) $plan['changed']);
         $total = count($all);
         $t0 = microtime(true);
@@ -441,33 +472,24 @@ final class Updater
         if ($unwritable) {
             throw new \RuntimeException('این فایل‌ها روی سرور قابل نوشتن نیستند: ' . implode('، ', array_slice($unwritable, 0, 5)) . (count($unwritable) > 5 ? ' …' : ''));
         }
-        self::ensureDir(self::DIR);
-        $lock = fopen(self::DIR . '/lock', 'c');
-        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
-            throw new \RuntimeException('یک بروزرسانی دیگر در حال اجراست؛ چند لحظه بعد دوباره تلاش کنید.');
-        }
-        try {
-            // 1) the SQL update files of the new version, then the pending ones: the database is ready before the new code goes live
+        return self::locked(static function () use ($t0, $plan, $all, $staging): array {
+            // 1) everything that is about to be replaced or removed is kept first — the SQL files of the old version included
             $added = array_values(array_filter(array_merge($all, (array) $plan['remove']), static fn (string $p): bool => !is_file(APP_ROOT . '/' . $p)));
-            $sql = array_values(array_filter($all, static fn (string $p): bool => str_starts_with($p, 'database/updates/') && str_ends_with($p, '.sql')));
-            $rest = array_values(array_diff($all, $sql));
-            foreach ($sql as $path) {
-                self::ensureDir(dirname(APP_ROOT . '/' . $path));
-                copy($staging . '/' . $path, APP_ROOT . '/' . $path);
-            }
-            $migrations = Migrations::run();
-            // 2) keep what is about to be replaced or removed
             $backup = self::DIR . '/prev-' . date('Ymd-His');
             foreach (array_merge(array_diff($all, $added), (array) $plan['remove']) as $path) {
                 if (is_file(APP_ROOT . '/' . $path)) {
                     self::ensureDir(dirname($backup . '/' . $path));
-                    copy(APP_ROOT . '/' . $path, $backup . '/' . $path);
+                    if (!copy(APP_ROOT . '/' . $path, $backup . '/' . $path)) {
+                        throw new \RuntimeException('نگه‌داشتن نسخه‌ی قبلی ممکن نشد: ' . $path);
+                    }
                 }
             }
-            // 3) the new files (a failed copy puts everything back)
+            // 2) a copy of the database as it is before any update file runs
+            $dbFile = self::dbSnapshot('db-' . substr(basename($backup), 5));
+            // 3) the new files, the SQL update files among them (a failed copy puts everything back)
             $copied = [];
             try {
-                foreach ($rest as $path) {
+                foreach ($all as $path) {
                     $dst = APP_ROOT . '/' . $path;
                     self::ensureDir(dirname($dst));
                     if (!copy($staging . '/' . $path, $dst)) {
@@ -477,22 +499,23 @@ final class Updater
                     $copied[] = $path;
                 }
             } catch (\Throwable $e) {
-                foreach ($copied as $path) {
-                    if (in_array($path, $added, true)) {
-                        @unlink(APP_ROOT . '/' . $path);
-                    } else {
-                        copy($backup . '/' . $path, APP_ROOT . '/' . $path);
-                    }
-                }
+                self::undo($copied, $added, $backup);
                 throw new \RuntimeException('کپی فایل‌ها نیمه‌کاره ماند و وضعیت قبل برگشت داده شد: ' . $e->getMessage(), 0, $e);
             }
-            // 4) files the branch no longer has
+            // 4) the SQL update files of the new version, now that they are in place; a failure gives the files back
+            try {
+                $migrations = Migrations::run();
+            } catch (\Throwable $e) {
+                self::undo($copied, $added, $backup);
+                throw new \RuntimeException('اجرای فایل‌های SQL با خطا مواجه شد و فایل‌های سایت به وضعیت قبل برگشت داده شدند. وضعیت پایگاه‌داده را با پشتیبان «' . $dbFile . '» (پوشه‌ی storage/update/db) بررسی کنید. ' . $e->getMessage(), 0, $e);
+            }
+            // 5) files the branch no longer has (kept in the restore point, so a rollback brings them back)
             foreach ((array) $plan['remove'] as $path) {
                 @unlink(APP_ROOT . '/' . $path);
             }
             $previous = self::installed()['sha'];
             self::json($backup . '/info.json', ['date' => now(), 'sha' => $plan['sha'], 'previous_sha' => $previous, 'replaced' => array_values(array_diff($all, $added)),
-                'added' => $added, 'removed' => (array) $plan['remove']]);
+                'added' => $added, 'removed' => (array) $plan['remove'], 'database' => $dbFile, 'manifest' => self::readJson(self::DIR . '/manifest.json')]);
             self::writeVersion((string) $plan['sha']);
             self::json(self::DIR . '/manifest.json', ['sha' => (string) $plan['sha'], 'date' => now(), 'files' => (array) ($plan['managed'] ?? [])]);
             // 5) caches, then the regular upgrade of the installed database (new tables/columns/permissions)
@@ -515,12 +538,77 @@ final class Updater
             $result = ['ok' => true, 'files' => count($all), 'added' => count($added), 'removed' => count((array) $plan['remove']), 'migrations' => $migrations,
                 'backup' => basename($backup), 'sha' => (string) $plan['sha'], 'seconds' => round(microtime(true) - $t0, 1)];
             Log::info(sprintf('updated to %s: %d files (%d new, %d removed), %d update file(s) in %.1fs', $plan['sha'], count($all), count($added), count((array) $plan['remove']), count($migrations['applied']), $result['seconds']));
-            Audit::log('system_update', 'system', null, ['sha' => substr((string) $plan['sha'], 0, 7), 'files' => count($all), 'update_files' => $migrations['applied']] + $result);
+            Audit::log('system_update', 'system', null, ['sha' => substr((string) $plan['sha'], 0, 7), 'files' => count($all), 'update_files' => $migrations['applied'], 'database' => $dbFile] + $result);
             return $result;
+        });
+    }
+
+    /** Runs $fn while holding the updater lock: one download step, install or rollback at a time. */
+    private static function locked(callable $fn): mixed
+    {
+        self::ensureDir(self::DIR);
+        $lock = fopen(self::DIR . '/lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+            if ($lock) {
+                fclose($lock);
+            }
+            throw new \RuntimeException('یک بروزرسانی دیگر در حال اجراست؛ چند لحظه بعد دوباره تلاش کنید.');
+        }
+        try {
+            return $fn();
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
         }
+    }
+
+    /** Gives the files of a half-finished update back: new ones removed, replaced ones copied from the restore point. @param string[] $copied @param string[] $added */
+    private static function undo(array $copied, array $added, string $backup): void
+    {
+        foreach ($copied as $path) {
+            if (in_array($path, $added, true)) {
+                @unlink(APP_ROOT . '/' . $path);
+            } else {
+                copy($backup . '/' . $path, APP_ROOT . '/' . $path);
+            }
+        }
+    }
+
+    /** A compressed copy of the whole database taken before an update touches it; the newest MAX_KEEP copies are kept. */
+    private static function dbSnapshot(string $name): string
+    {
+        self::ensureDir(self::DIR . '/db');
+        $file = self::DIR . '/db/' . $name . '.sql.gz';
+        $gz = function_exists('gzopen') ? @gzopen($file, 'wb6') : false;
+        $plain = false;
+        if (!$gz) {
+            $file = self::DIR . '/db/' . $name . '.sql';
+            $plain = true;
+            $fh = fopen($file, 'wb');
+            if (!$fh) {
+                throw new \RuntimeException('نوشتن پشتیبان پایگاه‌داده ممکن نشد؛ بروزرسانی انجام نشد.');
+            }
+        }
+        $bytes = 0;
+        foreach (Backup::chunks() as $chunk) {
+            $bytes += (int) ($gz ? gzwrite($gz, $chunk) : fwrite($fh, $chunk));
+        }
+        if ($gz) {
+            gzclose($gz);
+        } else {
+            fclose($fh);
+        }
+        if ($bytes < 200) {
+            @unlink($file);
+            throw new \RuntimeException('پشتیبان پایگاه‌داده کامل نشد؛ بروزرسانی انجام نشد.');
+        }
+        $copies = glob(self::DIR . '/db/db-*.sql*') ?: [];
+        rsort($copies, SORT_STRING);
+        foreach (array_slice($copies, self::MAX_KEEP) as $old) {
+            @unlink($old);
+        }
+        Log::info('database snapshot before the update: ' . basename($file) . ' (' . $bytes . ' bytes of SQL)');
+        return basename($file);
     }
 
     /** Restore points kept by apply(), newest first. @return array<int, array{dir: string, date: string, sha: string, files: int}> */
@@ -537,7 +625,7 @@ final class Updater
         return $out;
     }
 
-    /** Put the files of a restore point back (database changes of that update are not undone). @return array{ok: bool, files: int} */
+    /** Put the files of a restore point back — the replaced, the added and the removed ones (database changes of that update are not undone; its snapshot stays in storage/update/db). @return array{ok: bool, files: int} */
     public static function rollback(string $dir): array
     {
         @set_time_limit(0);
@@ -545,40 +633,51 @@ final class Updater
         if (!preg_match('#^prev-\d{8}-\d{6}$#', $dir)) {
             throw new \RuntimeException('نسخه‌ی قبلی معتبر نیست.');
         }
-        $prev = self::DIR . '/' . $dir;
-        $info = self::readJson($prev . '/info.json');
-        if (!$info) {
-            throw new \RuntimeException('نسخه‌ی قبلی پیدا نشد.');
-        }
-        foreach ((array) ($info['replaced'] ?? []) as $path) {
-            if (!is_file($prev . '/' . $path) || !copy($prev . '/' . $path, APP_ROOT . '/' . $path)) {
-                throw new \RuntimeException('برگرداندن فایل ممکن نشد: ' . $path);
+        return self::locked(static function () use ($dir): array {
+            $prev = self::DIR . '/' . $dir;
+            $info = self::readJson($prev . '/info.json');
+            if (!$info) {
+                throw new \RuntimeException('نسخه‌ی قبلی پیدا نشد.');
             }
-        }
-        $n = count((array) ($info['replaced'] ?? []));
-        foreach ((array) ($info['added'] ?? []) as $path) {
-            if (@unlink(APP_ROOT . '/' . $path)) {
-                $n++;
+            $n = 0;
+            foreach (['replaced', 'removed'] as $set) {
+                foreach ((array) ($info[$set] ?? []) as $path) {
+                    self::ensureDir(dirname(APP_ROOT . '/' . $path));
+                    if (!is_file($prev . '/' . $path) || !copy($prev . '/' . $path, APP_ROOT . '/' . $path)) {
+                        throw new \RuntimeException('برگرداندن فایل ممکن نشد: ' . $path);
+                    }
+                    $n++;
+                }
             }
-        }
-        if (!empty($info['previous_sha'])) {
-            self::writeVersion((string) $info['previous_sha']);
-        } else {
-            @unlink(self::VERSION);
-        }
-        @unlink(self::DIR . '/manifest.json');
-        foreach (glob(STORAGE_PATH . '/schema.v*') ?: [] as $m) {
-            @unlink($m);
-        }
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        Cache::forget();
-        Content::bump();
-        self::rrmdir($prev);
-        Log::info('restored the files kept in ' . $dir);
-        Audit::log('system_rollback', 'system', null, ['backup' => $dir, 'files' => $n]);
-        return ['ok' => true, 'files' => $n];
+            foreach ((array) ($info['added'] ?? []) as $path) {
+                if (@unlink(APP_ROOT . '/' . $path)) {
+                    $n++;
+                }
+            }
+            if (!empty($info['previous_sha'])) {
+                self::writeVersion((string) $info['previous_sha']);
+            } else {
+                @unlink(self::VERSION);
+            }
+            // the list of the files the previous version managed goes back too, so the next update knows what it may remove
+            if (!empty($info['manifest']) && is_array($info['manifest'])) {
+                self::json(self::DIR . '/manifest.json', $info['manifest']);
+            } else {
+                @unlink(self::DIR . '/manifest.json');
+            }
+            foreach (glob(STORAGE_PATH . '/schema.v*') ?: [] as $m) {
+                @unlink($m);
+            }
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            Cache::forget();
+            Content::bump();
+            self::rrmdir($prev);
+            Log::info('restored the files kept in ' . $dir);
+            Audit::log('system_rollback', 'system', null, ['backup' => $dir, 'files' => $n]);
+            return ['ok' => true, 'files' => $n];
+        });
     }
 
     /* ------------------------------------------------------------------ http */

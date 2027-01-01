@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Router;
 use App\Core\Upload;
+use App\Site\SiteData;
 
 /** Hero collage: worlds → scenes → pieces, plus the art library used by the pieces. */
 final class HeroController extends Controller
@@ -51,16 +52,18 @@ final class HeroController extends Controller
         foreach (Database::fetchAll('SELECT s.*, (SELECT COUNT(*) FROM collage_pieces p WHERE p.scene_id = s.id) AS pieces FROM collage_scenes s ORDER BY s.sort, s.id') as $s) {
             $scenes[(int) $s['world_id']][] = $s;
         }
+        $index = Database::fetchAll('SELECT s.id, s.arrangement_en, s.arrangement_fa, w.name_fa AS world FROM collage_scenes s JOIN collage_worlds w ON w.id = s.world_id WHERE s.enabled = 1 AND w.enabled = 1 ORDER BY w.sort, w.id, s.sort, s.id');
         $this->render('hero/index', [
             'worlds' => $worlds, 'scenes' => $scenes, 'layers' => self::LAYERS,
-            'families' => $this->families(), 'artCount' => (int) Database::value('SELECT COUNT(*) FROM collage_art'),
-            'index' => Database::fetchAll('SELECT s.id, s.arrangement_en, s.arrangement_fa, w.name_fa AS world FROM collage_scenes s JOIN collage_worlds w ON w.id = s.world_id WHERE s.enabled = 1 AND w.enabled = 1 ORDER BY w.sort, w.id, s.sort, s.id'),
+            'families' => SiteData::familyIndices($this->families(), array_map('intval', array_column($index, 'id'))), 'artCount' => (int) Database::value('SELECT COUNT(*) FROM collage_art'),
+            'index' => $index,
         ]);
     }
 
     private function reorderWorlds(): void
     {
         $this->protect('edit');
+        $this->pinFamilies();
         $this->sortRows('collage_worlds');
         $this->bump();
         $this->audit('reorder', 'collage_world');
@@ -70,18 +73,59 @@ final class HeroController extends Controller
     private function reorderScenes(): void
     {
         $this->protect('edit');
+        $this->pinFamilies();
         $n = $this->sortRows('collage_scenes');
         $this->bump();
         $this->audit('reorder', 'collage_scene');
         $this->redirect(admin_url('hero'), 'ترتیب صحنه‌ها ذخیره شد (' . fa_num($n) . ' صحنه).');
     }
 
-    /** scene-index families (hero.families): scenes whose pieces swap into each other in the "replace" animation. */
+    /** The scenes the collage shows (enabled scene in an enabled world), in the order the site numbers them. */
+    private function sceneIndexIds(): array
+    {
+        return array_map('intval', array_column(Database::fetchAll('SELECT s.id FROM collage_scenes s JOIN collage_worlds w ON w.id = s.world_id WHERE s.enabled = 1 AND w.enabled = 1 ORDER BY w.sort, w.id, s.sort, s.id'), 'id'));
+    }
+
+    /** Piece families (hero.families): scenes whose pieces swap into each other in the "replace" animation. Stored as ["ids" => [[scene id, …], …]]; an older value is a plain list of scene numbers. */
     private function families(): array
     {
         $raw = Database::value('SELECT value FROM settings WHERE grp = ? AND name = ?', ['hero', 'families']);
         $f = is_string($raw) ? json_decode($raw, true) : $raw;
         return is_array($f) ? $f : [];
+    }
+
+    /**
+     * Before the collage changes shape (a scene or world disabled, deleted, moved) a family list that still names scenes by
+     * number is converted to scene ids with the numbering that is valid right now; from then on nothing can move it onto other scenes.
+     */
+    private function pinFamilies(): void
+    {
+        $f = $this->families();
+        if (array_key_exists('ids', $f)) {
+            return;
+        }
+        $ids = $this->sceneIndexIds();
+        $groups = [];
+        foreach ($f as $g) {
+            if (!is_array($g)) {
+                continue;
+            }
+            $group = [];
+            foreach ($g as $i) {
+                if (isset($ids[(int) $i])) {
+                    $group[] = $ids[(int) $i];
+                }
+            }
+            if ($group) {
+                $groups[] = $group;
+            }
+        }
+        $this->storeFamilies($groups);
+    }
+
+    private function storeFamilies(array $groups): void
+    {
+        Database::exec('INSERT INTO settings (grp, name, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['hero', 'families', json_encode(['ids' => $groups], JSON_UNESCAPED_UNICODE)]);
     }
 
     private function saveFamilies(): void
@@ -90,7 +134,8 @@ final class HeroController extends Controller
         $text = $this->str('families');
         $f = json_decode($text, true);
         $ok = is_array($f) && array_is_list($f);
-        $count = (int) Database::value('SELECT COUNT(*) FROM collage_scenes WHERE enabled = 1');
+        $ids = $this->sceneIndexIds();
+        $count = count($ids);
         if ($ok) {
             foreach ($f as $group) {
                 if (!is_array($group) || !array_is_list($group)) {
@@ -108,8 +153,8 @@ final class HeroController extends Controller
         if (!$ok) {
             $this->back('قالب «خانواده‌ها» نامعتبر است. یک فهرست از فهرست‌های شماره صحنه وارد کنید؛ مثال [[0,4],[1,3]] (شماره‌ها از ۰ و کمتر از تعداد صحنه‌های فعال: ' . fa_num($count) . ').', [], $this->body());
         }
-        $f = array_map(static fn ($g) => array_values(array_map('intval', $g)), $f);
-        Database::exec('UPDATE settings SET value = ? WHERE grp = ? AND name = ?', [json_encode($f, JSON_UNESCAPED_UNICODE), 'hero', 'families']);
+        // stored by scene id: the numbers only name the scenes here, so a disabled or moved scene never takes another one's place
+        $this->storeFamilies(array_map(static fn ($g) => array_map(static fn ($i) => $ids[(int) $i], $g), $f));
         $this->audit('update', 'setting', 'hero.families');
         $this->bump();
         $this->redirect(admin_url('hero'), 'خانواده‌های کلاژ ذخیره شد.');
@@ -136,12 +181,14 @@ final class HeroController extends Controller
             $this->back('لطفاً خطاهای فرم را برطرف کنید.', $errors, $this->body());
         }
         $accent = preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('accent', '')) ? (string) $this->req->input('accent') : null;
+        // collage_worlds.heritage is not written here any more: nothing on the site reads it, each scene carries its own flag
         $data = [
             'name_fa' => $d['name_fa'], 'name_en' => $this->str('name_en') ?: null, 'name_es' => $this->str('name_es') ?: null, 'name' => mb_substr($d['name_fa'], 0, 200),
             'aria_fa' => mb_substr($this->str('aria_fa'), 0, 300) ?: null, 'aria_en' => mb_substr($this->str('aria_en'), 0, 300) ?: null, 'aria_es' => mb_substr($this->str('aria_es'), 0, 300) ?: null,
-            'accent' => $accent, 'heritage' => $this->bool('heritage'), 'enabled' => $this->bool('enabled'),
+            'accent' => $accent, 'enabled' => $this->bool('enabled'),
             'thumb' => $this->imageField('thumb', 'thumb_file'), 'scene_image' => $this->imageField('scene_image', 'scene_file'),
         ];
+        $this->pinFamilies(); // enabling or disabling the world moves the scene numbers
         if ($id) {
             Database::update('collage_worlds', $data, 'id = ?', [$id]);
             $action = 'update';
@@ -162,6 +209,7 @@ final class HeroController extends Controller
         if (!$row) {
             HttpException::abort(404, 'دنیا پیدا نشد.');
         }
+        $this->pinFamilies(); // the scene numbers close the gap left by its scenes
         Database::delete('collage_worlds', 'id = ?', [$id]); // scenes and pieces cascade
         $this->audit('delete', 'collage_world', (string) $id, ['name' => $row['name_fa']]);
         $this->bump();
@@ -199,32 +247,46 @@ final class HeroController extends Controller
         if (!$world) {
             $this->back('دنیای انتخاب‌شده معتبر نیست.');
         }
+        // several paths, separated by commas; the column holds 500 characters and a cut-off path would be a broken image, so the list is refused instead
+        $sceneImage = implode(',', array_filter(array_map('trim', explode(',', (string) $this->req->input('scene_image', ''))), static fn (string $p) => $p !== ''));
+        if (mb_strlen($sceneImage) > 500) {
+            $this->back('فهرست «تصویر پس‌زمینه اختصاصی صحنه» خیلی طولانی است (حداکثر ۵۰۰ نویسه، حدود ۱۰ تصویر). چند تصویر را از فیلد حذف کنید و دوباره ذخیره کنید.', [], $this->body());
+        }
         $data = [
             'world_id' => $worldId, 'sort' => $id ? (int) Database::value('SELECT sort FROM collage_scenes WHERE id = ?', [$id]) : (int) Database::value('SELECT COALESCE(MAX(sort), 0) + 1 FROM collage_scenes'),
             'category' => max(0, $this->int('category')), 'layer' => $this->int('layer') === 1 ? 1 : 0,
             'arrangement_en' => mb_substr($this->str('arrangement_en'), 0, 200) ?: null, 'arrangement_fa' => mb_substr($this->str('arrangement_fa'), 0, 200) ?: null,
             'arrangement_es' => mb_substr($this->str('arrangement_es'), 0, 200) ?: null,
             'heritage' => $this->bool('heritage'), 'bg' => array_key_exists($this->str('bg'), self::BG) ? ($this->str('bg') ?: null) : null,
-            'scene_image' => mb_substr(preg_replace('/\s*,\s*/', ',', trim((string) $this->req->input('scene_image', ''))), 0, 500) ?: null,
+            'scene_image' => $sceneImage ?: null,
             'color' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $this->req->input('color', '')) ? (string) $this->req->input('color') : null,
             'has_edge' => $this->bool('has_edge'), 'enabled' => $this->bool('enabled'),
         ];
         // pieces: replace as a whole, slot = row order
         $artIds = array_map('intval', array_column(Database::fetchAll('SELECT id FROM collage_art'), 'id'));
         $pieces = [];
+        $noArt = 0;
+        $tooMany = 0;
         foreach ((array) ($this->req->input('pieces', []) ?: []) as $i => $p) {
             if (!is_array($p) || !in_array((int) ($p['art_id'] ?? 0), $artIds, true)) {
+                $noArt++;
+                continue;
+            }
+            if (count($pieces) >= 9) {
+                $tooMany++; // the collage stage has nine card slots
                 continue;
             }
             $num = static fn (string $k, float $d): string => number_format(max(-100.0, min(100.0, (float) ($p[$k] ?? $d))), 2, '.', '');
             $pieces[] = ['slot' => count($pieces), 'art_id' => (int) $p['art_id'], 'x' => $num('x', 50), 'y' => $num('y', 50), 'rot' => number_format(max(-180.0, min(180.0, (float) ($p['rot'] ?? 0))), 2, '.', ''), 'mx' => $num('mx', 50), 'my' => $num('my', 50)];
-            if (count($pieces) >= 9) {
-                break; // the collage stage has nine card slots
-            }
         }
         if (!$pieces) {
-            $this->back('هر صحنه حداقل به یک قطعه هنر نیاز دارد. یک قطعه اضافه کنید و هنر آن را انتخاب کنید.', [], $this->body());
+            $this->back($noArt ? 'هر قطعه به یک تصویر از کتابخانه هنر نیاز دارد. برای هر قطعه یک هنر انتخاب کنید یا قطعه‌های بدون هنر را حذف کنید.' : 'هر صحنه حداقل به یک قطعه هنر نیاز دارد. یک قطعه اضافه کنید و هنر آن را انتخاب کنید.', [], $this->body());
         }
+        // nothing is saved with rows left out: the form is sent back saying what has to go
+        if ($noArt || $tooMany) {
+            $this->back(trim(($noArt ? fa_num($noArt) . ' قطعه هنر (تصویر) انتخاب‌شده ندارد. ' : '') . ($tooMany ? 'مرحله کلاژ ۹ جا دارد؛ ' . fa_num($tooMany) . ' قطعهٔ اضافه ذخیره نمی‌شود. ' : '') . 'قطعه‌های اضافه یا بدون هنر را حذف کنید و دوباره ذخیره کنید.'), [], $this->body());
+        }
+        $this->pinFamilies(); // enabling or disabling the scene moves the scene numbers after it
         Database::transaction(static function () use ($id, &$data, $pieces): void {
             if ($id) {
                 Database::update('collage_scenes', $data, 'id = ?', [$id]);
@@ -252,6 +314,7 @@ final class HeroController extends Controller
         if (!$row) {
             HttpException::abort(404, 'صحنه پیدا نشد.');
         }
+        $this->pinFamilies(); // the scene numbers close the gap it leaves
         Database::delete('collage_scenes', 'id = ?', [$id]);
         $this->audit('delete', 'collage_scene', (string) $id);
         $this->bump();

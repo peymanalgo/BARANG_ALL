@@ -87,11 +87,11 @@ final class FormsController extends Controller
             $this->back('طول فهرست ایمیل‌های گیرنده از حد مجاز (۲۰۰ کاراکتر) بیشتر است؛ نشانی‌های کمتری وارد کنید.', [], $body);
         }
         $data['email_to'] = $recipients ? implode(', ', $recipients) : null;
-        // field rows are replaced as a whole
+        // field rows are replaced as a whole; a row error is stored under the row's own input name so it shows next to that field
         $fields = [];
         $fieldErrors = [];
         $seenNames = [];
-        foreach ((array) ($body['fields'] ?? []) as $fd) {
+        foreach ((array) ($body['fields'] ?? []) as $i => $fd) {
             if (!is_array($fd)) {
                 continue;
             }
@@ -100,6 +100,12 @@ final class FormsController extends Controller
             $label = is_array($fd['label'] ?? null) ? $fd['label'] : $fd; // label[fa|en|es] from the form
             $labelFa = trim((string) ($label['fa'] ?? $label['label_fa'] ?? ''));
             if ($name === '' || $labelFa === '') {
+                if ($name === '') {
+                    $fieldErrors['fields[' . $i . '][name]'] = 'نام فیلد را وارد کنید (حروف انگلیسی) یا این ردیف را حذف کنید.';
+                }
+                if ($labelFa === '') {
+                    $fieldErrors['fields[' . $i . '][label]'] = 'برچسب فارسی این فیلد را وارد کنید یا این ردیف را حذف کنید.';
+                }
                 continue;
             }
             $type = (string) ($fd['type'] ?? 'text');
@@ -119,12 +125,12 @@ final class FormsController extends Controller
                     $list[] = ['value' => mb_substr($parts[0], 0, 100), 'label_fa' => mb_substr($parts[1] ?? $parts[0], 0, 200), 'label_en' => mb_substr($parts[2] ?? '', 0, 200) ?: null, 'label_es' => mb_substr($parts[3] ?? '', 0, 200) ?: null];
                 }
                 if (!$list) {
-                    $fieldErrors[] = 'فیلد «' . $labelFa . '» از نوع فهرست انتخاب است ولی گزینه‌ای ندارد؛ حداقل یک گزینه بنویسید.';
+                    $fieldErrors['fields[' . $i . '][options]'] = 'فیلد «' . $labelFa . '» از نوع فهرست انتخاب است ولی گزینه‌ای ندارد؛ حداقل یک گزینه بنویسید.';
                 }
                 $options = json_encode($list, JSON_UNESCAPED_UNICODE);
             }
             if (isset($seenNames[$name])) {
-                $fieldErrors[] = 'نام فیلد «' . $name . '» دو بار استفاده شده؛ هر فیلد باید نام یکتایی داشته باشد (در غیر این صورت مقدار یکی از آن‌ها از بین می‌رود).';
+                $fieldErrors['fields[' . $i . '][name]'] = 'نام فیلد «' . $name . '» دو بار استفاده شده؛ هر فیلد باید نام یکتایی داشته باشد (در غیر این صورت مقدار یکی از آن‌ها از بین می‌رود).';
             }
             $seenNames[$name] = true;
             $ac = (string) ($fd['autocomplete'] ?? '');
@@ -138,7 +144,7 @@ final class FormsController extends Controller
             ];
         }
         if ($fieldErrors) {
-            $this->back('لطفاً خطاهای فرم را برطرف کنید.', ['fields' => implode(' ', array_unique($fieldErrors))] + $errors, $body);
+            $this->back('لطفاً خطاهای فرم را برطرف کنید.', $fieldErrors + $errors, $body);
         }
         $fid = $id;
         Database::transaction(static function () use ($isNew, $key, &$fid, $data, $fields): void {

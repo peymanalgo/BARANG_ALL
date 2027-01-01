@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Site;
 
-use App\Core\Audit;
 use App\Core\Cache;
 use App\Core\Content;
 use App\Core\Database;
@@ -46,6 +45,10 @@ final class Site
             redirect((string) $r['to_url'], 301);
         }
         self::guardMaintenance();
+        // term definitions of one knowledge topic: an HTML fragment the explorer loads the first time a term is opened
+        if (preg_match('#^/knowledge/terms/([a-z0-9_-]{1,60})$#', $path, $m)) {
+            self::knowledgeTerms($m[1]);
+        }
         if ($path === '/') {
             self::home();
             return;
@@ -91,6 +94,35 @@ final class Site
         echo $html;
     }
 
+    /**
+     * The definitions of every term of one topic (the bulk of the encyclopedia, left out of the home page).
+     * Served as a fragment and marked noindex: it is a data file for the explorer, not a page of its own.
+     */
+    private static function knowledgeTerms(string $id): never
+    {
+        $sd = SiteData::load();
+        $topic = null;
+        foreach ($sd->knowledge() as $t) {
+            if ($t['id'] === $id) {
+                $topic = $t;
+                break;
+            }
+        }
+        if ($topic === null) {
+            HttpException::abort(404);
+        }
+        $kg = $sd->settings['knowledge'] ?? [];
+        $v = $kg['draft_label'] ?? null;
+        $draftLabel = ['fa' => is_array($v) ? (string) ($v['fa'] ?? 'تعریف تخصصی') : ($v !== null && $v !== '' ? (string) $v : 'تعریف تخصصی'),
+            'en' => is_array($v) ? (string) ($v['en'] ?? 'Technical definition') : 'Technical definition', 'es' => is_array($v) ? (string) ($v['es'] ?? 'Definición técnica') : 'Definición técnica'];
+        $html = Cache::remember('kb-terms.' . $id . '.v' . Content::version(), static fn (): string => View::fetch('partials/kb-terms', ['t' => $topic, 'draftLabel' => $draftLabel]), 86400);
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: public, max-age=3600');
+        header('X-Robots-Tag: noindex');
+        echo $html;
+        exit;
+    }
+
     private static function page(Request $req, string $slug): void
     {
         $sd = SiteData::load();
@@ -114,20 +146,23 @@ final class Site
         echo $html;
     }
 
-    /** Page body as safe HTML with CMS shortcodes expanded: [form:contact] renders that form inline. */
-    public static function bodyHtml(string $html, SiteData $sd): string
+    /** Page body as safe HTML with CMS shortcodes expanded: [form:contact] renders that form inline (or, with $renderForms off, only the slot it is moved into). */
+    public static function bodyHtml(string $html, SiteData $sd, bool $renderForms = true): string
     {
         $html = \App\Core\Sanitize::html($html);
         if (!str_contains($html, '[form:')) {
             return $html;
         }
-        return (string) preg_replace_callback('#(?:<p>\s*)?\[form:([a-z0-9_-]{1,40})\](?:\s*</p>)?#', static function (array $m) use ($sd): string {
+        return (string) preg_replace_callback('#(?:<p>\s*)?\[form:([a-z0-9_-]{1,40})\](?:\s*</p>)?#', static function (array $m) use ($sd, $renderForms): string {
             $form = Database::fetch('SELECT * FROM forms WHERE `key` = ? AND enabled = 1', [$m[1]]);
             if (!$form) {
                 return '';
             }
+            if (!$renderForms) {
+                return '<div data-form-slot="' . h($m[1]) . '"></div>';
+            }
             $fields = Database::fetchAll('SELECT * FROM form_fields WHERE form_id = ? ORDER BY sort, id', [$form['id']]);
-            return View::fetch('partials/site-form', ['form' => $form, 'fields' => $fields, 'sd' => $sd, 'showTitle' => true]);
+            return '<div data-form-slot="' . h($m[1]) . '">' . View::fetch('partials/site-form', ['form' => $form, 'fields' => $fields, 'sd' => $sd, 'showTitle' => true]) . '</div>';
         }, $html);
     }
 
@@ -151,11 +186,13 @@ final class Site
             $fail($say('این فرم غیرفعال است.', 'This form is disabled.', 'Este formulario está desactivado.'), 404);
         }
         if (!FormToken::check($key, (string) $req->input('__token', ''))) {
-            $fail($tr(SiteData::load()->s('site', 'form_error')), 403);
+            // the form's own «پیام خطا» when it has one, otherwise the site-wide text
+            $fail(trim((string) ($form['error_' . $lang] ?? '')) ?: trim((string) ($form['error_fa'] ?? '')) ?: $tr(SiteData::load()->s('site', 'form_error')), 403);
         }
         // Honeypot + basic rate limit per IP (10 submissions / 10 minutes).
         if (trim((string) ($fields['website'] ?? '')) !== '') {
-            Request::json(['ok' => true, 'message' => '']); // silently drop bots
+            // silently drop bots — with the ordinary success text, so the answer gives nothing away
+            Request::json(['ok' => true, 'message' => $tr($form['success_' . $lang] ?: SiteData::load()->s('site', 'form_success'))]);
         }
         $ip = $req->ip();
         $rateKey = 'rl.form.' . md5($ip);
@@ -204,11 +241,34 @@ final class Site
                     $errors[] = $say('«' . $label . '» تاریخ معتبر نیست (مثال 2026-05-01).', '"' . $label . '" is not a valid date (e.g. 2026-05-01).', '«' . $label . '» no es una fecha válida (p. ej. 2026-05-01).');
                     continue;
                 }
+                // typed on a Persian keyboard, digits may arrive as ۰۱۲۳ / ٠١٢٣
+                if ($f['type'] === 'tel' || $f['type'] === 'number') {
+                    $value = self::digits($value);
+                }
+                if ($f['type'] === 'tel' && !preg_match('/^[0-9+()\-.\/\s]{5,25}$/', $value)) {
+                    $errors[] = $say('«' . $label . '» شماره تلفن معتبر نیست.', '"' . $label . '" is not a valid phone number.', '«' . $label . '» no es un teléfono válido.');
+                    continue;
+                }
+                if ($f['type'] === 'number' && !is_numeric(str_replace(' ', '', $value))) {
+                    $errors[] = $say('«' . $label . '» باید عدد باشد.', '"' . $label . '" must be a number.', '«' . $label . '» debe ser un número.');
+                    continue;
+                }
+                if ($f['type'] === 'url' && !\App\Core\Sanitize::safeUrl($value)) {
+                    $errors[] = $say('«' . $label . '» نشانی معتبر نیست (مثل https://example.com).', '"' . $label . '" is not a valid address (e.g. https://example.com).', '«' . $label . '» no es una dirección válida (p. ej. https://example.com).');
+                    continue;
+                }
                 if (mb_strlen($value) > 5000) {
                     $value = mb_substr($value, 0, 5000);
                 }
             }
-            $data[$name] = ['label' => $label, 'value' => $value];
+            $data[$name] = ['label' => $label, 'value' => $value, 'type' => (string) $f['type']];
+        }
+        // the address a reply goes to: the first valid value of an e-mail field, whatever that field is called
+        foreach ($defs as $f) {
+            if ($f['type'] === 'email' && filter_var((string) ($data[$f['name']]['value'] ?? ''), FILTER_VALIDATE_EMAIL)) {
+                $data['_reply_to'] = ['label' => '', 'value' => $data[$f['name']]['value'], 'type' => 'email'];
+                break;
+            }
         }
         // Pass 2: file fields (PDF/Office/ZIP, limited size, never executed: uploads/ has its own deny rules).
         $stored = [];
@@ -230,15 +290,19 @@ final class Site
                 $errors[] = $say('«' . $label . '» به‌طور کامل ارسال نشد؛ حجم فایل را بررسی کنید.', '"' . $label . '" was not uploaded completely; check the file size.', '«' . $label . '» no se subió por completo; revisa el tamaño del archivo.');
                 continue;
             }
-            if ((int) ($file['size'] ?? 0) > self::MAX_FILE_BYTES || count($stored) >= self::MAX_FILES) {
-                $errors[] = $say('حجم فایل «' . $label . '» بیش از ۱۰ مگابایت است یا تعداد فایل‌ها بیش از حد مجاز است.', '"' . $label . '" is larger than 10 MB or too many files were sent.', '«' . $label . '» supera los 10 MB o se enviaron demasiados archivos.');
+            if ((int) ($file['size'] ?? 0) > self::MAX_FILE_BYTES) {
+                $errors[] = $say('حجم فایل «' . $label . '» بیش از ۱۰ مگابایت است.', '"' . $label . '" is larger than 10 MB.', '«' . $label . '» supera los 10 MB.');
+                continue;
+            }
+            if (count($stored) >= self::MAX_FILES) {
+                $errors[] = $say('حداکثر ' . fa_num(self::MAX_FILES) . ' فایل می‌توان فرستاد.', 'At most ' . self::MAX_FILES . ' files can be sent.', 'Se pueden enviar como máximo ' . self::MAX_FILES . ' archivos.');
                 continue;
             }
             try {
-                $saved = Upload::save($file, 'file');
-                Upload::register($saved['path'], $saved['mime'], (int) $saved['size'], $saved['width'], $saved['height'], $saved['name']);
+                // visitor files stay out of the media library: they live under /media/submissions and go with the message
+                $saved = Upload::save($file, 'file', 'submissions');
                 $stored[] = $saved['path'];
-                $data[$name] = ['label' => $label, 'value' => $saved['path'], 'file' => ['name' => $saved['name'], 'size' => (int) $saved['size']]];
+                $data[$name] = ['label' => $label, 'value' => $saved['path'], 'type' => 'file', 'file' => ['name' => $saved['name'], 'size' => (int) $saved['size']]];
             } catch (\InvalidArgumentException $e) {
                 $errors[] = '«' . $label . '»: ' . $e->getMessage();
             }
@@ -247,7 +311,9 @@ final class Site
             foreach ($stored as $p) {
                 Upload::delete($p);
             }
-            Request::json(['ok' => false, 'message' => implode(' ', array_slice($errors, 0, 3))], 422);
+            // the form's own «پیام خطا» (per language) introduces what is wrong; without it the field messages stand alone
+            $intro = trim((string) ($form['error_' . $lang] ?? '')) ?: trim((string) ($form['error_fa'] ?? ''));
+            Request::json(['ok' => false, 'message' => trim($intro . ' ' . implode(' ', array_slice($errors, 0, 3)))], 422);
         }
         Database::insert('form_submissions', [
             'form_id' => $form['id'], 'form_key' => $key, 'data' => json_encode($data, JSON_UNESCAPED_UNICODE), 'lang' => $lang,
@@ -256,24 +322,28 @@ final class Site
         if ($form['notify'] && $form['email_to']) {
             self::notify($form, $data, $lang);
         }
-        Audit::log('submission', 'form', (string) $form['id'], ['lang' => $lang]);
+        // visitor messages are not staff activity: they have their own list and must not fill the activity report
         Request::json(['ok' => true, 'message' => $tr($form['success_' . $lang] ?: SiteData::load()->s('site', 'form_success'))]);
+    }
+
+    /** Latin digits in place of the Persian (۰–۹) and Arabic-Indic (٠–٩) ones. */
+    private static function digits(string $v): string
+    {
+        return strtr($v, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
     }
 
     /** @param array<string, array{label: string, value: string, file?: array{name: string, size: int}}> $data */
     public static function notify(array $form, array $data, string $lang): void
     {
         $lines = [];
-        $replyTo = '';
         foreach ($data as $name => $d) {
-            if (($d['value'] ?? '') === '') {
+            if ($name === '_reply_to' || ($d['value'] ?? '') === '') {
                 continue;
             }
-            $lines[] = ($d['label'] ?? $name) . ': ' . ($d['file'] ?? null ? ($d['file']['name'] . ' — ' . media_url($d['value'])) : $d['value']);
-            if ($name === 'email' && filter_var((string) $d['value'], FILTER_VALIDATE_EMAIL)) {
-                $replyTo = (string) $d['value'];
-            }
+            $lines[] = ($d['label'] ?? $name) . ': ' . (!empty($d['file']) ? ($d['file']['name'] . ' — ' . media_url($d['value'])) : $d['value']);
         }
+        // the visitor's own address, when an e-mail field was filled in, becomes Reply-To
+        $replyTo = filter_var((string) ($data['_reply_to']['value'] ?? ''), FILTER_VALIDATE_EMAIL) ?: '';
         $lines[] = '';
         $lines[] = $lang === 'fa' ? 'زمان ثبت: ' . jalali(now()) . ' — IP: ' . client_ip() : 'Submitted: ' . now() . ' — IP: ' . client_ip();
         $subject = '[' . config('app.name') . '] ' . \App\Core\Lang::pickCol($form, 'title', $lang === 'fa' ? 'fa' : 'en');

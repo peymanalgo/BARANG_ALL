@@ -162,8 +162,14 @@ final class PagesController extends Controller
             HttpException::abort(404);
         }
         Database::delete('pages', 'id = ?', [$id]);
-        $this->audit('delete', 'page', (string) $id, ['title' => $row['title_fa'], 'slug' => $row['slug']]);
+        // menu items that led to the page are switched off instead of keeping a link to a 404
+        $url = '/' . ltrim((string) $row['slug'], '/');
+        $n = (int) Database::value('SELECT COUNT(*) FROM menu_items WHERE url = ? AND enabled = 1', [$url]);
+        if ($n) {
+            Database::update('menu_items', ['enabled' => 0], 'url = ?', [$url]);
+        }
+        $this->audit('delete', 'page', (string) $id, ['title' => $row['title_fa'], 'slug' => $row['slug'], 'menu_items_disabled' => $n]);
         $this->bump();
-        $this->redirect(admin_url('pages'), 'صفحه حذف شد.');
+        $this->redirect(admin_url('pages'), 'صفحه حذف شد.' . ($n ? ' ' . fa_num($n) . ' آیتم منو که به این صفحه می‌رسید غیرفعال شد (در «منوها» دیده می‌شود).' : ''));
     }
 }

@@ -18,7 +18,7 @@ $canEdit = $can('sections.edit');
   <div class="card-body tight">
     <div class="table-wrap">
       <table class="table">
-        
+          <thead>
           <tr>
             <th scope="col" style="width:40px"></th>
             <th scope="col">نمایش</th>
@@ -30,6 +30,9 @@ $canEdit = $can('sections.edit');
             <th scope="col">شناسه بخش (anchor)</th>
             <th scope="col">محتوا</th>
           </tr>
+          </thead>
+        
+          
         
         <tbody data-sortable>
         <?php foreach ($rows as $r): $id = (int) $r['id']; $ro = $old[$id] ?? []; ?>

@@ -118,8 +118,8 @@ $initial = mb_substr(trim((string) ($user['name'] ?? 'م')), 0, 1);
 <div class="backdrop"></div>
 <div class="main">
   <header class="topbar">
-    <button class="burger" type="button" aria-label="منو"><?= admin_icon('menu') ?></button>
-    <div class="crumb"><a href="<?= admin_url() ?>">کنترل پنل</a> <span>›</span> <strong><?= e($title) ?></strong></div>
+    <button class="burger" type="button" aria-label="منو" aria-expanded="false" aria-controls="sidebar"><?= admin_icon('menu') ?></button>
+    <div class="crumb"><a href="<?= admin_url() ?>">کنترل پنل</a> <span>›</span> <strong aria-current="page"><?= e($title) ?></strong></div>
     <div class="actions">
       <a class="btn btn-light btn-sm" href="<?= h($siteUrl) ?>" target="_blank" rel="noopener"><?= admin_icon('external', 15) ?> <span class="hide-sm">مشاهده سایت</span></a>
       <div class="usermenu">

@@ -17,7 +17,10 @@ $canEdit = $can('form.edit');
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">فرم</th><th scope="col">کلید</th><th scope="col">فیلدها</th><th scope="col">پیام‌ها</th><th scope="col">اعلان ایمیل</th><th scope="col">نمایش</th><th scope="col" style="text-align:end">عملیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>

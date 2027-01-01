@@ -144,9 +144,10 @@ final class Auth
         self::$permissions = null;
     }
 
-    /** Admin inactivity timeout (minutes). */
-    public static function touch(int $timeoutMinutes = 180): void
+    /** Admin inactivity timeout. Without an argument it is the session lifetime of the configuration (minutes), so the two cannot disagree. */
+    public static function touch(?int $timeoutMinutes = null): void
     {
+        $timeoutMinutes ??= max(1, (int) config('session.lifetime'));
         $t = (int) Session::get('auth_time', 0);
         if ($t > 0 && (time() - $t) > $timeoutMinutes * 60) {
             self::logout();

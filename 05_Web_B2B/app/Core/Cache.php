@@ -65,7 +65,12 @@ final class Cache
     public static function forget(string $prefix = ''): void
     {
         foreach (glob(self::dir() . '/*.cache') ?: [] as $f) {
-            if ($prefix === '' || str_starts_with(basename($f, '.cache'), $prefix)) {
+            $name = basename($f, '.cache');
+            // rate-limit counters ("rl.…") live by their own lifetime: saving content must not reset them
+            if ($prefix === '' && str_starts_with($name, 'rl.')) {
+                continue;
+            }
+            if ($prefix === '' || str_starts_with($name, $prefix)) {
                 @unlink($f);
             }
         }

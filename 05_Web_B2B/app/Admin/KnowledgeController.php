@@ -112,21 +112,50 @@ final class KnowledgeController extends Controller
             'index_note_fa' => $s('index_note_fa', 500), 'index_note_en' => $s('index_note_en', 500), 'index_note_es' => $s('index_note_es', 500),
             'enabled' => $this->bool('enabled'), 'updated_at' => now(),
         ];
+        // related reading and references: a row left completely empty is dropped without a word; a row with something in it
+        // that cannot be saved (no term to point at, no safe address) sends the whole form back naming the rows, nothing is saved yet
+        $hasText = static fn (array $r): bool => array_filter(['fa', 'en', 'es'], static fn (string $k) => trim((string) ($r[$k] ?? '')) !== '') !== [];
         $readingRows = [];
+        $badReading = 0;
         foreach ((array) ($body['reading'] ?? []) as $r) {
+            if (!is_array($r)) {
+                continue;
+            }
             $target = trim((string) ($r['target'] ?? ''));
+            if ($target === '' && !$hasText($r)) {
+                continue;
+            }
             if ($target === '' || !Database::fetch('SELECT id FROM kb_terms WHERE id = ?', [$target])) {
+                $badReading++;
                 continue;
             }
             $readingRows[] = ['target' => mb_substr($target, 0, 40), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null, 'es' => mb_substr(trim((string) ($r['es'] ?? '')), 0, 300) ?: null];
         }
         $refRows = [];
+        $badRefs = 0;
         foreach ((array) ($body['references'] ?? []) as $r) {
+            if (!is_array($r)) {
+                continue;
+            }
             $url = trim((string) ($r['url'] ?? ''));
+            if ($url === '' && !$hasText($r)) {
+                continue;
+            }
             if ($url === '' || !Sanitize::safeUrl($url)) {
+                $badRefs++;
                 continue;
             }
             $refRows[] = ['url' => mb_substr($url, 0, 500), 'fa' => mb_substr(trim((string) ($r['fa'] ?? '')), 0, 300) ?: null, 'en' => mb_substr(trim((string) ($r['en'] ?? '')), 0, 300) ?: null, 'es' => mb_substr(trim((string) ($r['es'] ?? '')), 0, 300) ?: null];
+        }
+        if ($badReading || $badRefs) {
+            $problems = [];
+            if ($badReading) {
+                $problems[] = fa_num($badReading) . ' ردیف از «مطالعه مرتبط» اصطلاح هدف معتبری ندارد';
+            }
+            if ($badRefs) {
+                $problems[] = fa_num($badRefs) . ' ردیف از «منابع» نشانی معتبر (http یا https) ندارد';
+            }
+            $this->back(implode(' و ', $problems) . '. آن ردیف‌ها را اصلاح یا حذف کنید و دوباره ذخیره کنید؛ تا آن موقع هیچ‌چیز ذخیره نشده است.', [], $body);
         }
         $tid = $id ?? $slug;
         Database::transaction(static function () use ($isNew, $tid, &$data, $readingRows, $refRows): void {

@@ -34,7 +34,7 @@ final class AuditController extends Controller
             'user' => 'کاربر', 'role' => 'نقش', 'setting' => 'تنظیمات', 'settings' => 'تنظیمات سایت', 'section' => 'فصل', 'menu' => 'منو', 'menu_item' => 'آیتم منو', 'page' => 'صفحه', 'process_step' => 'مرحله تولید', 'service' => 'خدمت',
             'story_scene' => 'صحنه داستان', 'collage_world' => 'دنیای کلاژ', 'collage_scene' => 'صحنه کلاژ', 'collage_art' => 'هنر کلاژ', 'route' => 'مسیر همکاری', 'kb_topic' => 'موضوع دانشنامه',
             'kb_term' => 'اصطلاح', 'form' => 'فرم', 'submission' => 'پیام دریافتی', 'media' => 'رسانه', 'translation' => 'ترجمه', 'content' => 'محتوا', 'cache' => 'کش',
-            'system' => 'سامانه', 'redirect' => 'ریدایرکت', 'stats' => 'آمار بازدید',
+            'system' => 'سامانه', 'redirect' => 'ریدایرکت', 'stats' => 'آمار بازدید', 'audit' => 'گزارش فعالیت',
         ];
     }
 
@@ -74,12 +74,29 @@ final class AuditController extends Controller
     private function index(): void
     {
         $this->protect();
+        self::prune();
         [$w, $params, $q, $action, $subject, $user] = $this->filter();
         [$page, $offset] = $this->paging(self::PER_PAGE);
         $total = (int) Database::value('SELECT COUNT(*) FROM audit_log a WHERE ' . $w, $params);
         $rows = Database::fetchAll('SELECT a.* FROM audit_log a WHERE ' . $w . ' ORDER BY a.id DESC LIMIT ' . self::PER_PAGE . ' OFFSET ' . $offset, $params);
         $this->render('audit/index', ['rows' => $rows, 'total' => $total, 'page' => $page, 'perPage' => self::PER_PAGE, 'q' => $q, 'action' => $action, 'subject' => $subject, 'user' => $user,
             'actions' => self::ACTIONS, 'subjects' => self::subjects(), 'users' => Database::fetchAll('SELECT id, name, username FROM users ORDER BY id')]);
+    }
+
+    /** Entries older than two years are removed — at most once a day, when the report is opened (the log has no other size limit). */
+    private static function prune(): void
+    {
+        $marker = STORAGE_PATH . '/audit-prune.day';
+        $today = date('Y-m-d');
+        if (is_file($marker) && trim((string) file_get_contents($marker)) === $today) {
+            return;
+        }
+        try {
+            Database::exec('DELETE FROM audit_log WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 730 * 86400)]);
+            file_put_contents($marker, $today);
+        } catch (\Throwable $e) {
+            \App\Core\Log::error('audit prune failed: ' . $e->getMessage());
+        }
     }
 
     /** CSV of every entry matching the current filter (UTF-8 with BOM, opens in Excel). */
@@ -95,14 +112,18 @@ final class AuditController extends Controller
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['شناسه', 'زمان (میلادی)', 'زمان (شمسی)', 'کاربر', 'عملیات', 'بخش', 'شناسه مورد', 'IP', 'جزئیات'], ',', '"', '');
         $lastId = PHP_INT_MAX;
+        $count = 0;
         do {
             $rows = Database::fetchAll('SELECT a.* FROM audit_log a WHERE (' . $w . ') AND a.id < ? ORDER BY a.id DESC LIMIT 500', [...$params, $lastId]);
             foreach ($rows as $r) {
+                $count++;
                 fputcsv($out, [(int) $r['id'], (string) $r['created_at'], jalali((string) $r['created_at']), (string) ($r['username'] ?: ''), self::ACTIONS[(string) $r['action']] ?? (string) $r['action'],
                     $subjects[(string) $r['subject']] ?? (string) $r['subject'], (string) ($r['subject_id'] ?? ''), (string) ($r['ip'] ?? ''), (string) preg_replace('/\s+/', ' ', (string) ($r['data'] ?? ''))], ',', '"', '');
                 $lastId = (int) $r['id'];
             }
         } while (count($rows) === 500);
+        // like the submissions export, a download of the whole log is itself logged
+        \App\Core\Audit::log('export', 'audit', null, ['rows' => $count]);
         exit;
     }
 }

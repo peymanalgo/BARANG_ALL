@@ -56,13 +56,13 @@ $v = static fn (string $k): string => (string) admin_old($k, (string) ($row[$k] 
       <div class="card">
         <div class="card-head"><h2>استفاده‌شده در</h2></div>
         <div class="card-body">
-          <p class="hint" style="margin-top:0">این فایل در جای‌های زیر استفاده می‌شود؛ قبل از حذف آن، جایگزین را در آن بخش‌ها انتخاب کنید.</p>
+          <p class="hint" style="margin-top:0">این فایل در جای‌های زیر استفاده می‌شود و تا زمانی که استفاده شده باشد حذف نمی‌شود؛ برای حذف، اول در آن بخش‌ها جایگزین را انتخاب کنید.</p>
           <?php foreach ($uses as $u): ?><span class="badge badge-light" style="margin:0 0 6px 6px"><?= e($u) ?></span><?php endforeach; ?>
         </div>
       </div>
     <?php endif; ?>
-    <?php if ($canEdit): ?>
-      <form method="post" action="<?= admin_url('media/' . $row['id'] . '/delete') ?>" data-confirm="این فایل حذف شود؟ اگر جایی در سایت استفاده شده باشد، تصویر آن بخش نمایش داده نخواهد شد.">
+    <?php if ($canEdit && !$uses): ?>
+      <form method="post" action="<?= admin_url('media/' . $row['id'] . '/delete') ?>" data-confirm="این فایل حذف شود؟">
         <?= \App\Core\Csrf::field() ?>
         <button class="btn btn-danger" type="submit"><?= admin_icon('trash', 15) ?> حذف فایل</button>
       </form>

@@ -26,7 +26,10 @@ foreach ($users as $u) { $userOptions[(string) $u['id']] = $u['name'] . ' (@' . 
   <div class="card-body tight">
     <div class="table-wrap">
     <table class="table">
+      <thead>
       <tr><th scope="col">زمان</th><th scope="col">کاربر</th><th scope="col">عملیات</th><th scope="col">IP</th><th scope="col">جزئیات</th></tr>
+      </thead>
+      
       <tbody>
       <?php foreach ($rows as $r): $data = json_decode((string) $r['data'], true);
         // what the row is about: sign-in/out concerns the actor himself; a settings save is named by its page
